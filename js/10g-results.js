@@ -6,7 +6,7 @@
    ship and Enter presses the amber button. showResult.stop() ends the screen's timers and keys. */
 
 /* why a mission was lost, in up to four words. Pure */
-const RES_WHY = [[/orbit|timer|departed/i, 'Out of time'], [/override/i, 'Override timed out'], [/colonist/i, 'Too many colonists lost'], [/drill/i, 'Drill destroyed'], [/hauler/i, 'Hauler lost']];
+const RES_WHY = [[/out of time|orbit|timer|departed/i, 'Out of time'], [/colonist/i, 'Too many colonists lost'], [/drill/i, 'Drill destroyed'], [/hauler/i, 'Hauler lost']];
 function resCause(why, killer) {
   for (const [re, t] of RES_WHY) if (re.test(why || '')) return t;
   if (!killer) return why && why.split(' ').length < 5 ? why : '';

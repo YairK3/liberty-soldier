@@ -63,7 +63,6 @@ function w2StartReload(p, w) {
     w.plan = plan; w.stage = 0; p.reloadT = p.reloadMax = w2StageTime(p, d, plan[0]);
     if (plan[0] === 'clip') { const md = decal(p.x + rand(-6, 6), p.y + rand(-6, 6), 3, '#3a3326', 6); md.rot = p.ang + rand(-1, 1); } // the empty stripper clip drops
     AU.play(plan[0] === 'bolt' ? 'acbolt' : 'acclip');
-    if (plan.length > 1) bark('reload');
   } else if (d.w2 === 'beam') {
     if (w.mags <= 0 || w.vent > 0 || (w.heat || 0) < 0.12) return;
     p.reloadT = p.reloadMax = d.reload * w2RelMul(p); w.swap = true;
@@ -110,8 +109,6 @@ function w2DropTube(p, t) { // the spent tube goes over the shoulder and stays o
   AU.play('tubedrop', 0, p.x, p.y);
   if (p.weapons[1] === t) {
     p.weapons[1] = null;
-    const more = G.pods.some(pd => pd.kind === 'weapon' && pd.weap.id === 'tube' && d2(pd.x, pd.y, p.x, p.y) < 900 * 900);
-    msg(more ? 'Tube spent. Grab the next one' : 'Tube spent', '#4fc3ff');
     if (p.cur === 1) swapWeapon(0);
   }
 }
@@ -136,7 +133,7 @@ function w2Fire(p, w, d, dt, held) {
     if (w.needBolt && w.ammo > 0) { w2StartReload(p, w); return; } // a reload was cut short before the bolt
     if (w.ammo > 0) { w.ammo--; COMBAT.lowMag(w); w2Shot(p, w, d); if (w.ammo === 0 && w.mags > 0) w2StartReload(p, w); }
     else if (w.mags > 0) w2StartReload(p, w);
-    else { AU.play('empty'); gunDry(); p.fireT = 0.3; msg('Out of ammo'); const pw = p.weapons[0]; swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); }
+    else { AU.play('empty'); gunDry(); p.fireT = 0.3; const pw = p.weapons[0]; swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); }
   } else if (d.w2 === 'beam') {
     if (w.vent > 0) { beamStep(w, d, dt, false); if (Math.random() < dt * 18) w2Steam(p, 0.6); return; }
     if ((w.heat || 0) >= 1) { w2Overheat(p, w); return; }
@@ -146,7 +143,7 @@ function w2Fire(p, w, d, dt, held) {
   }
 }
 function w2Overheat(p, w) {
-  msg(w.mags > 0 ? 'Overheated: swapping the heat sink' : 'Overheated: venting', '#ff8a4a'); AU.play('vent');
+  AU.play('vent');
   if (w.mags > 0) { w.heat = 1; w2StartReload(p, w); } else { w.vent = w.def.ventT; w.heat = 1; }
   w.tgt = null; w.lockT = 0;
 }
@@ -316,7 +313,7 @@ function drawW2Gun(p, w, bx, long, gh) {
 function w2Cross(x, y, bl, p, wp) {
   const d = wp.def; if (d.w2 === 'tube') return false;
   const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76;
-  const arc = (f, col) => { ctx.lineCap = 'butt'; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke(); if (f > 0) { ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R, a0, a0 - span * clamp(f, 0, 1), true); ctx.stroke(); } };
+  const arc = (f, col, dry) => { ctx.lineCap = 'butt'; ctx.strokeStyle = dry ? 'rgba(255,60,45,.8)' : 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke(); if (f > 0) { ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R, a0, a0 - span * clamp(f, 0, 1), true); ctx.stroke(); } };
   if (d.w2 === 'charge') {
     if (wp.cool > 0) arc(1 - wp.cool / (wp.coolMax || d.cool), '#ff8a4a');
     else if (wp.charge > 0) arc(wp.charge, wp.over > 0 ? '#ff5a4a' : wp.charge >= 1 ? '#ffffff' : '#9ff0ff');
@@ -329,7 +326,7 @@ function w2Cross(x, y, bl, p, wp) {
   }
   if (d.w2 === 'clip') {
     const rel = p.reloadT > 0, f = rel ? 1 - p.reloadT / (p.reloadMax || d.reload) : wp.ammo / d.mag;
-    arc(f, rel || wp.needBolt ? '#ffd23c' : f <= 0.3 ? '#ff5a4a' : 'rgba(255,255,255,.75)');
+    arc(f, rel || wp.needBolt ? '#ffd23c' : f <= 0.3 ? '#ff5a4a' : 'rgba(255,255,255,.75)', !rel && wp.ammo === 0);
     return true;
   }
   return false;

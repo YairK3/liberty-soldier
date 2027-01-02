@@ -40,7 +40,7 @@ function scaleApply() {
   hudKNow = hudFit(hudSize(), innerWidth, innerHeight);
   r.setProperty('--ui-k', uiK()); r.setProperty('--hud-k', hudKNow);
   if (hud) hud.style.setProperty('--hud-scale', hudKNow);
-  hudDpr(); // the compass and minimap keep sharp pixels at their new size
+  hudDpr(); // the minimap keeps sharp pixels at its new size
 }
 function hudSet(size) {
   if (!HUD_SIZES.some(s => s[0] === size)) return;

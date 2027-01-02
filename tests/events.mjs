@@ -24,14 +24,14 @@ try {
     };
     for (const id in win) {
       let e = start(id); if (!e) continue; const c0 = G.carried.c + G.carried.r, s0 = G.world.samples.length, l0 = G.lives = 2;
-      ok(EV.note && EV.note.line, id + ': no announcement'); const pts = []; MX.by.events.points(G.world, pts); ok(pts.length, id + ': no marker'); draw(1 / 60); win[id](e);
+      let cd = null; MX.by.events.cards(G.world, (c, t, n, sub) => { cd = t + (sub || ''); return 'x'; }); ok(!cd || cd === cd.toUpperCase() && cd.split(' ').length <= 5, id + ': not an order: ' + cd); const pts = []; MX.by.events.points(G.world, pts); ok(pts.length, id + ': no marker'); draw(1 / 60); win[id](e);
       ok(EV.last && EV.last.id === id && EV.last.how === 'won', id + ': cannot be won (' + JSON.stringify(EV.last) + ')'); if (id !== 'cargo') ok(G.carried.c + G.carried.r > c0 || G.world.samples.length > s0 || G.lives > l0, id + ': no reward'); clean(id + ' won'); draw(1 / 60);
       // ignored: the soldier walks away and nothing hangs
       e = start(id); if (!e) continue; ok(run(230, () => { G.player.hp = 100; G.player.dead = false; return !evtBusy(); }), id + ': never ends when ignored'); clean(id + ' ignored');
       // the soldier dies in the middle, then extraction starts
       e = start(id); if (!e) continue; run(3); G.lives = 3; hurtPlayer(9999, false); ok(G.player.dead, id + ': no death'); run(14); ok(!G.player.dead, id + ': no respawn'); G.extractT = 40; frame(); frame(); clean(id + ' during extraction'); G.extractT = -1;
       // retry while it is live
-      e = start(id); if (!e) continue; frame(); startMission(L[id]); clean(id + ' after a retry'); ok(EV.rest.length === 0 && EV.note == null, id + ': leftovers after a retry');
+      e = start(id); if (!e) continue; frame(); startMission(L[id]); clean(id + ' after a retry'); ok(EV.rest.length === 0, id + ': leftovers after a retry');
     }
     // the director: how many, when, and never where it may not
     const seen = new Set(); let runs = 0, none = 0;

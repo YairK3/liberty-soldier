@@ -1,38 +1,13 @@
-/* Per-life feedback. G.time advances on simulation steps, including through the
+/* Combat cues, reinforcement landings and what a death leaves behind. G.time advances on simulation steps, including through the
    reinforcement countdown. No event state is advanced by rendering. */
 const COMBAT = (() => {
   const own = src => !!src && /^(your |a mine$|a gas explosion$|a (rover|walker|skiff) (crash|blowing up)$|ramming |the Sunder Charge$)/.test(src);
   function damage(p, src, hp, shield = 0) {
-    if (!(hp > 0 || shield > 0)) return;
-    statHurt(src, hp);
-    const list = p.recent || (p.recent = []);
-    const t = G.time;
-    // Fold consecutive ticks of the same hazard. Keep damage from earlier
-    // than the eight second window out, even during a long exposure.
-    while (list.length && t - list[0].start > 8) list.shift();
-    const last = list[list.length - 1];
-    if (last && last.src === src && t - last.t <= .35 && t - last.start < 1) {
-      last.hp += hp; last.shield += shield; last.t = t;
-    } else {
-      list.push({ src, hp, shield, start: t, t, self: own(src) });
-      if (list.length > 24) list.shift();
-    }
+    if (hp > 0 || shield > 0) statHurt(src, hp);
   }
 
   function died(p) {
-    const lost = [], c = carrying();
-    if (p.weapons[1]) lost.push(p.weapons[1].def.short);
-    if (p.pack) lost.push(p.pack.def.short || p.pack.def.name);
-    if (G.carried.c) lost.push(G.carried.c + ' common');
-    if (G.carried.r) lost.push(G.carried.r + ' rare');
-    if (c) lost.push(c === G.world.blackbox ? 'Black box' : c.mxName ? c.mxName : c.shell ? 'Shell' : 'Power cell');
-    const injuries = [];
-    if (injured('arm')) injuries.push('Arm injury');
-    if (injured('leg')) injuries.push('Leg injury');
-    if (p.bleed > 0) injuries.push('Bleeding');
-    const events = (p.recent || []).filter(e => G.time - e.start <= 8).slice(-3).reverse();
-    p.recap = { time: G.time, src: G.lastHit || 'Unidentified', self: own(G.lastHit), events, lost, injuries };
-    p.recent = [];
+    p.recap = { src: G.lastHit || 'Unidentified', self: own(G.lastHit) };
     p.carrySwap = G.termPanel = null;
     p.sprint = p.sneak = false;
     if (G.shuttle && G.shuttle.state === 'wait') G.shuttle.board = 0;
@@ -41,7 +16,6 @@ const COMBAT = (() => {
 
   function resetLife(p) {
     p.recap = null;
-    p.recent = [];
     p.hurtT = p.injT = p.fireT = p.swing = p.meleeT = p.heat = 0;
     p.trigLock = false;
     p.landingWarning = '';
@@ -160,45 +134,5 @@ const COMBAT = (() => {
     AU.play(a.d.mach ? 'heavyservo' : a.d.coda ? 'orbcharge' : 'heavygrowl', 0, a.x, a.y);
   }
 
-  const paper = '#f1f4f7', amber = '#ffd23c', alert = '#ff8b70', blue = '#8fdcff';
-  // Keep lettering legible when adaptive resolution drops below one device pixel per CSS pixel.
-  const size = () => Math.min(1.5, Math.max(.9, Math.min(1.36, .67 / DPR), (SAVE.controls?.hud || 100) * .01));
-  const font = n => '700 ' + n + 'px "Barlow Condensed", sans-serif';
-  function recap(p) {
-    const r = p.recap;
-    if (!r) return;
-    const scale = Math.min(size(), (VW - 30) / 412, VH / 470);
-    const h = 126 + r.events.length * 19;
-    const rem = G.lives ? G.lives + (G.lives === 1 ? ' reserve' : ' reserves') : 'Final life';
-    const inbound = !G.result && p.respawnT < 900;
-    const status = inbound ? 'Pod in ' + Math.ceil(p.respawnT) + 's   /   ' + (G.departed ? 'Final life' : rem) : G.departed ? 'Destroyer gone' : 'No reserves';
-    ctx.save();
-    ctx.translate(Math.round(VW / 2 - 206 * scale), Math.round(VH * .54 - h * scale / 2));
-    ctx.scale(scale, scale);
-    ctx.fillStyle = 'rgba(9,14,21,.96)'; ctx.fillRect(0, 0, 412, h);
-    ctx.fillStyle = r.self ? amber : alert; ctx.fillRect(0, 0, 4, h);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.font = font(14); ctx.fillText(r.self ? 'KIA   /   SELF-DAMAGE' : 'KIA   /   LAST 8 SECONDS', 18, 19);
-    ctx.textAlign = 'right'; ctx.fillStyle = blue; ctx.fillText(status, 396, 19, 176);
-    ctx.textAlign = 'left'; ctx.font = font(21); ctx.fillStyle = paper;
-    ctx.fillText((r.self || !/^(an?|the) /i.test(r.src) ? r.src : 'killed by ' + r.src).toUpperCase(), 18, 44, 376);
-    const amount = n => n < .05 ? '<0.1' : String(Math.round(n * 10) / 10);
-    let y = 70;
-    for (const e of r.events) {
-      ctx.font = font(14); ctx.fillStyle = '#aebdca';
-      const age = Math.max(0, r.time - e.t);
-      ctx.fillText(age < .05 ? 'Impact' : '−' + age.toFixed(1) + 's', 18, y);
-      ctx.fillStyle = e.self ? amber : paper;
-      ctx.fillText((e.self ? 'Self · ' : '') + e.src, 82, y, 184);
-      ctx.textAlign = 'right';
-      ctx.fillText((e.shield ? '−' + amount(e.shield) + ' shield  ' : '') + (e.hp ? '−' + amount(e.hp) + ' HP' : ''), 396, y, 124);
-      ctx.textAlign = 'left'; y += 19;
-    }
-    ctx.fillStyle = '#38424f'; ctx.fillRect(18, y - 4, 378, 1);
-    ctx.font = font(14); ctx.fillStyle = '#c0cdda'; ctx.fillText(r.injuries.join('  ·  ') || 'No active injuries', 18, y + 12, 376);
-    ctx.fillStyle = blue; ctx.fillText((r.lost.length ? 'Dropped   /   ' + r.lost.join('  ·  ') : 'No gear or samples dropped'), 18, y + 34, 376);
-    ctx.restore();
-  }
-
-  return { damage, died, resetLife, landing, descend, dropGear, checkDrops, lowMag, plate, heavy, recap };
+  return { damage, died, resetLife, landing, descend, dropGear, checkDrops, lowMag, plate, heavy };
 })();

@@ -14,14 +14,13 @@
      s.shut          landed, ramp up: no boarding yet (wounded)
      s.hurt          0..2 burning engines
    Waves: EX.plan = [{ t, push, mul, dirs }]: sent when G.extractT falls to t. EX.tell puts the arrows on the maps.
-   Hooks in shared files: startExtraction (05), exTick from updateMission and updateHeron (06), exCards / exBanner (10-hud),
+   Hooks in shared files: startExtraction (05), exTick from updateMission and updateHeron (06), exCards (the current step as an order, 10-hud),
    exSafe (12-combat landing), w.pads (ground shadows in 07-art, 07o-terrain25). Death: nothing here is lost while you are in the pod. */
 const EX = { id: 'heron', plan: [], tell: [], patch: [] };
-const EX_LEAD = 6, EX_YEL = '#ffd23c', EX_RED = '#ff6b4a';
+const EX_LEAD = 6, EX_YEL = '#ffd23c';
 const EXITS = {};
 const exAlive = () => { const p = G.player; return !p.dead && p.dropT <= 0; };
 const exPilot = () => hasBooster('pilot') ? 0.75 : 1;
-const exDirName = a => ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][(Math.round(a * 8 / TAU) + 16) % 8];
 const exDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const exAirY = h => V25.on ? h * OUT_HK : h * 0.35; // what a height looks like as world y in either view (Heron, flak puffs)
 
@@ -76,28 +75,27 @@ function exHold(dt) {
   for (const W of EX.plan) {
     if (W.sent) continue;
     if (!W.told && G.extractT <= W.t + EX_LEAD) { exAim(W); AU.play('beep', 1); if (G.extractT > W.t) for (const a of W.dirs) EX.tell.push({ a, t: G.extractT - W.t, W, pad: w.extract, push: W.push }); }
-    if (before > W.t && G.extractT <= W.t) { W.sent = true; exWave(W.push, W.dirs, W.mul); if (W.push === 3) { msg((W.n > 1 ? 'Heavy push from the ' + W.dirs.map(exDirName).join(' and ') : 'Heavy push from the ' + exDirName(W.dirs[0])), EX_RED); AU.play('alarm'); } }
+    if (before > W.t && G.extractT <= W.t) { W.sent = true; exWave(W.push, W.dirs, W.mul); if (W.push === 3) AU.play('alarm'); }
   }
   if (G.extractT <= 10 && !G.shuttle) exLaunch();
   if (G.extractT <= 5 && Math.ceil(before) !== Math.ceil(G.extractT) && G.extractT > 0) AU.play('beep', 3);
   if (G.extractT <= 0) {
     G.extractT = -1; const s = G.shuttle; s.state = 'wait'; G.shake = Math.max(G.shake, 5);
-    if (EXITS[EX.id].landed) EXITS[EX.id].landed(s); else msg('Heron landed. Board the ramp!', EX_YEL);
+    if (EXITS[EX.id].landed) EXITS[EX.id].landed(s);
   }
 }
 function exLaunch() {
   const e = G.world.extract;
   G.shuttle = { t: 0, state: 'approach', board: 0, ramp: 0, x: e.x - 1500, y: e.y - 500, h: 600 };
   if (EX.id === 'wounded') G.shuttle.hurt = 2;
-  msg('Heron on approach', EX_YEL); AU.play('heron', 0, e.x, e.y);
+  AU.play('heron', 0, e.x, e.y);
 }
-const exNextWave = () => EX.plan.find(W => !W.sent);
 
 /* ---------- called from the shared files ---------- */
 /* the pad terminal (startExtraction, 05-callins) */
 function exCall() {
   const X = EXITS[EX.id], first = !EX.called; EX.called = true; EX.lastDirs = null; EX.tell.length = 0;
-  G.stratUsed++; bark('extract');
+  G.stratUsed++;
   X.call();
   if (first && !X.late) exTitan(); // laststand: with the second wave, so there is time to dig in
 }
@@ -105,7 +103,7 @@ function exTitan() { // the extraction heavy walks in on the signal
   const e = G.world.extract, titan = e.titan;
   if (!titan || !(titan.hp > 0) || titan.told) return;
   titan.told = true; titan.rally = { x: e.x, y: e.y };
-  if (G.faction === MACH_ID) { msg('ASSESSOR PRIME DETECTED', '#ff5a48'); AU.play('dropalarm'); } else if (G.faction === CODA_ID) { msg('GREAT REQUIEM DETECTED', CODA_COL); AU.play('riftopen'); } else { msg('BILE TITAN DETECTED', '#ffb21e'); AU.play('alarm'); }
+  AU.play(G.faction === MACH_ID ? 'dropalarm' : G.faction === CODA_ID ? 'riftopen' : 'alarm');
 }
 /* every frame from updateMission, before updateHeron */
 function exTick(dt) {
@@ -146,36 +144,27 @@ function exSafe(x, y) {
 }
 
 /* ---------- HUD ---------- */
-function exWaveLine() {
-  const W = exNextWave(), n = EX.plan.length, i = W ? EX.plan.indexOf(W) + 1 : n;
-  if (W && W.told) return 'Wave ' + (EX.first + i) + ' from the ' + W.dirs.map(exDirName).join(' + ') + ' · ' + Math.max(1, Math.ceil(G.extractT - W.t)) + ' s';
-  return W ? 'Next wave in ' + Math.max(1, Math.ceil(G.extractT - W.t)) + ' s' : 'Last wave · hold on';
-}
+/* the one line the player goes by: what to do now, for every way out and every step of it */
+const EX_FAR = 260; // farther from the pad than this, the order is to get there
 function exCards(card) {
-  const X = EXITS[EX.id], s = G.shuttle, T = G.extractT, pilot = G.extractMax || 60;
-  if (s && s.state === 'off') return card('y act', 'NEW PAD', '', 'It breaks off');
-  const own = X.card && X.card(card, s, T); if (own) return own;
-  if (s && s.state === 'wait') return card('y act', 'BOARD THE HERON', '', 'Stay in the ramp box · 1 s', s.board || 0);
-  if (T >= 0) return card('y act', 'HOLD THE PAD', fmtTime(T + 0.99), exWaveLine(), 1 - T / pilot);
-  return card('y', 'EXTRACT', '', 'Pad terminal · <span class="code">' + arrowsHtml(CALLIN_BY_ID.extract.code) + '</span> · ' + (X.hint ? X.hint() : '3 waves'));
+  const X = EXITS[EX.id], s = G.shuttle, T = G.extractT, own = X.card && X.card(card, s, T); if (own) return own;
+  if (s && s.state === 'wait') return card('y act', 'BOARD THE HERON', '', '', s.board || 0);
+  if (T >= 0) return card('y act', exDist(G.player, G.world.extract) > EX_FAR ? 'GET TO THE PAD' : 'HOLD THE PAD', fmtTime(T + 0.99), '', 1 - T / (G.extractMax || 60));
+  return s ? '' : card('y', 'CALL THE HERON', '');
 }
-function exBanner() { const X = EXITS[EX.id]; return X.banner ? X.banner() : 'HERON INBOUND ' + fmtTime(G.extractT + 0.99); }
 
 /* ---------- the plain one ---------- */
 EXITS.heron = {
-  name: 'Extract',
   call() {
     const T = 60 - (hasBooster('pilot') ? 15 : 0);
-    exPlan(T, [[35, 2, 1, 1], [10, 3, 1, 2]]); EX.first = 1;
+    exPlan(T, [[35, 2, 1, 1], [10, 3, 1, 2]]);
     exWave(1, [exDir(G.world.extract)]); EX.lastDirs = [EX.tell[0].a];
-    msg('Heron inbound. Hold the pad!', EX_YEL); AU.play('alarm');
+    AU.play('alarm');
   }
 };
 
 /* ---------- wave-off: a second pad ---------- */
 EXITS.waveoff = {
-  name: 'Extract: two pads',
-  hint: () => '2 waves',
   gen(w, level, c) {
     const A = w.extract, far = q => exDist(q, w.start) > 500 && w.nests.every(n => exDist(q, n) > (n.creepR || 250) + 190) && w.terminals.concat(w.pois || [], [w.gen, w.den, w.camp, w.evac, w.evac && w.evac.pad, w.heart, w.tower, w.clutch, w.post, w.roost], mxKeep(w).map(k => ({ x: k[0], y: k[1] }))).every(k => !k || exDist(q, k) > 330);
     let q = null;
@@ -189,46 +178,41 @@ EXITS.waveoff = {
   },
   keep: w => w.exB ? [[w.exB.x, w.exB.y, 190]] : [],
   call() {
-    exPlan(Math.round(38 * exPilot()), [[20, 2, 1, 1]]); EX.first = 1; EX.phase = 'first';
+    exPlan(Math.round(38 * exPilot()), [[20, 2, 1, 1]]); EX.phase = 'first';
     exWave(1, [exDir(G.world.extract)]); EX.lastDirs = [EX.tell[0].a];
-    msg('Heron inbound. Hold the pad!', EX_YEL); AU.play('alarm');
+    AU.play('alarm');
   },
   tick(dt) {
     const w = G.world, s = G.shuttle;
     if (EX.phase === 'first') {
       if (G.extractT < 0) return;
       if (s && G.extractT < 7.5 && Math.random() < dt * 9) exPuff(s, 0.8);
-      if (s && G.extractT < 7.5 && !EX.said) { EX.said = 1; msg('Heron: taking fire on the way in!', EX_RED); AU.play('siren'); }
+      if (s && G.extractT < 7.5 && !EX.said) { EX.said = 1; AU.play('siren'); }
       if (s && G.extractT <= 4.2) return exWaveOff(s);
     }
     exHold(dt);
   },
   card(card, s, T) {
-    if (EX.phase !== 'run' || s && s.state === 'wait') return '';
-    const d = exDist(G.player, G.world.extract);
-    return d > 260 ? card('y act', 'RUN TO THE NEW PAD', Math.round(d / 10) + ' m', 'Heron there in ' + fmtTime(T + 0.99) + ' · it will wait', 1 - T / G.extractMax) : card('y act', 'HOLD THE NEW PAD', fmtTime(T + 0.99), exWaveLine(), 1 - T / G.extractMax);
-  },
-  banner: () => EX.phase === 'run' ? (exDist(G.player, G.world.extract) > 260 ? 'NEW PAD ' + exDirName(Math.atan2(G.world.extract.y - G.player.y, G.world.extract.x - G.player.x)) + ' · RUN' : 'HERON INBOUND ' + fmtTime(G.extractT + 0.99)) : 'HERON INBOUND ' + fmtTime(G.extractT + 0.99)
+    if (EX.phase !== 'run' || s && s.state === 'wait' || exDist(G.player, G.world.extract) <= EX_FAR) return '';
+    return card('y act', 'RUN TO THE NEW PAD', fmtTime(T + 0.99), '', 1 - T / G.extractMax);
+  }
 };
 function exWaveOff(s) {
   const w = G.world, A = w.extract, B = w.exB, back = Math.atan2(A.y - B.y, A.x - B.x), D = exDist(A, B);
   s.state = 'off'; s.t2 = 0; EX.phase = 'run'; EX.old = A; EX.tell.length = 0;
   for (let i = 0; i < 5; i++) exPuff(s, 0.5);
   B.titan = A.titan; A.titan = null; w.extract = B; // every system that reads w.extract now means the second pad; A stays in w.pads
-  exPlan(Math.round(D / 165 * 1.35 + 12), [[9, 3, 0.8, 2]]); EX.first = 2; EX.lastDirs = null;
+  exPlan(Math.round(D / 165 * 1.35 + 12), [[9, 3, 0.8, 2]]); EX.lastDirs = null;
   // the horde: from the far side of the old pad, already on your trail
   exWave(2, [back, back + 0.9, back - 0.9], 1.3, { pad: A, hunt: true });
   if (B.titan && B.titan.hp > 0) B.titan.rally = { x: B.x, y: B.y };
-  msg('Too hot! Breaking off. New pad ' + Math.round(D / 10) + ' m ' + exDirName(back + Math.PI), EX_RED); AU.play('alarm'); G.shake = Math.max(G.shake, 6);
-  storyLine('Heron: "I can\'t set down in that. Second pad, follow the light. Move!"');
+  AU.play('alarm'); G.shake = Math.max(G.shake, 6);
   if (!G.departed) { const k = 0.45, q = h25OrFree(lerp(A.x, B.x, k), lerp(A.y, B.y, k)); G.pods.push({ kind: 'supply', x: q.x, y: q.y, ang: 0, fall: 2.2, landed: false, used: false, life: 0 }); EX.crate = q; }
 }
 function h25OrFree(x, y) { return missionSpot(G.world, x, y, 30); }
 
 /* ---------- flak over the pad ---------- */
 EXITS.flak = {
-  name: 'Extract under flak',
-  hint: () => { const n = exFlak().length; return n ? n + ' flak site' + (n > 1 ? 's' : '') + ' first' : 'Flak gone · fast pickup'; },
   gen(w, level, c) {
     const e = w.extract, out = [];
     for (let k = 0; k < 1600 && out.length < 2; k++) {
@@ -240,31 +224,29 @@ EXITS.flak = {
     w.exFlak = out;
   },
   keep: w => (w.exFlak || []).map(q => [q.x, q.y, 84]),
-  begin() { const n = exFlak().length; if (n) storyLine('Heron: "Flak round the pad. I land when it\'s gone, not before."'); },
   call() {
-    EX.first = 1;
-    if (!exFlak().length) { EX.phase = 'in'; exPlan(Math.round(30 * exPilot()), [[10, 3, 1, 2]]); exWave(1, [exDir(G.world.extract)]); msg('Heron: skies are clear. Coming straight in!', '#7dff8a'); AU.play('sting'); return; }
+   
+    if (!exFlak().length) { EX.phase = 'in'; exPlan(Math.round(30 * exPilot()), [[10, 3, 1, 2]]); exWave(1, [exDir(G.world.extract)]); AU.play('sting'); return; }
     EX.phase = 'flak'; EX.passT = 3; EX.waveT = 34; EX.nWave = 1; G.extractT = G.extractMax = 60; EX.plan = [];
     exWave(1, [exDir(G.world.extract)], 0.8);
     for (const q of exFlak()) exGuard(q);
-    msg('Heron holding off. Destroy the flak!', EX_RED); AU.play('alarm');
+    AU.play('alarm');
   },
   tick(dt, alive) {
     if (EX.phase !== 'flak') return exHold(dt);
     G.extractT = 60; const n = exFlak().length, e = G.world.extract;
     if (!G.shuttle && (EX.passT -= dt) <= 0 && n) { EX.passT = 9; G.shuttle = { t: 0, state: 'pass', board: 0, ramp: 0, x: e.x - 1500, y: e.y - 60, x1: e.x + 1500, h: 430 }; AU.play('heron', 0, e.x, e.y); }
-    if (alive && (EX.waveT -= dt) <= 0 && EX.nWave < 4) { EX.waveT = 36; const d = exDir(e, EX.lastDirs || []); EX.lastDirs = [d]; exWave(2, [d], 0.55); EX.nWave++; msg('More of them from the ' + exDirName(d), EX_RED); }
-    if (n) { if (n !== EX.said) { if (EX.said) { msg('One flak site left', EX_YEL); } EX.said = n; } return; }
+    if (alive && (EX.waveT -= dt) <= 0 && EX.nWave < 4) { EX.waveT = 36; const d = exDir(e, EX.lastDirs || []); EX.lastDirs = [d]; exWave(2, [d], 0.55); EX.nWave++; }
+    if (n) return;
     EX.phase = 'in'; if (G.shuttle && G.shuttle.state === 'pass') G.shuttle = null;
-    exPlan(Math.max(12, Math.round(18 * exPilot())), [[8, 3, 1, 2]]); EX.first = EX.nWave;
-    msg('Flak down. Get to the pad!', '#7dff8a'); AU.play('sting'); storyLine('Heron: "That\'s my window. Coming in."');
+    exPlan(Math.max(12, Math.round(18 * exPilot())), [[8, 3, 1, 2]]);
+    AU.play('sting');
   },
   card(card, s, T) {
-    if (EX.phase !== 'flak') return '';
-    const n = exFlak().length;
-    return card('o act', 'DESTROY THE FLAK', (G.world.exFlak.length - n) + '/' + G.world.exFlak.length, 'Explosives, or a charge [E] · then it lands', 0) ;
+    const n = exFlak().length, of = G.world.exFlak.length; if (!n || EX.phase && EX.phase !== 'flak') return ''; // before the call too: it can't land while they stand
+    return card('o act', 'DESTROY THE FLAK', (of - n) + '/' + of, '', (of - n) / of);
   },
-  banner: () => EX.phase === 'flak' ? '' : 'HERON INBOUND ' + fmtTime(G.extractT + 0.99)
+  points(w, out) { for (const q of exFlak()) out.push([q.x, q.y, EX_YEL, 'FLAK', 3, 'exflak']); }
 };
 function exGuard(q) { // a few defenders walk up to each flak site from out of sight
   const a = exDir(q), n = 2 + Math.round(G.diff.group * 1.5);
@@ -273,25 +255,23 @@ function exGuard(q) { // a few defenders walk up to each flak site from out of s
 
 /* ---------- last stand ---------- */
 EXITS.laststand = {
-  name: 'Extract: last stand',
-  hint: () => 'guns and supplies first', late: true,
+  late: true,
   call() {
-    const k = exPilot(), e = G.world.extract, T = Math.round(150 * k); EX.first = 0;
+    const k = exPilot(), e = G.world.extract, T = Math.round(150 * k);
     exPlan(T, [[Math.round(108 * k), 1, 1.5, 1], [Math.round(66 * k), 2, 1.35, 2], [Math.round(22 * k), 3, 1.35, 3]]);
     for (const W of EX.plan) { exAim(W); W.told = false; W.keep = W.dirs; } // known now, so the guns can face them
     const d1 = EX.plan[0].dirs[0], d2a = EX.plan[1].dirs[0], d2b = EX.plan[1].dirs[1];
-    if (!G.departed) {
+    if (!G.departed) { EX.guns = true;
       const put = (kind, a, r, i, ang = a) => { const q = missionSpot(G.world, e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, 26); G.pods.push({ kind, x: q.x, y: q.y, ang, fall: 1.6 + i * 0.7, landed: false, used: false, life: 0 }); };
       put('hmgnest', d1, 165, 0); put('barrier', d1, 250, 1); put('hmgnest', d2a, 165, 2); put('sentry', d2b, 160, 3); put('barrier', d2a, 250, 4); put('supply', d1 + Math.PI, 150, 5); put('supply', d1 + Math.PI + 0.5, 165, 6);
       for (const c of CALLINS) if (!c.falcon && G.cd[c.id]) G.cd[c.id] = 0; falconReset();
-      msg('Supplies dropping. Man the guns [E]', '#7dff8a'); storyLine('Heron: "Two and a half minutes out. Dig in and make them pay."');
-    } else msg('No drops left. Hold the pad!', EX_RED);
+    }
     AU.play('alarm');
   },
   tick(dt) { exHold(dt); if (EX.plan[1] && EX.plan[1].sent) exTitan(); },
   card(card, s, T) {
-    if (s || T < 0 || EX.plan[0].sent) return '';
-    return card('y act', 'DIG IN', fmtTime(T - EX.plan[0].t + 0.99), 'First wave from the ' + exDirName(EX.plan[0].keep[0]) + ' · man the guns [E]', 1 - (T - EX.plan[0].t) / (G.extractMax - EX.plan[0].t));
+    if (s || T < 0 || EX.plan[0].sent || !EX.guns) return '';
+    return card('y act', 'MAN THE GUNS', fmtTime(T - EX.plan[0].t + 0.99), '', 1 - (T - EX.plan[0].t) / (G.extractMax - EX.plan[0].t));
   }
 };
 
@@ -299,8 +279,6 @@ EXITS.laststand = {
 const EXB = { end: 235, v0: 70, v1: 290, gap: 330, k: 0.6, warn: 5, back: 600 };
 const exDepth = (x, y) => { const e = G.world.extract; return (x - e.x) * EX.u.x + (y - e.y) * EX.u.y; }; // distance from the pad on the side you come from
 EXITS.burn = {
-  name: 'Extract ahead of the fire',
-  hint: () => 'the Heron is on its way',
   begin() {
     if (G.departed) { EX.id = 'heron'; return; }
     const w = G.world, e = w.extract, p = G.player, far = exDist(p, e) > 450, tx = far ? p.x : w.W / 2, ty = far ? p.y : w.H / 2, l = Math.hypot(tx - e.x, ty - e.y) || 1;
@@ -308,36 +286,30 @@ EXITS.burn = {
     EX.warn = EXB.warn; EX.phase = 'run'; EX.called = true;
     EX.ok = (x, y) => exDepth(x, y) < Math.max(EXB.end - 20, EX.F - 330);
     G.extractT = G.extractMax = Math.round(20 * exPilot()); EX.plan = [];
-    msg('Fire mission behind you in ' + EXB.warn + ' s. Run for the pad!', EX_RED); AU.play('siren');
-    storyLine('Oath Actual: "We\'re burning the whole zone. Heron is already moving. So should you."');
+    AU.play('siren');
   },
   call() {},
   tick(dt, alive) {
     if (EX.warn > 0) { const b = EX.warn; EX.warn -= dt; if (alive) EX.F = clamp(exDepth(G.player.x, G.player.y) + EXB.back, 1050, EX.F); // the marked line follows you until the first shell
-      if (Math.ceil(b) !== Math.ceil(EX.warn) && EX.warn < 4) AU.play('beep', 1); if (EX.warn <= 0) { AU.play('bigboom'); G.shake = Math.max(G.shake, 10); G.flash = Math.max(G.flash || 0, 0.15); msg('Fire line moving!', EX_RED);
+      if (Math.ceil(b) !== Math.ceil(EX.warn) && EX.warn < 4) AU.play('beep', 1); if (EX.warn <= 0) { AU.play('bigboom'); G.shake = Math.max(G.shake, 10); G.flash = Math.max(G.flash || 0, 0.15);
       const q = G.player, e = G.world.extract, d = exDist(q, e); if (alive && d > 1000) { const a = Math.atan2(e.y - q.y, e.x - q.x); exWave(2, [a], 0.6, { pad: missionSpot(G.world, q.x + Math.cos(a) * 520, q.y + Math.sin(a) * 520, 30), hunt: true }); } // and something in the way
       } return; }
     const p = G.player, gap = EX.F - exDepth(p.x, p.y);
     if (!EX.halted) {
       const v = !alive ? 0 : clamp(110 + (gap - EXB.gap) * EXB.k, EXB.v0, EXB.v1) * (G.diffIdx > 1 ? 1.1 : 1); // it stays right behind you, slows when it is close, and waits for a pod
       EX.F = Math.max(EXB.end, EX.F - (EX.phase === 'in' ? Math.min(v, Math.max(20, (EX.F - EXB.end) / Math.max(1, G.extractT - 6))) : v) * dt); // during the stand it closes in and stops as the Heron comes down
-      if (EX.F <= EXB.end) { EX.halted = true; msg('Fire line holds', EX_YEL); }
+      if (EX.F <= EXB.end) EX.halted = true;
     }
     exBurn(dt, alive, gap, p);
     if (EX.phase === 'run') {
       if (EX.F > 1000 && exDist(p, G.world.extract) > 480) return;
-      const T = Math.round(EX.stand * exPilot()); EX.phase = 'in'; exTitan(); exPlan(T, [[T - 6, 2, 0.8, 1], [9, 3, 0.8, 1]]); EX.first = 0;
+      const T = Math.round(EX.stand * exPilot()); EX.phase = 'in'; exTitan(); exPlan(T, [[T - 6, 2, 0.8, 1], [9, 3, 0.8, 1]]);
     }
     exHold(dt);
   },
   card(card, s, T) {
-    if (s && s.state === 'wait') return '';
-    const gap = EX.u ? Math.max(0, EX.F - exDepth(G.player.x, G.player.y)) : 0, d = Math.round(exDist(G.player, G.world.extract) / 10);
-    if (EX.warn > 0) return card('o act', 'FIRE MISSION', Math.ceil(EX.warn) + ' s', 'Run for the pad · ' + d + ' m', 1 - EX.warn / EXB.warn);
-    if (EX.phase === 'run') return card('o act', 'OUTRUN THE FIRE', Math.round(gap / 10) + ' m', 'Pad ' + d + ' m · red line on the map', clamp(gap / 600, 0, 1));
-    return card('y act', 'HOLD THE PAD', fmtTime(T + 0.99), EX.halted ? exWaveLine() : 'Fire behind you · ' + Math.round(gap / 10) + ' m', 1 - T / G.extractMax);
-  },
-  banner: () => EX.warn > 0 ? 'FIRE MISSION IN ' + Math.ceil(EX.warn) : EX.phase === 'run' ? '' : 'HERON INBOUND ' + fmtTime(G.extractT + 0.99)
+    return EX.phase === 'run' ? card('o act', 'RUN TO THE PAD', '', '', EX.warn > 0 ? 1 - EX.warn / EXB.warn : null) : '';
+  }
 };
 function exBurn(dt, alive, gap, p) {
   const e = G.world.extract, u = EX.u, tx = -u.y, ty = u.x, side = (p.x - e.x) * tx + (p.y - e.y) * ty, live = Math.abs(gap) < 1150, W = G.world.W, H = G.world.H;
@@ -361,17 +333,14 @@ function exBurn(dt, alive, gap, p) {
 /* ---------- a damaged Heron ---------- */
 const EX_FIX = 8; // seconds of holding E per engine
 EXITS.wounded = {
-  name: 'Extract: damaged Heron',
-  hint: () => 'it comes in damaged',
   call() {
-    const e = G.world.extract; EX.first = 1; EX.patch = [{ x: e.x - 32, y: e.y - 88, dx: -32, dy: -62, f: 0 }, { x: e.x - 32, y: e.y + 88, dx: -32, dy: 62, f: 0 }];
+    const e = G.world.extract; EX.patch = [{ x: e.x - 32, y: e.y - 88, dx: -32, dy: -62, f: 0 }, { x: e.x - 32, y: e.y + 88, dx: -32, dy: 62, f: 0 }];
     exPlan(16, []); exWave(1, [exDir(e)], 0.8); EX.lastDirs = [EX.tell[0].a]; EX.phase = 'in';
-    msg('Heron hit! It lands in 16 s, engines burning', EX_RED); AU.play('alarm'); storyLine('Heron: "Two engines on fire. I can get down. Getting up again is your job."');
+    AU.play('alarm');
   },
   landed(s) {
     s.shut = true; EX.phase = 'fix'; EX.waveT = 5; EX.nWave = 1; const e = G.world.extract;
     burst(e.x, e.y, 26, '#ffb060', 220, 0.8, 4); AU.play('crash', 0, e.x, e.y); G.shake = Math.max(G.shake, 12);
-    msg('Hold ' + usePrompt() + ' at both engines to patch them', EX_YEL);
     EX.siege = { x: e.x, y: e.y, r: 52, hp: 620 * (G.diffIdx > 1 ? 0.9 : 1), dead: false, flash: 0, hurt(d) { this.hp -= d; this.flash = 0.15; } }; EX.siege.max = EX.siege.hp; MX.siege.push(EX.siege);
   },
   tick(dt, alive) {
@@ -384,22 +353,22 @@ EXITS.wounded = {
       EX.near = f; if (!keys.KeyE) continue;
       EX.hold = f; const b = f.f; f.f = Math.min(1, f.f + dt / EX_FIX); p.fireT = Math.max(p.fireT, 0.06); // hands full: no shooting
       if ((b * 16 | 0) !== (f.f * 16 | 0)) { AU.play('reloadmid', 0, f.x, f.y); sparkHit(f.x, f.y + (V25.on ? v25Lift(30) : 14 * Math.sign(-f.dy)), rand(-60, 60), rand(-60, 60), 5, 'a'); }
-      if (f.f >= 1) { AU.play('sting'); msg(left.length > 1 ? 'Engine patched. One more!' : 'Engines up. Board the ramp!', '#7dff8a'); }
+      if (f.f >= 1) AU.play('sting');
     }
-    if (!EX.patch.some(f => f.f < 1)) { s.shut = false; s.hurt = 0; EX.phase = 'go'; T.dead = true; const i = MX.siege.indexOf(T); if (i >= 0) MX.siege.splice(i, 1); storyLine('Heron: "That\'ll hold. Get in, get in!"'); return; }
+    if (!EX.patch.some(f => f.f < 1)) { s.shut = false; s.hurt = 0; EX.phase = 'go'; T.dead = true; const i = MX.siege.indexOf(T); if (i >= 0) MX.siege.splice(i, 1); return; }
     if (!alive) return; // nobody chips at it while you are in the pod
     if ((EX.scanT = (EX.scanT || 0) - dt) <= 0) { EX.scanT = 0.5; siegePull(T, 620, 5 + G.diffIdx * 2); }
     if ((EX.waveT -= dt) <= EX_LEAD && !EX.next && EX.nWave < 4) { EX.next = [exDir(e, EX.lastDirs)]; EX.lastDirs = EX.next; EX.tell.push({ a: EX.next[0], t: Math.max(0.1, EX.waveT), pad: e, push: 2 }); }
     if (EX.waveT <= 0 && EX.next) { EX.nWave++; exWave(EX.nWave > 3 ? 3 : 2, EX.next, 0.6); EX.next = null; EX.waveT = 17; }
     if (T.hp <= 0) { // they undo work, never the mission
       T.hp = T.max; const f = EX.patch.slice().sort((a, b) => b.f - a.f)[0];
-      if (EX.broke < 2 && f.f > 0.02) { EX.broke++; f.f = Math.max(0, f.f - 0.5); msg('They tore a patch open. Keep them off the hull!', EX_RED); AU.play('alarm'); burst(f.x, f.y, 16, '#ffb060', 180, 0.6, 3); }
+      if (EX.broke < 2 && f.f > 0.02) { EX.broke++; f.f = Math.max(0, f.f - 0.5); AU.play('alarm'); burst(f.x, f.y, 16, '#ffb060', 180, 0.6, 3); }
     }
   },
   card(card, s, T) {
     if (EX.phase !== 'fix') return '';
-    const f = EX.patch.reduce((q, r) => q + r.f, 0), n = EX.patch.filter(q => q.f >= 1).length, h = EX.siege.hp / EX.siege.max;
-    return card('y act', 'PATCH THE ENGINES', n + '/2', EX.hold ? 'Keep holding' : 'Hold ' + usePrompt() + ' at a burning engine', f / 2) + card(h < 0.4 ? 'o act' : 'o', 'HERON HULL', Math.ceil(h * 100) + '%', '', h);
+    const f = EX.patch.reduce((q, r) => q + r.f, 0), n = EX.patch.filter(q => q.f >= 1).length;
+    return card('y act', 'PATCH THE ENGINES', n + '/2', '', f / 2);
   },
   points(w, out) { if (EX.phase === 'fix') for (const f of EX.patch) if (f.f < 1) out.push([f.x, f.y, EX_YEL, 'ENGINE', 2, 'exfix']); },
   interact(w, p) { return EX.phase === 'fix' && EX.patch.some(f => f.f < 1 && d2(p.x, p.y, f.x, f.y) < 36 * 36); }
@@ -413,7 +382,7 @@ mxAdd({
   id: 'exits', kind: 'core', start: exStart,
   points(w, out) { const X = EXITS[EX.id]; if (G.phase === 'exfil' && X.points) X.points(w, out); },
   interact(w, p) { const X = EXITS[EX.id]; return G.phase === 'exfil' && !!X.interact && X.interact(w, p); },
-  icon(cls, text) { return /FLAK/.test(text) ? 'oaa' : /FIRE MISSION|OUTRUN/.test(text) ? 'hazard' : /ENGINE|HULL|DIG IN|HERON/.test(text) ? 'extract' : null; },
+  icon(cls, text) { return /FLAK/.test(text) ? 'oaa' : /ENGINES|THE GUNS|THE HERON|(TO|HOLD) THE (NEW )?PAD/.test(text) ? 'extract' : null; },
   draw(w, vis) {
     for (const q of w.pads || []) if (q !== w.extract && vis(q.x, q.y, 160)) drawExtractPad(q, false);
     if (EX.id === 'burn' && EX.u && !(EX.warn > 0)) exDrawBurn();
@@ -430,11 +399,7 @@ mxAdd({
     if (EX.phase === 'fix') for (const f of EX.patch) if (f.f < 1) { L(f.x, f.y, 190, '255,140,60', 0.55 + 0.2 * Math.sin(G.t * 17 + f.y)); E(f.x, f.y - f.dy * 0.4 + (V25.on ? v25Lift(47) : 0), 26, '255,150,60', 0.6); }
   },
   mini(w, c, k) { exMap(w, c, 0, 0, k, 1); },
-  tactical(w, c, ox, oy, k, label) {
-    exMap(w, c, ox, oy, k, 2);
-    if (w.exB && w.extract !== w.exB) label('BACKUP PAD', ox + w.exB.x * k, oy + w.exB.y * k - 14, 'rgba(255,210,60,.7)');
-    if (EX.id === 'burn' && EX.u) { const e = w.extract; label('FIRE LINE', ox + (e.x + EX.u.x * EX.F) * k, oy + (e.y + EX.u.y * EX.F) * k, '#ff7a4a'); }
-  },
+  tactical(w, c, ox, oy, k) { exMap(w, c, ox, oy, k, 2); },
   bot: exBot
 });
 /* maps: the spare pad, wave arrows, burnt ground */

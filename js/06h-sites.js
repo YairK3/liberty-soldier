@@ -14,6 +14,7 @@
    'chest'     Tithe pay chest: opening it locks you in a ring with two waves. Pays one reinforcement, rare samples, every call-in ready.
    'relay'     Broadcast post: put it on the air for two Song Decoys (stratagem SITE_SONG): everything within LURE_PULL goes for the decoy
                instead of you, until it bursts.
+   Nothing announces or names a site: you see and hear it, and the TAB map has it. Its card is for the TAB list.
    Drawing: 06h-sites-art.js. Test: tests/sites.mjs. */
 const SITE_DEF = {
   outpost: { name: 'Lost outpost', col: '#ffb27a', keep: 205 },
@@ -178,9 +179,9 @@ function sitesStart(w) {
 }
 function siteFind(s, near) {
   if (s.found) return; s.found = true;
-  if (near) { msg('Site found: ' + SITE_DEF[s.k].name, SITE_DEF[s.k].col); AU.play('ping'); }
+  if (near) AU.play('ping');
 }
-function siteClear(s, text) { s.done = true; siteFind(s); G.poiDone = (G.poiDone || 0) + 1; msg(text, SITE_DEF[s.k].col); AU.play('sting'); }
+function siteClear(s) { s.done = true; siteFind(s); G.poiDone = (G.poiDone || 0) + 1; AU.play('sting'); }
 function siteWave(s, f) { if (!G.tut) spawnGroup(s.x, s.y, (2 + lvlScale(G.level) * 0.5) * f * hiveFactor()); }
 const siteOnFoot = p => !p.dead && p.dropT <= 0 && !p.mech && !p.car && !p.emp;
 
@@ -188,39 +189,38 @@ const siteOnFoot = p => !p.dead && p.dropT <= 0 && !p.mech && !p.car && !p.emp;
 function siteInteract(w, p) {
   if (!siteOnFoot(p) || p.diveT > 0 || p.ragT > 0) return false;
   for (const s of w.sites) {
-    const near = r => d2(p.x, p.y, s.x, s.y) < r * r, C = SITE_DEF[s.k].col;
+    const near = r => d2(p.x, p.y, s.x, s.y) < r * r;
     if (s.k === 'outpost') {
-      if (!s.done && !s.on && near(52)) { s.on = true; siteFind(s); msg('Repairing the sentry: stay close', C); AU.play('empmount', 0, s.x, s.y); siteWave(s, 0.6); return true; }
+      if (!s.done && !s.on && near(52)) { s.on = true; siteFind(s); AU.play('empmount', 0, s.x, s.y); siteWave(s, 0.6); return true; }
       if (s.done && !s.spent && s.tur && mxNear(s.tur, p, 44)) { // pack it up
         const i = G.turrets.indexOf(s.tur); if (i >= 0) G.turrets.splice(i, 1);
         Object.assign(s.kit, { carried: true, dropped: false, cool: 0, x: p.x, y: p.y }); s.keep = s.tur; s.tur = null;
-        msg(usePrompt() + ' puts the sentry down', C); AU.play('equip'); return true;
+        AU.play('equip'); return true;
       }
     } else if (s.k === 'shrine' && !s.pick) {
       for (const q of s.stones) if (mxNear(q, p, 40)) { siteBargain(s, q.id, p); return true; }
     } else if (s.k === 'armoury') {
       if (s.open && !s.took) for (const q of s.racks) if (s.openT >= 1 && mxNear(q, p, 32)) { siteTake(s, q); return true; }
-      if (!s.open && near(96)) { msg('No power. Follow the cable to its cell', C); AU.play('err'); return true; }
+      if (!s.open && near(96)) { msg('No power: follow the cable', '#ff9a3a', 'warn'); AU.play('err'); return true; }
     } else if (s.k === 'hold') {
-      if (!s.done && !s.on && mxNear(s.bay, p, 66)) { s.on = true; siteFind(s); msg('Cutting the clamps: loud work, stay close', C); AU.play('spinup', 0, s.x, s.y); recordNoise(650, s); siteWave(s, 0.9); return true; }
+      if (!s.done && !s.on && mxNear(s.bay, p, 66)) { s.on = true; siteFind(s); AU.play('spinup', 0, s.x, s.y); recordNoise(650, s); siteWave(s, 0.9); return true; }
     } else if (s.k === 'survivor') {
       const c = s.c; if (c.down && mxNear(c, p, 44)) { c.lift = 0.01; AU.play('stim'); return true; }
       if (!s.done && !c.down && mxNear(c, p, 60)) { siteJoin(s); return true; }
     } else if (s.k === 'chest') {
-      if (!s.done && !s.on && near(58)) { s.on = true; s.t = CHEST_T; s.wave = 0; siteFind(s); msg('The chest has locked you in: hold out ' + CHEST_T + ' s', C); AU.play('alarm'); AU.play('shieldup', 0, s.x, s.y); G.shake = Math.max(G.shake, 6); return true; }
+      if (!s.done && !s.on && near(58)) { s.on = true; s.t = CHEST_T; s.wave = 0; siteFind(s); AU.play('alarm'); AU.play('shieldup', 0, s.x, s.y); G.shake = Math.max(G.shake, 6); return true; }
     } else if (s.k === 'relay') {
-      if (!s.done && !s.on && near(52)) { s.on = true; siteFind(s); msg('Going on the air: stay close', C); AU.play('spinup', 0, s.x, s.y); siteWave(s, 0.8); return true; }
+      if (!s.done && !s.on && near(52)) { s.on = true; siteFind(s); AU.play('spinup', 0, s.x, s.y); siteWave(s, 0.8); return true; }
     }
   }
   return false;
 }
 function siteBargain(s, id, p) {
-  const C = SITE_DEF.shrine.col;
   if (id === 'blood') {
-    if (p.stims < 2) { msg('It wants at least 2 stims', C); AU.play('err'); return; }
-    p.stims = 0; s.pick = id; burst(p.x, p.y, 16, '#ff7a6a', 110, 0.8, 3); grantBonus('nuke', 1); siteClear(s, 'The shrine keeps its word: one Tactical Nuke');
+    if (p.stims < 2) { msg('Needs 2 stims', '#ff9a3a', 'warn'); AU.play('err'); return; }
+    p.stims = 0; s.pick = id; burst(p.x, p.y, 16, '#ff7a6a', 110, 0.8, 3); grantBonus('nuke', 1); siteClear(s);
   } else {
-    s.pick = id; G.intel = true; grantBonus('napalm2', 2); SI.hunt = { n: 0, t: 7, s }; siteClear(s, 'It is awake. You see all of them, and they are coming');
+    s.pick = id; G.intel = true; grantBonus('napalm2', 2); SI.hunt = { n: 0, t: 7, s }; siteClear(s);
     AU.play('roar', 0, s.x, s.y); G.shake = Math.max(G.shake, 10);
   }
   addLight(s.x, s.y, 420, '140,255,220', 1.2, 1);
@@ -228,7 +228,7 @@ function siteBargain(s, id, p) {
 function siteTake(s, q) {
   s.took = q.id; const p = G.player, pod = { kind: 'weapon', weap: makeWeapon(q.id), x: q.x, y: q.y, fall: 0, landed: true, used: false, life: 0 };
   G.pods.push(pod); pickUpWeapon(pod, G.pods.length - 1); p.weapons[1].mags = p.weapons[1].def.maxMags;
-  siteClear(s, 'Armoury: ' + p.weapons[1].def.name + ', fully loaded');
+  siteClear(s);
 }
 
 /* ---------- per frame ---------- */
@@ -240,7 +240,7 @@ function siteWork(s, dt, R, T, alive) {
   return false;
 }
 function updateSites(w, dt, alive) {
-  const p = G.player, C = k => SITE_DEF[k].col;
+  const p = G.player;
   for (const s of w.sites) {
     const dd = d2(p.x, p.y, s.x, s.y); if (s.flash > 0) s.flash -= dt;
     if (!s.found && (G.poiScan || (alive && dd < SITE_SEE * SITE_SEE * (s25OnHigh() ? 1.5 : 1)))) siteFind(s, !G.poiScan);
@@ -250,7 +250,7 @@ function updateSites(w, dt, alive) {
     else if (s.k === 'survivor') siteSurvivor(w, s, dt, alive, p);
     else if (s.k === 'sleepers') siteSleepers(s, dt, alive, p, dd);
     else if (s.k === 'chest') siteChest(s, dt, alive, p, dd);
-    else if (s.k === 'relay' && siteWork(s, dt, 140, SITE_AIR_T, alive)) { siteClear(s, 'On the air: two Song Decoys. Throw one where you want them'); grantBonus('lure', 2); }
+    else if (s.k === 'relay' && siteWork(s, dt, 140, SITE_AIR_T, alive)) { siteClear(s); grantBonus('lure', 2); }
   }
   siteHunt(dt, alive, p); siteDecoys(dt); siteFlares(w, dt, alive, p);
 }
@@ -259,7 +259,7 @@ function siteOutpost(s, dt, alive, p, dd) {
     const D = TURRET_DEF[s.v];
     s.kit = { carried: false, dropped: false, cool: 0, x: s.x, y: s.y, mxName: 'Sentry', sheet: 'tur-' + s.v };
     s.keep = { type: s.v, x: s.x, y: s.y, ang: s.ang, ammo: Math.round(D.ammo * 1.6), maxAmmo: Math.round(D.ammo * 1.6), life: 1500, maxLife: 1500, fireT: 0.6, target: null, retarget: 0, losT: 0, warned: false };
-    siteClear(s, 'Sentry repaired. ' + usePrompt() + ' beside it to carry it along');
+    siteClear(s);
   }
   if (s.done && !s.spent) { // where the kit is not in his hands, the sentry stands
     if (s.tur && !G.turrets.includes(s.tur)) { s.spent = true; s.tur = null; }
@@ -271,7 +271,7 @@ function siteOutpost(s, dt, alive, p, dd) {
     if (!m.on) continue;
     if (m.t > 0) { if ((m.t -= dt) <= 0) siteMineGo(m); continue; }
     const rr = p.car || p.mech ? 34 : 20;
-    if (alive && !(p.jumpT > 0) && d2(p.x, p.y, m.x, m.y) < rr * rr) { m.t = 0.55; AU.play('minetrip', 0, m.x, m.y); if (!s.told) { s.told = true; msg('Mine! Get clear', '#ff5a48'); } }
+    if (alive && !(p.jumpT > 0) && d2(p.x, p.y, m.x, m.y) < rr * rr) { m.t = 0.55; AU.play('minetrip', 0, m.x, m.y); }
   }
   s.scan = (s.scan || 0) - dt; if (s.scan > 0) return; s.scan = 0.2; // hunting enemies set them off too
   for (const m of s.mines) if (m.on && !(m.t > 0)) { queryAliens(m.x, m.y, 40); for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.aggro && !a.d.fly && !a.under && !(a.emerge > 0) && d2(a.x, a.y, m.x, m.y) < (a.r + 12) ** 2) { m.t = 0.12; break; } } }
@@ -283,11 +283,11 @@ function siteArmoury(s, dt, alive, p) {
   if (c.carried) {
     c.x = p.x; c.y = p.y; const d = siteRel(s, 56, 0);
     if (alive && mxNear(d, p, 62)) {
-      c.carried = false; c.used = true; s.open = true; siteFind(s); msg('Power on. Take one weapon, the rest lock', SITE_DEF.armoury.col); AU.play('doors', 0, s.x, s.y); addLight(d.x, d.y, 260, '140,200,255', 1, 1);
+      c.carried = false; c.used = true; s.open = true; siteFind(s); AU.play('doors', 0, s.x, s.y); addLight(d.x, d.y, 260, '140,200,255', 1, 1);
       if (V25.on) for (const g of s.guns) pl25Ok('gun-' + g); // on their way before he picks one
     }
   } else if (alive && siteOnFoot(p) && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !c.cool && mxNear(c, p, 28)) {
-    c.carried = true; siteFind(s); msg('Power cell: follow the cable to the armoury (' + usePrompt() + ' drops it)', SITE_DEF.armoury.col); AU.play('pickup');
+    c.carried = true; siteFind(s); AU.play('pickup');
     if (!s.wave) { s.wave = 1; siteWave(s, 0.7); }
   }
 }
@@ -300,12 +300,12 @@ function siteRide(s) {
 function siteFree(s) {
   G[s.v === 'walker' ? 'walkers' : 'rovers'].push(s.ride);
   AU.play('clank', 0, s.x, s.y); AU.play(s.v === 'walker' ? 'mechboot' : 'roverstart', 0, s.x, s.y); G.shake = Math.max(G.shake, 5); recordNoise(800, s);
-  siteClear(s, s.v === 'walker' ? 'Walker free: thin armour, one salvo of rockets' : 'Rover free: get in and go'); s.ride = null;
+  siteClear(s); s.ride = null;
 }
 function siteChest(s, dt, alive, p, dd) {
   if (s.done) { s.openT = Math.min(1, s.openT + dt * 1.5); s.shut = Math.max(0, s.shut - dt * 1.5); return; }
   if (!s.on) { s.shut = Math.max(0, s.shut - dt * 2); return; }
-  if (!alive) { s.on = false; msg('The chest locked itself again', SITE_DEF.chest.col); return; } // he can come back and try once more
+  if (!alive) { s.on = false; return; } // he can come back and try once more
   s.shut = Math.min(1, s.shut + dt * 2.5); s.t -= dt;
   if (dd > (CHEST_R - 16) ** 2) { const d = Math.sqrt(dd) || 1, k = (CHEST_R - 16) / d; // the wall
     p.x = s.x + (p.x - s.x) * k; p.y = s.y + (p.y - s.y) * k; for (const v of [p.car, p.mech]) if (v) { v.x = p.x; v.y = p.y; v.vx = v.vy = 0; }
@@ -315,7 +315,7 @@ function siteChest(s, dt, alive, p, dd) {
   if (s.t <= 0) {
     s.on = false; G.lives++; for (const id in G.cd) if (id !== 'extract') G.cd[id] = 0; falconReset();
     const q = siteRel(s, 50, 0); for (let i = 0; i < 4; i++) G.world.samples.push(Object.assign(missionSpot(G.world, q.x + (i - 1.5) * 22, q.y + (i % 2) * 14, 8), { rare: i > 1, taken: false }));
-    AU.play('podopen', 0, s.x, s.y); burst(s.x, s.y, 22, '#ffd25a', 170, 0.9, 3); siteClear(s, 'Pay chest open: +1 reinforcement, every call-in ready');
+    AU.play('podopen', 0, s.x, s.y); burst(s.x, s.y, 22, '#ffd25a', 170, 0.9, 3); siteClear(s);
   }
 }
 
@@ -325,14 +325,14 @@ function siteHunt(dt, alive, p) {
   if ((H.t -= dt) > 0) return;
   H.n++; H.t = 26; const n = 3 + lvlScale(G.level) * 0.6, got = spawnGroup(p.x, p.y, n);
   if (got < 2) { const a = Math.random() * TAU, q = missionSpot(G.world, p.x + Math.cos(a) * 460, p.y + Math.sin(a) * 460, 40); startBreach(q.x, q.y, Math.round(n * G.diff.group)); }
-  msg('Hunting party ' + H.n + '/3 is after you', '#ff8a6a'); AU.play('growl');
+  AU.play('growl');
   if (H.n >= 3) SI.hunt = null;
 }
 
 /* ---------- Song Decoy ---------- */
 function siteDecoy(b) {
   const T = { x: b.x, y: b.y, r: 16, hp: LURE_HP, max: LURE_HP, dead: false, t: LURE_T, ph: 0, hurt(dmg) { this.hp -= dmg; this.flash = 0.1; if (this.hp <= 0 && !this.dead) siteBurst(this); } };
-  SI.decoys.push(T); MX.siege.push(T); SI.pullT = 0; AU.play('siren', 0, b.x, b.y); msg('Decoy singing: they are turning', SITE_SONG.tint); return true;
+  SI.decoys.push(T); MX.siege.push(T); SI.pullT = 0; AU.play('siren', 0, b.x, b.y); return true;
 }
 function siteBurst(T) {
   T.dead = true; const i = MX.siege.indexOf(T); if (i >= 0) MX.siege.splice(i, 1);
@@ -369,7 +369,7 @@ function siteAsleep(a, noise) { a.vx = a.vy = 0; if (noise > 0 && d2(a.x, a.y, G
 function siteWake(s) {
   if (s.woke) return; s.woke = true; s.noise = 1; let n = 0;
   for (const a of s.units) if (a.hp > 0) { n++; Object.assign(a, { asleep: null, lure: null, aggro: true, spotted: true, lastX: G.player.x, lastY: G.player.y }); }
-  if (n) { msg('They are awake!', '#ff5a48'); AU.play(G.faction === MACH_ID ? 'alarm' : 'roar', 0, s.x, s.y); G.shake = Math.max(G.shake, 6); }
+  if (n) { AU.play(G.faction === MACH_ID ? 'alarm' : 'roar', 0, s.x, s.y); G.shake = Math.max(G.shake, 6); }
 }
 function siteSleepers(s, dt, alive, p, dd) {
   if (!s.woke && s.noise >= 1) siteWake(s);
@@ -385,10 +385,9 @@ function siteSleepers(s, dt, alive, p, dd) {
       s.noise = clamp(s.noise + add * dt, 0, 1);
       if (s.noise > 0.55 && !(s.hushT > G.t)) { s.hushT = G.t + 2.5; AU.play(G.faction === MACH_ID ? 'servo' : 'chitter', 6, s.x, s.y); }
       if (s.noise >= 1) siteWake(s);
-      if (dd < 300 * 300 && !s.told) { s.told = true; msg('They are asleep. Hold Alt to sneak', SITE_DEF.sleepers.col); }
     }
   }
-  if (!s.done && s.loot.every(q => q.taken)) siteClear(s, s.woke ? 'Quiet ground cleared' : 'Out without a sound');
+  if (!s.done && s.loot.every(q => q.taken)) siteClear(s);
 }
 
 /* ---------- the survivor ---------- */
@@ -403,18 +402,18 @@ function siteSurvStart(s) {
 function siteSurvHurt(s, dmg) {
   const c = s.c; if (c.down || c.ride || c.home) return;
   c.hp -= dmg * 0.8; c.flash = 0.15; c.calmT = 5; if (!c.with) c.hp = Math.max(c.hp, 45); // nobody dies before you get there
-  if (c.hp <= 0) { c.hp = 0; c.down = true; c.lift = 0; c.vx = c.vy = 0; c.st = 'dead'; msg(s.who + ' is down: get there and help', '#ff8a6a'); AU.play('yelp', 0, c.x, c.y); }
+  if (c.hp <= 0) { c.hp = 0; c.down = true; c.lift = 0; c.vx = c.vy = 0; c.st = 'dead'; AU.play('yelp', 0, c.x, c.y); }
 }
 function siteJoin(s) {
   s.c.with = true; for (const q of G.world.pois || []) poiFind(q); for (const q of G.world.sites) siteFind(q); for (const q of G.world.outposts || []) outFind(q, false);
-  AU.play('rescue'); siteClear(s, s.who + ' joins you: every site and enemy base is on your map'); storyLine(s.who + ': "Three days alone. Get me to that pad and I will carry your spare magazines."');
+  AU.play('rescue'); siteClear(s);
 }
 function siteSurvivor(w, s, dt, alive, p) {
   const c = s.c; if (c.home) return; if (c.flash > 0) c.flash -= dt; if (c.mz > 0) c.mz -= dt;
   if (!c.with && !s.fight && alive && d2(p.x, p.y, s.x, s.y) < 760 * 760) { s.fight = true; siegeSend(s.T, s.foes); } // the last stand starts when you can hear it
   if (c.down) { // picked up by standing next to them for a moment after E
     c.st = 'dead'; c.deadT = 10;
-    if (c.lift > 0) { if (!alive || !mxNear(c, p, 60)) c.lift = 0; else if ((c.lift += dt / 2) >= 1) { c.down = false; c.lift = 0; c.st = 'run'; c.hp = SURV_HP * 0.6; AU.play('rescue'); msg(s.who + ' is back up', SITE_DEF.survivor.col); } }
+    if (c.lift > 0) { if (!alive || !mxNear(c, p, 60)) c.lift = 0; else if ((c.lift += dt / 2) >= 1) { c.down = false; c.lift = 0; c.st = 'run'; c.hp = SURV_HP * 0.6; AU.play('rescue'); } }
     return;
   }
   if (c.ride) { if (alive && (p.car || p.mech)) { c.x = p.x; c.y = p.y; c.vx = c.vy = 0; } else { c.ride = false; const q = missionSpot(w, p.x - Math.cos(p.ang) * 44, p.y - Math.sin(p.ang) * 44, 12); c.x = q.x; c.y = q.y; } return; }
@@ -427,8 +426,8 @@ function siteSurvivor(w, s, dt, alive, p) {
     c.farT = pd > 620 ? c.farT + dt : 0;
     if (c.farT > 5 && !inView(c.x, c.y, 40)) { const a = Math.atan2(c.y - p.y, c.x - p.x), q = missionSpot(w, p.x + Math.cos(a) * 560, p.y + Math.sin(a) * 560, 14); c.x = q.x; c.y = q.y; c.nav = null; c.farT = 0; } // lost behind a ridge: catches up out of sight
     c.ammoT -= dt; const g = p.weapons[0]; // a magazine when you run low
-    if (c.ammoT <= 0 && pd < 120 && g && g.mags <= 1 && g.def.maxMags) { c.ammoT = 50; g.mags = Math.min(g.def.maxMags, g.mags + 2); msg(s.who + ' hands you two magazines', SITE_DEF.survivor.col); AU.play('pickup'); }
-    if (G.shuttle && G.shuttle.state === 'wait' && pd < 200) { c.home = true; G.carried.c += 3; G.carried.r += 1; msg(s.who + ' is aboard: +3 samples, 1 rare', SITE_DEF.survivor.col); AU.play('rescue'); return; }
+    if (c.ammoT <= 0 && pd < 120 && g && g.mags <= 1 && g.def.maxMags) { c.ammoT = 50; g.mags = Math.min(g.def.maxMags, g.mags + 2); AU.play('pickup'); }
+    if (G.shuttle && G.shuttle.state === 'wait' && pd < 200) { c.home = true; G.carried.c += 3; G.carried.r += 1; AU.play('rescue'); return; }
   }
   // the way there: straight, or round what stands between
   let mx = 0, my = 0; const L = Math.hypot(gx - c.x, gy - c.y);
@@ -458,7 +457,7 @@ function siteFlares(w, dt, alive, p) {
   for (let i = SI.flares.length - 1; i >= 0; i--) if ((SI.flares[i].t += dt) > 5) SI.flares.splice(i, 1);
   SI.flareT -= dt; if (SI.flareT > 0 || !alive) return; SI.flareT = 24;
   let best = null, bd = 2100 * 2100; for (const s of w.sites) if (s.k === 'survivor' && !s.done) { const d = d2(p.x, p.y, s.x, s.y); if (d < bd && d > 420 * 420) { bd = d; best = s; } }
-  if (best) { SI.flares.push({ x: best.x, y: best.y, t: 0 }); AU.play('flare', 0, p.x + (best.x - p.x) * 0.3, p.y + (best.y - p.y) * 0.3); if (!best.lit) { best.lit = true; msg('A flare on the horizon: somebody is alive', SITE_DEF.survivor.col); } }
+  if (best) { SI.flares.push({ x: best.x, y: best.y, t: 0 }); AU.play('flare', 0, p.x + (best.x - p.x) * 0.3, p.y + (best.y - p.y) * 0.3); }
 }
 
 /* ---------- rounds and blasts ---------- */
@@ -478,20 +477,17 @@ function siteBlast(w, x, y, r) {
 }
 
 /* ---------- HUD, maps ---------- */
+const SITE_CARD = {};
 function siteCards(w, card) {
-  let h = ''; const p = G.player, near = (s, r) => d2(p.x, p.y, s.x, s.y) < r * r;
+  let h = ''; const p = G.player, c = (s, cls, text, cnt, f, at) => { SITE_CARD[text] = 'site_' + s.k; h += card(cls + ' poi', text, cnt, '', f, at); };
   for (const s of w.sites) {
-    const T = SITE_DEF[s.k].name.toUpperCase();
-    if (s.kit && s.kit.carried) h += card('o poi act', T, '', 'Put the sentry down where you need it');
-    if (s.cell && s.cell.carried) h += card('b poi act', T, '', 'Carry the cell to the door');
-    if (s.on && !s.done) {
-      if (s.k === 'chest') h += card('y poi act', T, Math.ceil(s.t) + ' s', 'Hold out', 1 - s.t / CHEST_T);
-      else h += card('y poi act', T, Math.floor(s.prog * 100) + '%', near(s, 105) ? 'Stay close' : 'Get back to it', s.prog);
-    }
-    if (s.k === 'sleepers' && !s.woke && s.units.length && near(s, 330)) h += card((s.noise > 0.55 ? 'r' : 'y') + ' poi act', 'NOISE', s.noise > 0.55 ? 'STIRRING' : 'ASLEEP', '', s.noise);
-    if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) h += card((s.c.down ? 'r act' : 'g') + ' poi', s.who.toUpperCase(), s.c.down ? 'DOWN' : Math.round(s.c.hp / SURV_HP * 100) + '%', s.c.down ? 'Help them up' : '');
+    if (s.kit && s.kit.carried) c(s, 'o act', 'PLACE THE SENTRY', '', null, null);
+    if (s.cell && s.cell.carried) c(s, 'b act', 'CELL TO THE ARMOURY', '');
+    if (s.on && !s.done) { if (s.k === 'chest') c(s, 'y act', 'SURVIVE', Math.ceil(s.t), 1 - s.t / CHEST_T, s); else c(s, 'y act', 'STAY CLOSE', Math.floor(s.prog * 100) + '%', s.prog, s); }
+    if (s.k === 'sleepers' && !s.woke && s.units.length && d2(p.x, p.y, s.x, s.y) < 330 * 330) c(s, s.noise > 0.55 ? 'r act' : 'y act', 'SNEAK', Math.round(s.noise * 100) + '%', s.noise, null);
+    if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) c(s, s.c.down ? 'r act' : 'g', s.c.down ? 'HELP THE SURVIVOR' : 'PROTECT THE SURVIVOR', s.c.down ? '' : Math.round(s.c.hp / SURV_HP * 100) + '%', null, s.c.down ? s.c : undefined);
   }
-  if (SI.hunt) h += card('r poi act', 'HUNTED', SI.hunt.n + '/3', 'Next party in ' + Math.max(0, Math.ceil(SI.hunt.t)) + ' s');
+  if (SI.hunt) c({ k: 'shrine' }, 'r act', 'SURVIVE THE HUNT', SI.hunt.n + '/3', null, null);
   return h;
 }
 function sitePoints(w, out) { // edge markers only for what the soldier has taken on
@@ -516,17 +512,14 @@ function siteIcons() {
   if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.site_relay) for (const k of SITE_KINDS) OBJ_ICON['site_' + k] = SITE_GLYPH[k].map((P, i) => { let d = ''; for (let j = 0; j < P.length; j += 2) d += (j ? 'L' : 'M') + (24 + P[j] * 20).toFixed(1) + ' ' + (24 + P[j + 1] * 20).toFixed(1); return '<path' + (i ? ' class="h"' : '') + ' d="' + d + 'z"/>'; }).join('');
   if (typeof ICON !== 'undefined' && !ICON.lure) ICON.lure = '<path d="M17 30h14l5 14H12z"/><path class="h" d="M20 14h8v14h-8z"/><path d="M14 6l4 4a12 12 0 0 0 0 16l-4 4a18 18 0 0 1 0-24zM34 6l-4 4a12 12 0 0 1 0 16l4 4a18 18 0 0 0 0-24z"/>';
 }
-function siteIconKey(t) { // HUD card title -> glyph
-  if (/HUNTED/.test(t)) return 'site_shrine'; if (/NOISE/.test(t)) return 'site_sleepers'; const s = SI.surv; if (s && t === s.who.toUpperCase()) return 'site_survivor';
-  for (const k of SITE_KINDS) if (t === SITE_DEF[k].name.toUpperCase()) return 'site_' + k; return null;
-}
+const siteIconKey = t => SITE_CARD[t] || null; // HUD card text -> glyph
 /* the maps list every site themselves (mapMarks in 09c-maps); this adds the survivor walking with you and the singing decoys */
 function siteMini(w, c, k) {
   for (const s of w.sites) if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) { c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(s.c.x * k, s.c.y * k, 2.4, 0, TAU); c.fill(); }
   for (const T of SI.decoys) { c.strokeStyle = SITE_SONG.tint; c.lineWidth = 1; c.beginPath(); c.arc(T.x * k, T.y * k, 3 + (T.ph * 4) % 6, 0, TAU); c.stroke(); }
 }
-function siteTactical(w, c, ox, oy, k, label) {
-  for (const s of w.sites) if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) { const x = ox + s.c.x * k, y = oy + s.c.y * k; c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(x, y, 5, 0, TAU); c.fill(); label(s.who.toUpperCase(), x, y - 10, SITE_DEF[s.k].col); }
+function siteTactical(w, c, ox, oy, k) {
+  for (const s of w.sites) if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) { c.fillStyle = s.c.down ? '#ff6a4a' : '#9dff9a'; c.beginPath(); c.arc(ox + s.c.x * k, oy + s.c.y * k, 5, 0, TAU); c.fill(); }
 }
 
 mxAdd({

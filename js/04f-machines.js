@@ -1,5 +1,5 @@
 /* ===================== the Tithe: a second enemy faction (war machines) =====================
-   Lore (02b-story TITHE_INTEL): collection engines the Tollmen built to strip planets. Told to collect, never told to stop.
+   Lore: collection engines the Tollmen built to strip planets. Told to collect, never told to stop.
    Machine missions reuse the alien pipeline: the units are ALIENS entries flagged `mach` (spatial grid, damageAlien, armour, kills,
    stratagems, sentries and the walker all work on them) with their own AI in updateMachine(). Nests become fabricators (n.fab: the
    same nest object, its holes are vents), breaches become Collector drops, and bug spawns are swapped by machSwap() in spawnAlien. */
@@ -40,7 +40,6 @@ const LEVY_R = 58; // blast of a Levy rocket
 const MACH_TYPES = ['bailiff', 'shear', 'assessor', 'levy', 'lien'];
 const BOLT_COL = '#ff4a3a', HBOLT_COL = '#ff7a2a';
 const isBolt = b => b.color === BOLT_COL || b.color === HBOLT_COL;
-Object.assign(BARKS, { killsM: ['Scrap!', 'Account closed!', 'Paid in full!', 'Next invoice!'], fab: ['Fabricator down!', 'Factory\'s closed!', 'No more units from that one!'] });
 
 /* unit mix on machine maps (normalised weights, like alienType) */
 function machType() {
@@ -245,7 +244,7 @@ function machDeath(a, kx, ky, dmg, quiet, pen, kind) {
   ichor(a.x, a.y, kx || 1, ky, big ? 10 : 5, '#151311', 200);
   decal(a.x, a.y, a.r * 1.3, 'rgba(14,12,10,.45)', 1); // oil
   killBody(a, dmg, kx, ky, quiet, pen, kind); // how it goes down, the wreck (stays 20 s) and a heavy's core going up when it lands: 04n-kills
-  if (a.big) { G.shake = Math.max(G.shake, 16); msg('Assessor Prime down!', '#ff5a48'); }
+  if (a.big) { G.shake = Math.max(G.shake, 16); }
   AU.play('mdie', big ? 1 : 0, a.x, a.y);
 }
 
@@ -258,8 +257,7 @@ function machDrop(x, y, n, th0) {
   const th = th0 || G.level >= 3 && !G.tut && Math.random() < 0.6 ? th0 || ['squad', 'heavy', 'artillery', 'blades'][(Math.random() * 4) | 0] : null;
   const mul = th === 'blades' ? 1.3 : th === 'heavy' ? 0.55 : 1, a = Math.random() * TAU;
   G.machDrops.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th, dx: Math.cos(a), dy: Math.sin(a), end: 0, hp: SHIP_HP * (G.diff && G.diff.hp || 1), maxHp: SHIP_HP * (G.diff && G.diff.hp || 1), flash: 0, down: 0 });
-  G.breachName = th ? { squad: 'SQUAD DROP', heavy: 'HEAVY DROP', artillery: 'ARTILLERY DROP', blades: 'SHEAR DROP' }[th] : 'TITHE DROP';
-  msg(G.breachName, '#ff5a48'); AU.play('dropalarm'); AU.play('dropship', 0, x, y); G.breachBanner = 2.5;
+  AU.play('dropalarm'); AU.play('dropship', 0, x, y);
 }
 function machDropType(d) {
   const k = d.spawned, L = G.level;
@@ -295,7 +293,6 @@ function shipDown(d) {
   const q = shipPos(d), s = dropShip(d);
   d.down = 1; d.downT = d.t; d.fx = s.x; d.fy = s.y; d.fh = Math.max(40, s.h); d.n = d.spawned; // the troops still aboard go down with it
   blastFx(q.x, q.y, 60); AU.play('bigboom', 0, q.x, q.y); G.shake = Math.max(G.shake, 8);
-  msg('DROPSHIP SHOT DOWN', '#ffd34a'); bark('fab');
 }
 function shipCrash(d) {
   const s = dropShip(d); // h is 0 now: x, y is the crash site

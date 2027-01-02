@@ -5,7 +5,7 @@
    Attacks   BOSS_ATK[kind] = [{ id, ph (first phase), w (weight or fn(B, p, dist)), cd (seconds), can(B, p, dist), start(B, p, dist),
              step(B, dt, p, alive) → true when it is over, stop(B) (cut short) }]. bossPick chooses (never the same one twice in a row when
              there is another), bossStart begins it: B.atk = the entry, B.atkT = seconds since it began. The boss's own update calls bossStep.
-   Stagger   bossStagger(B, sec, why): stops the attack and leaves it open for sec seconds (B.stag counts down). While it lasts every hit
+   Stagger   bossStagger(B, sec, why): stops the attack and leaves it open for sec seconds (B.stag counts down; why is only noted in B.stagWhy for tests and tools). While it lasts every hit
              counts as a weak spot. BOSS_ON[kind].stagger(B, sec) sets the pose. Not again within STAG_CD seconds. Arena machines, broken
              parts and the player's best plays all go through here. Returns false when it didn't take.
    Zones     bossZone({...}) = one telegraphed danger area: it is shown for `tell` seconds and then goes off. Drawn by 09c-boss-marks.
@@ -42,13 +42,13 @@ function bossPhase(B, n) {
   B.phase = n; B.phaseT = BOSS_K.roar;
   bossStop(B); B.last = null;
   const on = BOSS_ON[B.kind] || {}; if (on.phase) on.phase(B, n);
-  bossShowPhase(B, n); // 09c-boss-show: banner, camera, sound
+  bossShowPhase(B); // 09c-boss-show: camera, slow motion, sound
 }
 function bossStagger(B, sec, why) {
   if (B.dead || !B.awake || B.stag > 0 || B.phaseT > 0 || (B.stagCd || 0) > 0) return false;
   bossStop(B); B.stag = B.stagMax = sec; B.stagCd = sec + BOSS_K.stagCd; B.stagWhy = why || '';
   const on = BOSS_ON[B.kind] || {}; if (on.stagger) on.stagger(B, sec);
-  bossShowStagger(B, sec, why);
+  bossShowStagger(B, sec);
   return true;
 }
 function bossTick(B, dt) { // from updateColossi, before the boss's own update

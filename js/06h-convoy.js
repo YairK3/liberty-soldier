@@ -16,7 +16,7 @@
      C.cart   the gun cart on the tow bar: a normal emplacement (05c) that is moved along every frame, so manning, heat and drawing come free
    Fairness: with the hull at 0 the hauler burns for CONVOY.BURN seconds instead of being lost; the clock and all damage wait while the
    soldier is dead or in his pod, and damage is a third while he is out of reach. Drawing: 06h-convoy-art.js. */
-const CONVOY = { NEAR: 560, V: 11, FIT: 16, HP: 3200, BURN: [75, 60, 48, 40], S0: 150, NOSE: 86, CART: 142, DOCKR: 760, NAME: { block: 'ROADBLOCK', part: 'BROKEN TRACK', ambush: 'AMBUSH?', gate: 'TOLL GATE', leak: 'FUEL FIRE' } };
+const CONVOY = { NEAR: 560, V: 11, FIT: 16, HP: 3200, BURN: [75, 60, 48, 40], S0: 150, NOSE: 86, CART: 142, DOCKR: 760 };
 
 /* ---------- the road ---------- */
 /* cheapest way over a 40-unit grid from every uplink slot; a rock only costs, and the few in the way are cleared out of the road */
@@ -92,9 +92,9 @@ function cvKeep(w) {
 /* ---------- mission start ---------- */
 function cvStart(w) {
   cvIcons(); const C = w.convoy;
-  Object.assign(C, { st: 'idle', s: CONVOY.S0, v: 0, why: '', hp: cvHull(), max: cvHull(), burn: 0, burns: 0, burnMax: 0, job: null, flash: 0, t: 0, seen: false, away: false, waveT: 0, idx: 0, calls: 0, dockT: 0, roll: 0, soundT: 0, pullT: 0, stuck: 0, cart: null, cartT: 0, rush: 0, pulse: null, trailT: 0, passed: 0, scanT: 0, farT: 0 });
+  Object.assign(C, { st: 'idle', s: CONVOY.S0, v: 0, why: '', hp: cvHull(), max: cvHull(), burn: 0, burns: 0, burnMax: 0, job: null, flash: 0, t: 0, away: false, waveT: 0, idx: 0, calls: 0, dockT: 0, roll: 0, soundT: 0, pullT: 0, stuck: 0, cart: null, rush: 0, pulse: null, trailT: 0, passed: 0, scanT: 0 });
   cvPose(C, C.s, 50, C);
-  for (const q of C.stops) Object.assign(q, { done: false, seen: false, here: false, t: 0, hp: 420, left: 0, armed: 0, unlocked: false, foes: null, sprung: false, sweep: false, part: null, fit: 0, code: mxCode(q.k === 'gate' ? 5 : 4), head: 'OPEN THE TOLL GATE', label: '', open: 0, fire: 0, cut: null, pyhp: [320, 320], phase: 0 });
+  for (const q of C.stops) Object.assign(q, { done: false, seen: false, here: false, t: 0, hp: 420, left: 0, armed: 0, unlocked: false, foes: null, sprung: false, sweep: false, part: null, fit: 0, code: mxCode(q.k === 'gate' ? 5 : 4), head: 'TOLL GATE', label: '', open: 0, fire: 0, cut: null, pyhp: [320, 320], phase: 0 });
   C.T = [1, -1].map(v => { const T = { x: 0, y: 0, r: 34, max: C.max, dead: true, v, get hp() { return C.hp; }, hurt: d => cvHurt(C, d) }; MX.siege.push(T); return T; });
   cvPlace(C);
 }
@@ -110,12 +110,11 @@ const CV_C = {};
 function cvHurt(C, dmg) {
   if (C.st !== 'roll' || C.burn > 0) return;
   C.hp -= dmg * (C.away ? 0.33 : 1); C.flash = 0.12; if (Math.random() < 0.3) AU.play('metalhit', 0, C.x, C.y);
-  if (C.hp < C.max * 0.35 && !C.low) { C.low = true; msg('Hauler badly damaged: repair it at its side', '#ff8a4a'); AU.play('alarm'); } else if (C.hp > C.max * 0.5) C.low = false;
+  if (C.hp < C.max * 0.35 && !C.low) { C.low = true; AU.play('alarm'); } else if (C.hp > C.max * 0.5) C.low = false;
   if (C.hp > 0) return;
   if (C.away) { C.hp = 1; return; }
   C.hp = 0; C.burnMax = C.burn = Math.max(20, CONVOY.BURN[clamp(G.diffIdx | 0, 0, 3)] - 14 * C.burns); C.burns++; C.job = null;
-  msg('Hauler on fire: put it out at its side!', '#ff5a3c'); AU.play('siren'); AU.play('boom', 0, C.x, C.y); G.shake = Math.max(G.shake, 9); addLight(C.x, C.y, 420, '255,140,60', 0.5, 1);
-  storyLine(C.burns === 1 ? 'Varga: "Fire on the deck! If that reaches the reactor there is no convoy. Extinguisher is on the flank!"' : 'Oath Actual: "She is burning again, and faster. Get to her."');
+  AU.play('siren'); AU.play('boom', 0, C.x, C.y); G.shake = Math.max(G.shake, 9); addLight(C.x, C.y, 420, '255,140,60', 0.5, 1);
 }
 const cvHull = () => Math.round(CONVOY.HP * (1 + 0.05 * Math.min(14, Math.max(0, G.level - 4))));
 const cvLvl = () => Math.min(7, lvlScale(G.level)); // later sectors already bring tougher bugs, so the waves stop growing
@@ -127,7 +126,7 @@ function cvFlank(C, x, y) { // distance from the hauler's body, and whether that
 }
 
 /* ---------- what E does here: { k, o } or null; the prompt, the key and the test bot all read this ---------- */
-const CV_JOB = { charge: 2.4, out: 4, fix: 0, cut: 1.8 }; // seconds
+const CV_JOB = { charge: 2.4, out: 4, fix: 0, cut: 1.8 }; // seconds of work
 function cvUse(C, p) {
   if (p.dead || p.dropT > 0 || p.mech || p.car || p.emp || G.termPanel || G.result != null || C.job) return null;
   const at = cvFlank(C, p.x, p.y) < 44;
@@ -154,23 +153,22 @@ function cvInteract(w, p) {
 function cvDoJob(C, dt, p, alive) {
   const J = C.job; if (!J) return;
   const ok = alive && !p.mech && !p.car && !p.emp && (J.o === C ? cvFlank(C, p.x, p.y) < 62 : cvNear(J.o, p, J.k === 'charge' ? 108 : 60)) && !(J.q && J.q.done);
-  if (!ok) { C.job = null; if (alive && J.k !== 'fix') msg('Too far away: work stopped', '#ff9a6a'); return; }
+  if (!ok) { C.job = null; return; }
   const b = J.t; J.t += dt; if ((b * 3 | 0) !== (J.t * 3 | 0)) { AU.play(J.k === 'out' ? 'gas' : 'acclip', 0, p.x, p.y); if (J.k !== 'out') sparkHit(p.x + Math.cos(p.ang) * 16, p.y + Math.sin(p.ang) * 16, rand(-1, 1), 1, 3, 'a'); }
   if (J.k === 'out') { const a = Math.atan2(C.y - p.y, C.x - p.x); if (Math.random() < dt * 40) { const q = part(p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 14 + cvLift(p, 24), Math.cos(a + rand(-0.3, 0.3)) * 150, Math.sin(a + rand(-0.3, 0.3)) * 150, 0.6, 7, 'rgba(236,242,246,.5)', 0.94, 26); q.kind = 3; } }
-  if (J.k === 'fix') { C.hp = Math.min(C.max, C.hp + C.max * 0.06 * dt); if (C.hp >= C.max) { C.job = null; msg('Hauler repaired', '#7dff8a'); AU.play('done'); } return; }
+  if (J.k === 'fix') { C.hp = Math.min(C.max, C.hp + C.max * 0.06 * dt); if (C.hp >= C.max) { C.job = null; AU.play('done'); } return; }
   if (J.t < J.T) return;
   C.job = null;
-  if (J.k === 'charge') { J.q.armed = 3.5; msg('Charge set: get back!', '#ff5a3c'); AU.play('armed', 0, J.o.x, J.o.y); }
-  else if (J.k === 'cut') { J.q.cut = J.o.s; msg('Firebreak cut: it burns out there', '#7dff8a'); AU.play('ram', 1, p.x, p.y); }
-  else { C.burn = 0; C.hp = C.max * 0.45; C.low = false; msg('Fire out: she still rolls', '#7dff8a'); AU.play('mechboot', 0, C.x, C.y); for (let i = 0; i < 16; i++) { const q = part(C.x + rand(-60, 60), C.y + rand(-24, 24) + cvLift(C, 30), rand(-20, 20), -rand(20, 40), rand(1, 2), rand(8, 14), 'rgba(224,232,238,.4)', 0.97, 20); q.kind = 3; } }
+  if (J.k === 'charge') { J.q.armed = 3.5; AU.play('armed', 0, J.o.x, J.o.y); }
+  else if (J.k === 'cut') { J.q.cut = J.o.s; AU.play('ram', 1, p.x, p.y); }
+  else { C.burn = 0; C.hp = C.max * 0.45; C.low = false; AU.play('mechboot', 0, C.x, C.y); for (let i = 0; i < 16; i++) { const q = part(C.x + rand(-60, 60), C.y + rand(-24, 24) + cvLift(C, 30), rand(-20, 20), -rand(20, 40), rand(1, 2), rand(8, 14), 'rgba(224,232,238,.4)', 0.97, 20); q.kind = 3; } }
 }
 function cvBegin(C) {
   C.st = 'roll'; C.waveT = 22; C.t = 0; cvCart(C); cvPlace(C);
-  msg('Convoy rolling: stay close, or scout the road ahead', '#ffd23c'); AU.play('mechboot', 0, C.x, C.y); AU.play('siren'); G.shake = Math.max(G.shake, 5);
-  storyLine('Varga: "Forty tonnes of reactor for a lighthouse that has been dark nine years. Slow is fine. Stopped is not."');
+  AU.play('mechboot', 0, C.x, C.y); AU.play('siren'); G.shake = Math.max(G.shake, 5);
 }
 function cvCart(C) { // the gun cart, new or replaced
-  const q = cvPose(C, C.s - CONVOY.CART, 14, {}), e = spawnEmplace('hmgnest', q.x, q.y, q.ang + Math.PI); e.convoy = true; e.cang = q.ang; C.cart = e; C.cartT = 0;
+  const q = cvPose(C, C.s - CONVOY.CART, 14, {}), e = spawnEmplace('hmgnest', q.x, q.y, q.ang + Math.PI); e.convoy = true; e.cang = q.ang; C.cart = e;
 }
 
 /* ---------- enemies ---------- */
@@ -191,13 +189,13 @@ function cvPull(C, dt) {
 }
 
 /* ---------- the stops ---------- */
-function cvPass(C, q, text) { // a stop dealt with: supplies off the deck, and the cart comes back if it was lost
+function cvPass(C, q) { // a stop dealt with: supplies off the deck, and the cart comes back if it was lost
   if (q.done) return; q.done = true; C.passed++; C.why = '';
-  msg(text, '#7dff8a'); AU.play('done');
+  AU.play('done');
   const p = G.player; if (!p.dead) { replenish(p, 0.6); p.nades = Math.max(p.nades, Math.min(maxNades(), p.nades + 2)); p.stims = Math.max(p.stims, Math.min(maxStims(), p.stims + 1)); }
   if (C.passed === 2) grantBonus('napalm2', 2);
   if (C.cart && C.cart.hp <= 0) cvCart(C);
-  if (q.here) { C.hp = Math.min(C.max, C.hp + C.max * 0.12); storyLine({ block: 'Varga: "Road\'s open. I packed ammo in the side locker, help yourself."', part: 'Varga: "Track\'s back on. Ugly, but it turns."', ambush: 'Varga: "Is that all they brought?"', gate: 'Varga: "Toll\'s waived. Rolling."', leak: 'Varga: "Leak is plugged. Nobody light anything."' }[q.k]); }
+  if (q.here) C.hp = Math.min(C.max, C.hp + C.max * 0.12);
 }
 function cvTrail(C, q, p) { // nearest point of the fuel trail to p between the fire and the cart, if he can reach it
   let b = null, bd = 50 * 50; const c = q.c || (q.c = {}); if (q.cut != null) return null;
@@ -210,35 +208,29 @@ function cvStops(C, dt, p, alive, w) {
     if (q.k === 'ambush') cvAmbush(C, q, dt, p, alive);
     if (q.done) { if (q.k === 'leak' && q.fire < q.cut) cvFire(C, q, dt); continue; }
     const at = q.k === 'block' ? cvBlockAt(C, q) : q, ahead = q.s - C.s;
-    if (!q.seen && ahead < 640) { q.seen = true; cvWarn(q); }
+    if (ahead < 640) q.seen = true;
     if (q.k === 'block') {
       if (q.armed > 0) { const b = q.armed; q.armed -= dt; if ((b * 2 | 0) !== (q.armed * 2 | 0)) AU.play('chargetick', q.armed < 1 ? 1 : 0, at.x, at.y); if (q.armed <= 0) { q.hp = 0; G.blastSrc = 'your own charge'; explode(at.x, at.y, 105, 300, true); G.blastSrc = null; } }
-      if (q.hp <= 0) { blastFx(at.x, at.y, 80); decal(at.x, at.y, 60, '', 4); for (let i = 0; i < 22; i++) { const z = part(at.x + rand(-40, 40), at.y + rand(-20, 20), rand(-120, 120), rand(-120, 120), rand(0.8, 1.5), rand(3, 7), '#5a5650', 0.985); z.kind = 1; z.h = 6; z.vh = rand(160, 380); } cvPass(C, q, 'Road cleared'); }
+      if (q.hp <= 0) { blastFx(at.x, at.y, 80); decal(at.x, at.y, 60, '', 4); for (let i = 0; i < 22; i++) { const z = part(at.x + rand(-40, 40), at.y + rand(-20, 20), rand(-120, 120), rand(-120, 120), rand(0.8, 1.5), rand(3, 7), '#5a5650', 0.985); z.kind = 1; z.h = 6; z.vh = rand(160, 380); } cvPass(C, q); }
     }
     if (q.k === 'gate') {
       if (G.termPanel && G.termPanel.t === q && (!alive || !cvNear(q.con, p, 80))) G.termPanel = null;
-      if (q.unlocked || q.pyhp.some(h => h <= 0)) { AU.play('shielddown', 0, q.x, q.y); cvPass(C, q, q.unlocked ? 'Toll gate open' : 'Toll gate destroyed'); if (G.termPanel && G.termPanel.t === q) G.termPanel = null; }
+      if (q.unlocked || q.pyhp.some(h => h <= 0)) { AU.play('shielddown', 0, q.x, q.y); cvPass(C, q); if (G.termPanel && G.termPanel.t === q) G.termPanel = null; }
       else if (!q.foes && (cvNear(q, p, 900) || ahead < 700)) cvGuards(q, q.con, 3 + Math.round(G.diff.group), 70);
     }
     const front = C.s >= q.s - 1; // the hauler is here
     if (!front || q.done) continue;
     if (!q.here) {
       q.here = true; q.t = 0;
-      if (q.k === 'part') { q.part = { x: q.stash.x, y: q.stash.y, carried: false, cool: 0, dropped: false }; msg('Track broken: fetch the spare wheel from the wreck', '#ffb21e'); AU.play('crash', 1, C.x, C.y); AU.play('alarm'); G.shake = Math.max(G.shake, 7); cvTrackFx(C); storyLine('Varga: "Threw a track! There is a dead truck off the road, take its drive wheel."'); }
-      else if (q.k === 'leak') { q.fire = Math.max(0, C.s - CONVOY.CART - 420); msg('Fuel leak: fire on the road behind! Cut the trail', '#ff7a3a'); AU.play('alarm'); AU.play('napalm', 0, cvAt(C, q.fire, CV_A).x, CV_A.y); storyLine('Varga: "We are leaking, and something lit it. Scrape a gap in the trail before it finds us!"'); }
-      else if (q.k === 'block') msg('Roadblock: blow it up, or set a charge', '#ffb21e');
-      else if (q.k === 'gate') { msg('Toll gate shut: enter the code, or blow up a pylon', '#ffb21e'); AU.play('dropalarm'); }
+      if (q.k === 'part') { q.part = { x: q.stash.x, y: q.stash.y, carried: false, cool: 0, dropped: false }; AU.play('crash', 1, C.x, C.y); AU.play('alarm'); G.shake = Math.max(G.shake, 7); cvTrackFx(C); }
+      else if (q.k === 'leak') { q.fire = Math.max(0, C.s - CONVOY.CART - 420); AU.play('alarm'); AU.play('napalm', 0, cvAt(C, q.fire, CV_A).x, CV_A.y); }
+      else if (q.k === 'gate') AU.play('dropalarm');
       if (q.k !== 'ambush') C.waveT = Math.min(C.waveT, q.k === 'part' ? 9 : 5);
     }
     q.t += dt;
     if (q.k === 'part') cvPart(C, q, dt, p, alive);
     if (q.k === 'leak') cvFire(C, q, dt);
   }
-}
-function cvWarn(q) {
-  if (q.k === 'block') { msg('Roadblock ahead', '#ffd23c'); storyLine('Varga: "Somebody piled half a town on the road. Run ahead and blow it, and we never touch the brakes."'); }
-  if (q.k === 'ambush') { msg('Something waits beside the road: scout ahead', '#ffb21e'); storyLine('Oath Actual: "Quiet ahead, and mines on the road. Clear out whoever laid them before the hauler gets there."'); }
-  if (q.k === 'gate') { msg('Toll gate ahead', '#ffd23c'); storyLine('Varga: "The Tithe put a toll on a public road. The console is off to the side. So are the guards."'); }
 }
 function cvGuards(q, c, n, r) { // enemies that lie in wait: idle until they see the soldier (or the ambush goes off)
   const T = G.faction === MACH_ID ? ['bailiff', 'shear', 'bailiff', 'shear'] : ['skitter', 'hunter', 'skitter', 'spitter']; q.foes = q.foes || [];
@@ -250,38 +242,38 @@ function cvAmbush(C, q, dt, p, alive) {
   q.left = 0; for (const a of q.foes) if (a.hp > 0) q.left++;
   if (q.done) return;
   if (!q.sprung) {
-    if (q.left <= Math.max(1, q.n0 * 0.34)) { q.sweep = true; cvPass(C, q, 'Ambush broken up: mines swept (+2 samples)'); G.carried.c += 2; return; }
+    if (q.left <= Math.max(1, q.n0 * 0.34)) { q.sweep = true; cvPass(C, q); G.carried.c += 2; return; }
     if (C.s < q.s - 60 || C.why) return;
     q.sprung = q.here = true; q.t = 0; C.hp = Math.max(C.max * 0.12, C.hp - C.max * [0.12, 0.17, 0.22, 0.26][G.diffIdx | 0]); C.flash = 0.4; // never the last blow
     for (const m of q.mines) { blastFx(m.x, m.y, 60); decal(m.x, m.y, 34, '', 4); if (alive && d2(m.x, m.y, p.x, p.y) < 70 * 70) hurtPlayer(22 * G.diff.dmg, false, m.x, m.y); }
-    AU.play('bigboom', 0, q.x, q.y); AU.play('alarm'); G.shake = Math.max(G.shake, 14); msg('AMBUSH! Clear them off the hauler', '#ff5a3c'); storyLine('Varga: "Mines! They are on both sides, get them off her!"');
+    AU.play('bigboom', 0, q.x, q.y); AU.play('alarm'); G.shake = Math.max(G.shake, 14);
     for (const a of q.foes) if (a.hp > 0) { a.aggro = true; a.sus = 1; } siegeSend(C.T[0], q.foes.filter((a, i) => i % 3)); cvWave(C, 5, true); C.waveT = 24;
     return;
   }
-  q.t += dt; const need = q.left; if (need <= 1 && cvFoes(C, 420) <= 2 || q.t > 45) cvPass(C, q, 'Ambush beaten');
+  q.t += dt; const need = q.left; if (need <= 1 && cvFoes(C, 420) <= 2 || q.t > 45) cvPass(C, q);
 }
 function cvPart(C, q, dt, p, alive) {
-  if (q.fit > 0) { const b = q.fit; if (!C.away && C.burn <= 0) q.fit -= dt; if ((b / 1.6 | 0) !== (q.fit / 1.6 | 0)) { AU.play('acclip', 0, C.x, C.y); const z = cvSide(C, 44, 36); sparkHit(z.x, z.y, rand(-1, 1), 1, 4, 'a'); } if (q.fit <= 0) { AU.play('spinup', 0, C.x, C.y); cvPass(C, q, 'Track repaired'); } return; }
+  if (q.fit > 0) { const b = q.fit; if (!C.away && C.burn <= 0) q.fit -= dt; if ((b / 1.6 | 0) !== (q.fit / 1.6 | 0)) { AU.play('acclip', 0, C.x, C.y); const z = cvSide(C, 44, 36); sparkHit(z.x, z.y, rand(-1, 1), 1, 4, 'a'); } if (q.fit <= 0) { AU.play('spinup', 0, C.x, C.y); cvPass(C, q); } return; }
   const o = q.part; if (o.cool) o.cool = Math.max(0, o.cool - dt);
-  if (o.carried) { o.x = p.x; o.y = p.y; if (cvFlank(C, p.x, p.y) < 40 && alive) { o.carried = false; q.part = null; q.fit = CONVOY.FIT; AU.play('ram', 1, C.x, C.y); msg('The crew fits the wheel: hold them off', '#ffd23c'); cvWave(C, 4 + cvLvl() * 0.3, false); C.waveT = 30; } return; }
-  if (alive && !p.mech && !p.car && !p.emp && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !o.cool && cvNear(o, p, 30)) { o.carried = true; msg('Drive wheel picked up: bring it to the hauler (E to drop)', '#ffd23c'); AU.play('pickup'); }
+  if (o.carried) { o.x = p.x; o.y = p.y; if (cvFlank(C, p.x, p.y) < 40 && alive) { o.carried = false; q.part = null; q.fit = CONVOY.FIT; AU.play('ram', 1, C.x, C.y); cvWave(C, 4 + cvLvl() * 0.3, false); C.waveT = 30; } return; }
+  if (alive && !p.mech && !p.car && !p.emp && !carrying() && p.diveT <= 0 && p.ragT <= 0 && !o.cool && cvNear(o, p, 30)) { o.carried = true; AU.play('pickup'); }
 }
 function cvTrackFx(C) { for (let i = 0; i < 14; i++) { const z = part(C.x + Math.cos(C.ang) * 40, C.y + Math.sin(C.ang) * 40 + 20, rand(-90, 90), rand(-40, 90), 1.2, rand(3, 6), '#4a4c50', 0.98); z.kind = 1; z.h = 6; z.vh = rand(80, 220); } }
 function cvFire(C, q, dt) { // the front creeps along the trail; what it passes burns for a while
   const b = q.fire; q.fire += dt * (C.away && !q.done ? 6 : 13.5); const c = cvAt(C, q.fire, CV_A);
   if ((b / 22 | 0) !== (q.fire / 22 | 0)) { G.fires.push({ x: c.x + rand(-5, 5), y: c.y + rand(-5, 5), r: 26, life: 7, max: 7, src: 'burning fuel' }); if (Math.random() < 0.3) AU.play('flameon', 0, c.x, c.y); }
   if (q.done) return;
-  if (q.cut != null && q.fire >= q.cut) return cvPass(C, q, 'Fire stopped: leak plugged');
+  if (q.cut != null && q.fire >= q.cut) return cvPass(C, q);
   if (q.fire >= C.s - CONVOY.CART + 20) { // it got there: a hard knock, not the end
     q.cut = q.fire; blastFx(C.x - Math.cos(C.ang) * 70, C.y - Math.sin(C.ang) * 70, 80); AU.play('bigboom', 0, C.x, C.y); G.shake = Math.max(G.shake, 12); C.hp = Math.max(C.max * 0.08, C.hp - C.max * 0.3); C.flash = 0.4;
-    cvPass(C, q, 'The fire reached the hauler: heavy damage'); }
+    cvPass(C, q); }
 }
 function cvBlast(w, x, y, r, dmg) {
   const C = w.convoy; if (C.st !== 'roll') return;
   for (const q of C.stops) { if (q.done) continue;
-    if (q.k === 'block' && cvNear(cvBlockAt(C, q), { x, y }, r + 40)) { q.hp -= Math.max(150, dmg); G.shake = Math.max(G.shake, 4); if (q.hp > 0) msg('Roadblock cracked: once more', '#ffd23c'); }
-    if (q.k === 'gate') q.py.forEach((c, i) => { if (cvNear(c, { x, y }, r + 14) && q.pyhp[i] > 0) { q.pyhp[i] -= Math.max(120, dmg); if (q.pyhp[i] > 0) msg('Pylon damaged: once more', '#ffd23c'); else blastFx(c.x, c.y, 60); } });
-    if (q.k === 'leak' && q.here && q.cut == null) { const f = cvTrail(C, q, { x, y }); if (f) { q.cut = f.s; msg('The blast tore the trail open: it burns out there', '#7dff8a'); } }
+    if (q.k === 'block' && cvNear(cvBlockAt(C, q), { x, y }, r + 40)) { q.hp -= Math.max(150, dmg); G.shake = Math.max(G.shake, 4); }
+    if (q.k === 'gate') q.py.forEach((c, i) => { if (cvNear(c, { x, y }, r + 14) && q.pyhp[i] > 0) { q.pyhp[i] -= Math.max(120, dmg); if (q.pyhp[i] <= 0) blastFx(c.x, c.y, 60); } });
+    if (q.k === 'leak' && q.here && q.cut == null) { const f = cvTrail(C, q, { x, y }); if (f) q.cut = f.s; }
   }
 }
 
@@ -289,18 +281,16 @@ function cvBlast(w, x, y, r, dmg) {
 function cvUpdate(w, dt, alive) {
   const C = w.convoy, p = G.player; if (G.tut || !C.T) return;
   C.t += dt; C.flash = Math.max(0, C.flash - dt);
-  if (!C.seen && alive && cvNear(C, p, 760)) { C.seen = true; if (C.st === 'idle') msg('Hauler ahead: start the convoy when you are ready', '#ffd23c'); }
   if (C.st === 'idle') return;
   if (C.st === 'dock' || C.st === 'done') { cvDocking(C, dt, p, w); return; }
   C.away = !alive || !cvNear(C, p, CONVOY.NEAR + 60);
   cvDoJob(C, dt, p, alive); cvStops(C, dt, p, alive, w); cvPull(C, dt);
   if (C.burn > 0) {
     if (alive) C.burn -= dt * (C.job && C.job.k === 'out' ? 0.3 : 1);
-    if (C.burn <= 0 && G.result == null) { C.burn = 0.01; G.result = 'lose'; G.failWhy = 'The hauler burned out on the road'; G.overT = 3.5; msg('Hauler lost. Mission failed', '#ff6b5a'); AU.play('lose'); fx2Kind('b'); explode(C.x, C.y, 150, 200, true); }
+    if (C.burn <= 0 && G.result == null) { C.burn = 0.01; G.result = 'lose'; G.failWhy = 'The hauler burned out on the road'; G.overT = 3.5; AU.play('lose'); fx2Kind('b'); explode(C.x, C.y, 150, 200, true); }
   }
   const q = cvNext(C), left = C.L - C.s;
   C.why = C.burn > 0 ? 'burn' : C.away ? 'far' : q && C.s >= q.s - 1 ? q.k : C.stops.some(z => z.k === 'ambush' && z.sprung && !z.done) ? 'ambush' : C.stops.some(z => z.k === 'gate' && z.done && z.open < 1 && Math.abs(z.s - C.s) < 60) ? 'gate' : '';
-  if (C.why === 'far' && alive) { C.farT -= dt; if (C.farT <= 0) { C.farT = 25; msg('The hauler waits: you are too far away', '#ffb21e'); } } else C.farT = Math.min(C.farT, 2);
   const want = C.why ? 0 : CONVOY.V * (left < 360 ? 1.7 : 1) * (C.hp < C.max * 0.25 ? 0.75 : 1); C.v += (want - C.v) * Math.min(1, dt * (want ? 0.9 : 3)); if (!want && C.v < 0.3) C.v = 0;
   if (C.v) { const lim = q ? q.s : C.L, d = Math.min(C.v * dt, Math.max(0, lim - C.s)); C.s += d; C.roll += d; cvPlace(C); cvCrush(C, dt); C.trailT -= d; if (C.trailT <= 0) { C.trailT = 13; if (typeof addScar === 'function' && fxOn()) for (const v of [-27, 27]) { const z = cvSide(C, -72, v); decal(z.x, z.y, 8, '', 2); } } } else cvPlace(C);
   // its voice
@@ -310,10 +300,9 @@ function cvUpdate(w, dt, alive) {
   // trouble: a wave every so often on the road, quicker while it stands still
   if (!C.away && C.burn <= 0) C.waveT -= dt;
   if (C.waveT <= 0) { const n = 3.4 + cvLvl() * 0.35, ok = cvWave(C, C.why ? n * 0.85 : n, C.why && C.why !== 'ambush' ? false : Math.random() < 0.4); C.waveT = ok ? (C.why ? 27 : 33) * G.diff.wave + rand(0, 6) : 6; }
-  if (left < 420 && !C.rush) { C.rush = 1; msg('Lighthouse in sight: last stretch!', '#ffd23c'); AU.play('siren'); storyLine('Varga: "There she is. And there they are. Everything they have left is behind us!"'); cvWave(C, 6 + cvLvl() * 0.4, true); C.waveT = 14; }
+  if (left < 420 && !C.rush) { C.rush = 1; AU.play('siren'); cvWave(C, 6 + cvLvl() * 0.4, true); C.waveT = 14; }
   if (left < 200 && C.rush === 1) { C.rush = 2; cvWave(C, 6 + cvLvl() * 0.4, true); C.waveT = 60; }
-  if (C.cart && C.cart.hp <= 0 && !C.cartT) { C.cartT = 1; msg('Gun cart lost: the crew fits a new one at the next stop', '#ff9a6a'); }
-  if (left <= 0.5 && !q) { C.st = 'dock'; C.dockT = 0; C.job = null; C.burn = 0; cvPlace(C); if (p.emp === C.cart && p.emp) leaveEmplace(p, true); AU.play('tubedrop', 0, C.x, C.y); AU.play('mechboot', 0, C.x, C.y); G.shake = Math.max(G.shake, 9); msg('Docked! Hold on while the lighthouse starts up', '#ffd23c'); storyLine('Oath Actual: "Reactor seated. Nine years dark. Come on."'); }
+  if (left <= 0.5 && !q) { C.st = 'dock'; C.dockT = 0; C.job = null; C.burn = 0; cvPlace(C); if (p.emp === C.cart && p.emp) leaveEmplace(p, true); AU.play('tubedrop', 0, C.x, C.y); AU.play('mechboot', 0, C.x, C.y); G.shake = Math.max(G.shake, 9); }
 }
 function cvCrush(C, dt) { // anything small in front of the blade goes under it
   C.scanT -= dt; if (C.scanT > 0 || C.v < 6) return; C.scanT = 0.2; const f = cvSide(C, 78, 0), hit = []; queryAliens(f.x, f.y, 50);
@@ -329,7 +318,7 @@ function cvDocking(C, dt, p, w) {
     if (t >= L) {
       C.st = 'done'; C.dockT = 100; C.pulse = { r: 20, hit: new Set() }; G.stop = Math.max(G.stop || 0, 0.16); G.flash = Math.max(G.flash || 0, 0.55); G.shake = Math.max(G.shake, 24);
       AU.play('nuke', 0, T.x, T.y); AU.play('sting'); addLight(T.x, T.y, 1700, '190,236,255', 1.4, 1.4);
-      msg('Lighthouse online! Its light burns everything near it', '#8fe6ff'); storyLine('Oath Actual: "I can see it from orbit. Every ship out here can. Well hauled, soldier."');
+
       for (const [x, y, r] of [[60, 40, true], [-50, 60, false], [30, -60, false]]) { const s = missionSpot(w, C.dock.x + x, C.dock.y + y + 40, 12); w.samples.push({ x: s.x, y: s.y, rare: r, taken: false }); }
       G.radarT = Math.max(G.radarT || 0, 40); if (G.phase === 'obj') grantBonus('nuke', 1); checkObjectives();
     }
@@ -357,45 +346,46 @@ function cvSolid(w) {
 function cvIcons() {
   if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.convoy) OBJ_ICON.convoy = '<path d="M4 16h24v14H4zM30 14h9l6 9v7H30z"/><path class="h" d="M7 19h4v8H7zM14 19h4v8h-4zM21 19h4v8h-4zM33 17h5l4 6h-9z"/><path d="M3 33h18a4 4 0 0 1 0 8H7a4 4 0 0 1-4-8zM27 33h18a4 4 0 0 1-4 8H31a4 4 0 0 1-4-8z"/>';
 }
-function cvNow(C) { // the one thing to do now
-  const p = G.player, q = cvNext(C);
-  if (C.st === 'idle') return 'Start it at its side · E';
-  if (C.st === 'dock') return 'Lighthouse starting up · ' + Math.max(0, Math.ceil(5.2 - C.dockT)) + ' s';
-  if (C.burn > 0) return 'ON FIRE · E at its side';
-  if (C.why === 'far') return p.dead || p.dropT > 0 ? 'Waiting for you to land' : 'Waiting for you · come back';
-  if (C.why === 'block') return q.armed ? 'Charge set · stand back' : 'Stopped · blow the roadblock';
-  if (C.why === 'part') return q.fit > 0 ? 'Crew fitting the wheel · ' + Math.ceil(q.fit) + ' s · hold them off' : q.part && q.part.carried ? 'Stopped · bring the wheel here' : 'Stopped · fetch the spare wheel';
-  if (C.why === 'ambush') return 'Stopped · clear the attackers';
-  if (C.why === 'gate') return q && q.k === 'gate' && !q.done ? 'Stopped · code at the console, or blow up a pylon' : 'Gate opening';
-  if (C.why === 'leak') return q.cut != null ? 'Firebreak cut' : 'Stopped · cut the fuel trail · ' + Math.max(0, Math.ceil((C.s - CONVOY.CART + 20 - q.fire) / 13.5)) + ' s';
-  return C.L - C.s < 420 ? 'Rolling · last stretch' : 'Rolling';
+/* the one thing to do now: [order, count, where]; the objective row and the marker both read it. A stop ahead becomes the job once it can be
+   reached without leaving the hauler behind (CONVOY.NEAR) */
+function cvStep(C) {
+  const p = G.player, q = cvNext(C), hp = C.hp / C.max;
+  if (C.st === 'idle') return [cvNear(C, p, 260) ? 'START THE HAULER' : 'REACH THE HAULER', '', C];
+  if (C.st === 'dock') return ['DEFEND THE LIGHTHOUSE', dkSec(5.2 - C.dockT), C.dock.T];
+  if (C.burn > 0) return ['PUT OUT THE FIRE', dkSec(C.burn), C];
+  if (C.away && !p.dead && p.dropT <= 0) return ['RETURN TO THE HAULER', '', C];
+  if (q && q.k === 'leak' && q.here && q.cut == null) return ['CUT THE FUEL TRAIL', dkSec((C.s - CONVOY.CART + 20 - q.fire) / 13.5), cvAt(C, Math.max(q.fire + 30, Math.min(q.fire + 130, C.s - CONVOY.CART - 40)), q.spot || (q.spot = {}))];
+  if (hp < (C.job && C.job.k === 'fix' ? 0.6 : 0.35)) return ['REPAIR THE HAULER', dkPct(hp), C];
+  if (q && (q.here || q.s - C.s < 420)) {
+    if (q.k === 'block') return q.armed > 0 ? ['GET CLEAR', dkSec(q.armed), null] : ['CLEAR THE ROADBLOCK', '', cvBlockAt(C, q)];
+    if (q.k === 'part' && q.here) return q.fit > 0 ? ['DEFEND THE HAULER', dkSec(q.fit), C] : q.part && q.part.carried ? ['BRING THE WHEEL BACK', '', C] : ['FETCH THE SPARE WHEEL', '', q.part || q.stash];
+    if (q.k === 'ambush' && q.sprung) return ['DEFEND THE HAULER', q.left || '', C];
+    if (q.k === 'ambush' && q.foes) { const b = q.foes.filter(a => a.hp > 0); if (b.length) return ['KILL THE AMBUSHERS', q.left || '', alertNearest(b), b]; }
+    if (q.k === 'gate') return ['OPEN THE TOLL GATE', '', q.con];
+  }
+  return ['FOLLOW THE HAULER', dkPct((C.s - CONVOY.S0) / (C.L - CONVOY.S0)), C];
 }
 function cvCards(w, card) {
-  const C = w.convoy; if (C.st === 'done') return card('o ok', 'THE LONG HAUL', '✔');
-  const S0 = CONVOY.S0, left = Math.max(0, C.L - C.s) / 10, bad = C.why && C.st === 'roll';
-  let h = card('o' + (bad ? ' act' : ''), 'THE LONG HAUL', Math.ceil(left) + ' m', cvNow(C), (C.s - S0) / (C.L - S0));
-  if (C.st !== 'roll') return h;
-  h += card('o sub' + (C.burn > 0 || C.hp < C.max * 0.35 ? ' act' : ''), 'HAULER HULL', C.burn > 0 ? Math.ceil(C.burn) + ' s' : Math.ceil(C.hp / C.max * 100) + '%', C.burn > 0 ? 'Burning: E at its side' : C.hp < C.max * 0.6 ? 'E at its side repairs it' : null, C.burn > 0 ? C.burn / C.burnMax : C.hp / C.max);
-  const q = cvNext(C);
-  if (q && q.k !== 'part' && q.k !== 'leak' && !q.here && q.s - C.s < 640) h += card('o sub', 'NEXT STOP', Math.max(0, Math.ceil((q.s - C.s) / 10)) + ' m', q.k === 'ambush' ? (q.foes ? q.left + ' lying in wait' : 'Scout ahead') : q.k === 'gate' ? 'Toll gate: open it early' : 'Roadblock: blow it early');
+  const C = w.convoy; if (C.st === 'done') return card('o ok', C.row = 'LIGHT THE LIGHTHOUSE', '✔');
+  const [t, n] = cvStep(C); let h = card(C.st === 'idle' ? 'o' : 'o act', C.row = t, n); // act: no side job takes the row on the road
+  if (C.st === 'roll' && C.burn <= 0) h += card('o sub', 'HAULER ARMOUR', dkPct(C.hp / C.max)); // on the TAB list
   return h;
 }
-function cvPoints(w, out) {
-  const C = w.convoy; if (C.st === 'done') return; const q = cvNext(C);
-  out.push([C.x, C.y, C.burn > 0 ? '#ff4a2a' : '#ffb21e', C.burn > 0 ? 'ON FIRE ' + Math.ceil(C.burn) : 'HAULER', C.burn > 0 ? 3 : 2, 'convoy']);
-  if (C.st !== 'roll' || !q) { if (C.st === 'roll') out.push([C.dock.T.x, C.dock.T.y, '#8fe6ff', 'LIGHTHOUSE', 2, 'convoydock']); return; }
-  if (q.k === 'part') { if (q.part && !q.part.carried) out.push([q.part.x, q.part.y, '#ffd23c', 'SPARE WHEEL', 3, 'convoystop']); return; }
-  if (q.k === 'leak') { if (q.here && q.cut == null) { const c = cvAt(C, q.fire, CV_A); out.push([c.x, c.y, '#ff6a2a', 'FIRE', 3, 'convoystop']); } return; }
-  if (q.s - C.s < 700) { const c = q.k === 'gate' ? q.con : q.k === 'block' ? cvBlockAt(C, q) : q; out.push([c.x, c.y, '#ff8a3a', q.k === 'ambush' && q.foes ? 'AMBUSH' : CONVOY.NAME[q.k], 3, 'convoystop']); }
+const CV_NAME = { block: 'ROADBLOCK', part: 'SPARE WHEEL', ambush: 'AMBUSH', gate: 'GATE CONSOLE', leak: 'FUEL TRAIL' };
+function cvPoints(w, out) { // 3 = go here now
+  const C = w.convoy; if (C.st === 'done') return; const at = cvStep(C)[2], q = cvNext(C);
+  out.push([C.x, C.y, C.burn > 0 ? '#ff4a2a' : '#ffb21e', 'HAULER', at === C ? 3 : 2, 'convoy']);
+  if (at && at !== C) out.push([at.x, at.y, '#ff8a3a', C.st === 'dock' ? 'LIGHTHOUSE' : CV_NAME[q.k], 3, C.st === 'dock' ? 'convoydock' : 'convoystop']);
 }
-function cvMini(w, c, k, pulse, ox = 0, oy = 0, label) {
+function cvNextStep(w) { const C = w.convoy; if (C.st === 'done') return null; const q = cvStep(C); return mxGo(q, q[2] === C ? 'hauler' : 'convoystop' + C.idx, 'convoy'); }
+function cvMini(w, c, k, pulse, ox = 0, oy = 0, big) { // big: the tactical map, drawn bolder
   const C = w.convoy; c.save(); c.lineCap = c.lineJoin = 'round'; const line = (a, b) => { c.beginPath(); for (let s = a; s <= b; s += 32) { const q = cvAt(C, s, CV_A); s === a ? c.moveTo(ox + q.x * k, oy + q.y * k) : c.lineTo(ox + q.x * k, oy + q.y * k); } c.stroke(); };
-  c.lineWidth = label ? 5 : 3; c.strokeStyle = 'rgba(8,10,14,.6)'; line(CONVOY.S0, C.L); c.lineWidth = label ? 2.4 : 1.4;
-  if (C.st !== 'done') { c.strokeStyle = '#ffb21e'; c.setLineDash(label ? [7, 6] : [3, 3]); line(C.s, C.L); c.setLineDash([]); } c.strokeStyle = 'rgba(150,165,176,.8)'; line(CONVOY.S0, Math.max(C.s, CONVOY.S0));
-  const next = cvNext(C), z = label ? 6 : 2.6;
-  for (const q of C.stops) { if (q.k === 'part' || q.k === 'leak') { if (!q.here || q.done) continue; } const x = ox + q.x * k, y = oy + q.y * k, on = q === next; c.fillStyle = q.done ? '#6a7a84' : on ? (pulse > 0.5 ? '#ff6a2a' : '#ffb21e') : '#d8894a'; c.beginPath(); c.moveTo(x, y - z); c.lineTo(x + z, y); c.lineTo(x, y + z); c.lineTo(x - z, y); c.fill(); if (label && !q.done && !(on && C.st === 'roll' && q.s - C.s < 700)) label(CONVOY.NAME[q.k], x, y - 12, '#ffb070'); }
-  const T = C.dock.T; c.strokeStyle = C.st === 'done' ? '#c8f4ff' : '#8fe6ff'; c.lineWidth = label ? 2 : 1.3; c.beginPath(); c.arc(ox + T.x * k, oy + T.y * k, label ? 7 : 3.4, 0, TAU); c.stroke(); if (label) label('LIGHTHOUSE', ox + T.x * k, oy + T.y * k - 13, '#8fe6ff');
-  if (C.st !== 'done') { c.translate(ox + C.x * k, oy + C.y * k); c.rotate(C.ang); c.fillStyle = C.burn > 0 && pulse > 0.5 ? '#ff4a2a' : '#ffd23c'; const m = label ? 1.8 : 1; c.fillRect(-4.5 * m, -2.2 * m, 9 * m, 4.4 * m); c.beginPath(); c.moveTo(4.5 * m, -3 * m); c.lineTo(7.5 * m, 0); c.lineTo(4.5 * m, 3 * m); c.fill(); }
+  c.lineWidth = big ? 5 : 3; c.strokeStyle = 'rgba(8,10,14,.6)'; line(CONVOY.S0, C.L); c.lineWidth = big ? 2.4 : 1.4;
+  if (C.st !== 'done') { c.strokeStyle = '#ffb21e'; c.setLineDash(big ? [7, 6] : [3, 3]); line(C.s, C.L); c.setLineDash([]); } c.strokeStyle = 'rgba(150,165,176,.8)'; line(CONVOY.S0, Math.max(C.s, CONVOY.S0));
+  const next = cvNext(C), z = big ? 6 : 2.6;
+  for (const q of C.stops) { if (q.k === 'part' || q.k === 'leak') { if (!q.here || q.done) continue; } if (!big && (q.done || q !== next)) continue; const x = ox + q.x * k, y = oy + q.y * k, on = q === next; c.fillStyle = q.done ? '#6a7a84' : on ? (pulse > 0.5 ? '#ff6a2a' : '#ffb21e') : '#d8894a'; c.beginPath(); c.moveTo(x, y - z); c.lineTo(x + z, y); c.lineTo(x, y + z); c.lineTo(x - z, y); c.fill(); }
+  const T = C.dock.T; c.strokeStyle = C.st === 'done' ? '#c8f4ff' : '#8fe6ff'; c.lineWidth = big ? 2 : 1.3; c.beginPath(); c.arc(ox + T.x * k, oy + T.y * k, big ? 7 : 3.4, 0, TAU); c.stroke();
+  if (C.st !== 'done') { c.translate(ox + C.x * k, oy + C.y * k); c.rotate(C.ang); c.fillStyle = C.burn > 0 && pulse > 0.5 ? '#ff4a2a' : '#ffd23c'; const m = big ? 1.8 : 1; c.fillRect(-4.5 * m, -2.2 * m, 9 * m, 4.4 * m); c.beginPath(); c.moveTo(4.5 * m, -3 * m); c.lineTo(7.5 * m, 0); c.lineTo(4.5 * m, 3 * m); c.fill(); }
   c.restore();
 }
 
@@ -423,8 +413,8 @@ mxAdd({
   carried: w => { const q = w.convoy.stops.find(o => o.part && o.part.carried); return q ? q.part : null; },
   busy: w => { const C = w.convoy; return C.st === 'dock' || C.st === 'roll' && (C.rush > 0 || C.burn > 0 || C.stops.some(q => q.here && !q.done)); },
   done: w => w.convoy.st === 'done', done3: w => Math.min(2, (w.convoy.passed || 0) / 2 | 0), win: cvWin,
-  cards: cvCards, points: cvPoints, draw: (w, vis) => cvDraw(w, vis), air: (w, vis) => cvAir(w, vis), marks: w => cvMarks(w), lights: (w, L, E) => cvLights(w, L, E), bot: cvBot,
-  stat: w => ['Road left', Math.round(Math.max(0, w.convoy.L - w.convoy.s) / 10) + ' m'],
-  icon: (cls, text) => /LONG HAUL|HAULER HULL|NEXT STOP/.test(text) ? 'convoy' : null,
-  mini: (w, c, k, pulse) => cvMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, label, pulse) => cvMini(w, c, k, pulse, ox, oy, typeof label === 'function' ? label : null),
+  cards: cvCards, points: cvPoints, next: cvNextStep, draw: (w, vis) => cvDraw(w, vis), air: (w, vis) => cvAir(w, vis), marks: w => cvMarks(w), lights: (w, L, E) => cvLights(w, L, E), bot: cvBot,
+stat: w => ['Road left', Math.round(Math.max(0, w.convoy.L - w.convoy.s) / 10) + ' m'],
+  icon: (cls, text) => text === G.world.convoy.row || text === 'HAULER ARMOUR' ? 'convoy' : null,
+  mini: (w, c, k, pulse) => cvMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, pulse) => cvMini(w, c, k, pulse, ox, oy, true),
 });

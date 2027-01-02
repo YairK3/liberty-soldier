@@ -196,7 +196,7 @@ function titheTick(dt) {
   }
   if (TACT.t - T.spotT < 0.5 && T.spotT >= 0) { // the drone that has you pulses red and sounds a tone. Shoot it down and they lose you
     T.beepT -= dt;
-    if (T.beepT <= 0) { T.beepT = 0.9; AU.play('lockon', 0, T.by.x, T.by.y); addLight(T.by.x, T.by.y, 95, '255,60,40', 0.6, 0.9); if (T.told !== G.world) { T.told = G.world; msg('A Lien is marking you · shoot it down', '#ff9a8a'); } }
+    if (T.beepT <= 0) { T.beepT = 0.9; AU.play('lockon', 0, T.by.x, T.by.y); addLight(T.by.x, T.by.y, 95, '255,60,40', 0.6, 0.9); }
   }
 }
 

@@ -62,7 +62,7 @@ try {
       keys.KeyX = true; usePack(); run(0.4); killPlayer(); must(p.dead, 'dies in the air'); run(0.3); must(G.pods.some(q => q.kind === 'pack' && q.pack === k), 'the pack drops'); keys.KeyX = false; draw(1 / 60);
     } finally { rocksAt = ra; }
   });
-  for (const id of ['cloakpack', 'rackpack', 'hoverpack']) await page.evaluate(id => { const p = fresh(id); keys.KeyX = true; foe('brute', p.x + 160, p.y); aim(p.x + 160, p.y); usePack(); run(0.3); updateHUD(1 / 60); draw(1 / 60); G.pods.push({ x: p.x + 60, y: p.y, kind: 'pack', pack: makePack(id), life: 60, landed: true }); draw(1 / 60); keys.KeyX = false; must($('wPack').textContent.length > 3, 'HUD text'); }, id);
+  for (const id of ['cloakpack', 'rackpack', 'hoverpack']) await page.evaluate(id => { const p = fresh(id); keys.KeyX = true; foe('brute', p.x + 160, p.y); aim(p.x + 160, p.y); usePack(); run(0.3); updateHUD(1 / 60); draw(1 / 60); G.pods.push({ x: p.x + 60, y: p.y, kind: 'pack', pack: makePack(id), life: 60, landed: true }); draw(1 / 60); keys.KeyX = false; must($('wPack').querySelector('svg') && $('wPack').querySelector('b, s u'), 'HUD tile'); }, id);
   // the tilted view: real heights
   await page.goto(page.url().split('?')[0] + '?view=25d'); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 90000 }); await page.evaluate(setup);
   const seen = await page.evaluate(() => {

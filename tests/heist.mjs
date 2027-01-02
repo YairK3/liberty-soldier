@@ -34,7 +34,7 @@ try {
       go(H.con); p.x += HS_N[H.hatch][0] * 22; p.y += HS_N[H.hatch][1] * 22; interact(); ok(G.termPanel && G.termPanel.t === H, 'hatch panel'); for (const c of H.code) termArrow(c); step(0.2); ok(H.hatchG.broken, 'code opens the hatch');
       ok(!lineOfSight(H.x + H.R + 60, H.y + 120, H.x + H.R - 60, H.y + 120) || H.crack === 1, 'walls hide you');
       go(H.pad); interact(); ok(H.job && H.job.k === 'turn', 'locks start turning'); step(12); ok(H.turned > 11, 'they turn'); p.x += 200; step(0.2); ok(!H.job, 'walking off stops them'); go(H.pad); interact(); ok(H.job && H.job.t > 11, 'and they keep their place');
-      step(19); ok(H.st === 'grab' && H.vault.open && H.ghost, 'vault open, no alarm: bonus'); ok(/OPEN/.test(cards()), 'card says open');
+      step(19); ok(H.st === 'grab' && H.vault.open && H.ghost, 'vault open, no alarm: bonus'); ok(/TAKE THE LEDGER/.test(cards()), 'row says take it');
       step(0.5); ok(H.st === 'grab', 'nothing is lifted until he says so'); go(H.L); interact(); step(0.1); ok(H.st === 'run' && carrying() === H.L && !H.frontG.broken && p.cur === 2, 'lifting the ledger: lockdown, gate down, sidearm'); ok(MX.by.heist.busy(w), 'busy during the run');
       // smoke with full hands does not drop it
       go(H.pots[0]); interact(); ok(H.pots[0].used && G.smokes.length && H.L.carried, 'smoke while carrying');
@@ -46,7 +46,7 @@ try {
       if (H.L.car) exitRover(p, false); step(1.5, () => { G.aliens.length = 0; }); if (!H.L.carried) { go(H.L); step(0.1); } go(w.extract); step(0.2); ok(H.st === 'done' && mainDone() && G.phase === 'exfil' && !carrying(), 'delivered at the pad: extraction opens');
       // --- the loud way
       [w, H, p] = fresh(); ok(H.st === 'plates' && !H.got && H.frontG.broken && !H.hatchG.broken && !H.weak.broken && !H.sq.length && !H.job && !H.L.out && H.pots.every(q => !q.used), 'a retry starts clean');
-      const far = () => { p.x = H.x; p.y = H.y + 40; p.hp = 100; }; G.aliens = G.aliens.filter(a => H.guards.includes(a)); const wit = H.guards[0]; far(); wit.x = p.x + 60; wit.y = p.y; wit.aggro = wit.spotted = true; step(0.3, far); ok(H.al.s === 2 && /ALARM IN/.test(cards()), 'seen: a countdown, not an alarm');
+      const far = () => { p.x = H.x; p.y = H.y + 40; p.hp = 100; }; G.aliens = G.aliens.filter(a => H.guards.includes(a)); const wit = H.guards[0]; far(); wit.x = p.x + 60; wit.y = p.y; wit.aggro = wit.spotted = true; step(0.3, far); ok(H.al.s === 2 && /KILL THE GUARDS/.test(cards()), 'seen: a countdown, not an alarm');
       for (const a of H.guards) if (a.aggro) a.hp = 0; for (const a of H.guards) if (a.hp > 0) { a.x = 100; a.y = 100; a.aggro = a.spotted = false; a.sus = 0; } step(2.5, far); ok(H.al.s < 2 && !H.al.ever, 'the witnesses dropped in time: no alarm');
       const w2 = H.guards.find(a => a.hp > 0); step(10, () => { far(); if (w2.hp > 0) { w2.aggro = w2.spotted = true; w2.stun = 1; w2.x = p.x + 80; w2.y = p.y; w2.hp = 50; } }); ok(H.al.s === 3 && H.al.ever && H.al.n >= 1, 'left alone they raise it and a squad is called');
       for (const a of G.aliens) a.hp = 0; H.guards.length = 0; H.aware = 0; H.al.n = 3; step(HEIST.COOL + 3, () => { p.x = w.start.x; p.y = w.start.y; p.hp = 100; for (const a of G.aliens) a.hp = 0; }); ok(H.al.s < 2, 'out of sight it is called off');

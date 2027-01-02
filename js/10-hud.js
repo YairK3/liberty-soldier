@@ -7,24 +7,19 @@ const HUD = (() => {
     cache[key] = val;
     const el = $(id);
     if (prop === 'text') el.textContent = val;
-    else if (prop === 'html') el.innerHTML = /^(wAlt|wPack|tut|term|callHint|magPips|nadeTxt|stimTxt|wState)$/.test(id) ? promptText(val) : val;
+    else if (prop === 'html') el.innerHTML = /^(wPack|tut|term|magPips|nadeTxt|stimTxt)$/.test(id) ? promptText(val) : val;
     else if (prop === 'width') el.style.width = val;
     else if (prop === 'cls') el.className = val;
   }
   function invalidate() {
     for (const k in cache) delete cache[k];
     H.ver++;
-    cardsHtml = null;
-    if (G.msgs?.length) { for (const m of G.msgs) m.shown = null; G.msgDirty = true; }
+    alertsReset(); // 10h-alerts
   }
-  function reset() { invalidate(); H.kills = 0; H.streak = 0; H.streakT = 0; const s = $('streak'); if (s) s.className = ''; }
-  const H = { set, reset, invalidate, ver: 0, kills: 0, streak: 0, streakT: 0 };
+  const H = { set, reset: invalidate, invalidate, ver: 0 };
   return H;
 })();
 
-/* objective cards: update the cards in place (matched by title) instead of rewriting the list, so a ticking timer
-   doesn't restart every card's fade-in animation (that made the lower cards flash and look see-through) */
-let cardsHtml = null; // setCards: 10h-alerts.js
 /* ---------- icons (inline SVG, drawn for this game) ---------- */
 const ARROW_SVG = '<path d="M6 .5 11.5 6.5H8.2V11.5H3.8V6.5H.5Z"/>';
 function arrowsHtml(code, typed, dim) {
@@ -84,7 +79,6 @@ const WSIL = {
   mpistol: '<path d="M12 5h34v5H30l-1 1h-3v8h-5v-8h-1l-2.5 7h-5l2-8h-2.5zM46 6h4v2.5h-4z"/>',
 };
 Object.assign(ICON, W2_ICON, EMP_ICON, ARS_ICON); Object.assign(WSIL, W2_WSIL, ARS_WSIL); // charge cannon, tubes, autocannon, heat beam (04e-weapons2)
-const SKULL = '<svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 1a6 6 0 0 0-6 6c0 2 1 3.4 2 4.2V14h2v-1.5h1V14h2v-1.5h1V14h2v-2.8c1-.8 2-2.2 2-4.2a6 6 0 0 0-6-6zM5.5 6.2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zm5 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>';
 const OBJ_ICON = { // 48×48 objective glyphs in the stratagem icon style (fill = the objective colour, class h = cream highlight)
   uplink: '<path d="M21 26h6l5 19H16z"/><path d="M8 8a20 20 0 0 0 26 26z"/><path class="h" d="M12 13a14 14 0 0 0 16 16l-4 3a18 18 0 0 1-15-15z"/><path d="M22 20l4-4 3 3-4 4z"/><path class="h" d="M33 6a12 12 0 0 1 9 9l-4 1a8 8 0 0 0-6-6zM31 1a17 17 0 0 1 16 16h-3a14 14 0 0 0-13-13z"/>',
   nest: '<path d="M3 42c3-14 10-24 21-24s18 10 21 24z"/><path class="h" d="M15 42c1-7 4-12 9-12s8 5 9 12z"/><path d="M12 22l-4-9 6 6zM36 22l4-9-6 6zM24 18v-9l2 9z"/>',
@@ -106,14 +100,13 @@ const objIcon = k => '<svg viewBox="0 0 48 48">' + (OBJ_ICON[k] || OBJ_ICON.orde
 /* which glyph a HUD objective card shows, from its colour class and title */
 function ocIcon(cls, text) {
   if (/\bhz\b/.test(cls)) return 'hazard';
-  if (/\benv\b/.test(cls)) return envIconKey(); // 08b-daynight
   if (/\bpoi\b/.test(cls)) return poiIconKey(text); // 06d
   if (/\bcolo\b/.test(cls)) return coloIconKey(); // 04i
   { const q = mxIcon(cls, text); if (q) return q; } // 06f
   if (/\bmarshal\b/.test(cls)) return 'marshal'; // 04o
   { const q = qmIconKey(cls, text); if (q) return q; } // 06e: operation, Blitz, Eradication
   const t = text.toUpperCase();
-  for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/SPIRE|RIFT/, 'spire'], [/EVACUATE|COLONIST/, 'evac'], [/HEART|SUNDER/, 'heart'], [/UPLOAD/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE|GRID|FUSE|HUB/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
+  for (const [re, k] of [[/FABRICATOR|DROP/, 'fab'], [/SPIRE|RIFT/, 'spire'], [/EVACUATE|COLONIST|SHELTER|DOOR/, 'evac'], [/HEART|SUNDER|CHARGE/, 'heart'], [/UPLOAD|UPLINK/, 'uplink'], [/NEST|BREACH|BROOD|HIVE/, t.includes('BROOD') ? 'eggs' : 'nest'], [/RELAY|CORE|GRID|FUSE|HUB/, 'relay'], [/CANTOR/, 'cantor'], [/TOWER/, 'tower'], [/BLACK BOX|CARRY BOX/, 'blackbox'], [/POST/, 'post'], [/BELFRY/, 'roost'], [/EXTRACT|HERON|PAD/, 'extract'], [/ORDER/, 'order'], [/SAMPLE/, 'samples']]) if (re.test(t)) return k;
   return 'order';
 }
 const SMALL = {
@@ -124,29 +117,16 @@ const SMALL = {
 
 function updateHUD(dt) {
   if (G.range) rangeStatus();
-  const p = G.player, w = G.world;
-  statusHud(p, dt);
+  const p = G.player;
   panelWeapon(p, dt); // bottom-left weapon and health panel (10a-panels)
 
-  // tutorial box (06f-training) and field tips (10g-hints)
-  if (G.tut) HUD.set('tut', 'html', tutHtml());
-  trainHud(); hintTick(dt);
-  if (G.termPanel) {
-    const P = G.termPanel;
-    P.err = Math.max(0, P.err - dt);
-    HUD.set('term', 'html', '<div class="term-h">' + (P.t.head || 'UPLINK ' + P.t.label) + ' · ENTER CODE</div><div class="term-c">' + arrowsHtml(P.t.code, P.input) + '</div><div class="term-f">' + (BIND.pad ? 'D-pad · B to close' : '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> / <kbd>WASD</kbd> · <kbd>Esc</kbd> close') + '</div>');
-  }
-  HUD.set('term', 'cls', G.termPanel ? (G.termPanel.err > 0 ? 'err' : '') : 'hidden');
+  if (G.tut) HUD.set('tut', 'html', tutHtml()); // tutorial box (06f-training)
+  trainHud();
   HUD.set('tut', 'cls', !G.tut ? 'hidden' : TUT_STEPS[G.tut.i].big ? 'big' : '');
-
-  alertsHud(dt); // planet block, objective cards, messages, banners, streak (10h-alerts)
-  // Keep the compass at native pixel density. Limit label layout and
-  // rasterization to 30 Hz under load, independent of simulation hitstop.
-  const now = performance.now();
-  if (!AQ.glassOff || now >= nextCompass) {
-    drawCompass();
-    nextCompass = now + 32;
-  }
+  const P = G.termPanel; // arrow code of a console
+  if (P) { P.err = Math.max(0, P.err - dt); HUD.set('term', 'html', arrowsHtml(P.t.code, P.input)); }
+  HUD.set('term', 'cls', P ? (P.err > 0 ? 'err' : '') : 'hidden');
+  alertsHud(dt); // the slot at the top and the objective row (10h-alerts)
 
   panelStrat(p, dt); // top-left stratagem panel (10a-panels)
 
@@ -154,12 +134,8 @@ function updateHUD(dt) {
   miniT -= dt;
   if (miniT <= 0) { miniT = 0.1; drawMinimap(); }
 }
-/* compass strip: heading follows your aim; diamonds for objectives with distances */
-const compassCv = $('compass'), cctx = compassCv.getContext('2d');
-HUD_DPR = 0; hudDpr(); // size the compass now that it exists
-const COMPASS_LBL = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+HUD_DPR = 0; hudDpr(); // the minimap's pixel density (09-render)
 function wrapAng(a) { return ((a + Math.PI) % TAU + TAU) % TAU - Math.PI; }
-let nextCompass = 0;
 function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
 
 function hideScreen() {

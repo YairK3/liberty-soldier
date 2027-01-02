@@ -70,7 +70,7 @@ function sgSolid(w) {
 function sgStart(w) {
   const D = w.skygun; sgIcons();
   if (w.pois) w.pois = w.pois.filter(q => q.k !== 'battery'); // one gun that wants shells is enough on a map
-  Object.assign(D, { st: 'prep', hits: 0, taken: false, brk: false, flash: 0, kick: 0, aim: -Math.PI / 2, man: false, lock: 0, loaded: false, job: null, atk: null, shot: null, t: 0, rest: 14, grace: 10, seen: false, told: {}, pullT: 0, fallT: 0, sky: [], gunK: 0, botAim: false, down: false, prev: false, lootT: 0 });
+  Object.assign(D, { st: 'prep', hits: 0, taken: false, brk: false, flash: 0, kick: 0, aim: -Math.PI / 2, man: false, lock: 0, loaded: false, go: '', job: null, atk: null, shot: null, t: 0, rest: 14, grace: 10, seen: false, told: {}, pullT: 0, fallT: 0, sky: [], gunK: 0, botAim: false, down: false, prev: false, lootT: 0 });
   Object.assign(D.pw, { on: false, left: 0 }); for (const b of D.pw.br) b.up = false;
   Object.assign(D.tg, { on: false, run: false, prog: 0, unlocked: false, done: false, id: 'T', letter: 'T' });
   D.shells = [0, 1, 2].map(k => ({ x: D.mag.x + (k - 1) * 30, y: D.mag.y + 42, k, carried: false, used: false, cool: 0 }));
@@ -89,7 +89,6 @@ function sgStart(w) {
     for (let i = 0; i < n; i++) { const b = i / n * TAU, q = missionSpot(w, D.x + Math.cos(b) * (105 + (i % 3) * 34), D.y + Math.sin(b) * (105 + (i % 3) * 34), 20), e = spawnAlien(kinds[i % kinds.length], q.x, q.y, false, true); if (e) { e.ang = b; e.skyCrew = true; } }
   }
 }
-const sgSay = (D, k, t) => { if (!D.told[k]) { D.told[k] = true; storyLine(t); } };
 const sgReady = D => D.taken && D.pw.on && D.tg.on;
 const sgHeld = D => { let n = 0; for (const a of G.aliens) if (a.skyCrew && a.hp > 0 && sgNear(a, D, 260)) n++; return n; };
 const sgSpot = (D, k, out) => { const e = SKY.ENG[k], S = D.sh; out = out || {}; out.x = S.x + e[0] * D.s; out.y = S.y + e[1]; out.z = S.z + e[2]; return out; };
@@ -100,7 +99,7 @@ const sgHid = p => { // nothing up there can see him
 };
 
 /* ---------- E ---------- */
-const SG_JOB = { take: 2.6, fix: 3.6, br: 0.7 }; // seconds
+const SG_JOB = { take: 2.6, fix: 3.6, br: 0.7 }; // seconds of work
 function sgUse(D, p) {
   if (p.dead || p.dropT > 0 || p.mech || p.car || p.emp || G.termPanel || G.result != null || D.job) return null;
   const at = sgNear(D, p, SKY.R + 48);
@@ -121,32 +120,31 @@ function sgUse(D, p) {
 function sgInteract(w, p) {
   const D = w.skygun, u = sgUse(D, p); if (!u) return false;
   if (u.k === 'leave') { D.man = false; AU.play('empmount', 0, D.x, D.y); }
-  else if (u.k === 'man') { D.man = true; D.lock = 0; D.prev = true; AU.play('empmount', 0, D.x, D.y); AU.play('heavyservo', 0, D.x, D.y); if (!D.told.aim) { D.told.aim = 1; msg('Keep the cursor on the marked engine until the sight locks, then fire', '#7fe0ff'); } }
-  else if (u.k === 'shell') { u.o.carried = true; AU.play('pickup'); msg('Shell: carry it to the gun', '#ffb24a'); }
+  else if (u.k === 'man') { D.man = true; D.lock = 0; D.prev = true; AU.play('empmount', 0, D.x, D.y); AU.play('heavyservo', 0, D.x, D.y); }
+  else if (u.k === 'shell') { u.o.carried = true; AU.play('pickup'); }
   else if (u.k === 'dish') {
     D.tg.run = D.tg.unlocked = true; D.tg.prog = Math.max(D.tg.prog, 0); AU.play('beep'); AU.play('spinup', 0, D.tg.x, D.tg.y); D.lt[0].tx = D.tg.x; D.lt[0].ty = D.tg.y;
-    msg('Tracking her. She has noticed: stay by the dish', '#ffd23c'); if (!D.told.dishDrop) { D.told.dishDrop = 1; sgDrop(D.tg, 330, 4); }
+    if (!D.told.dishDrop) { D.told.dishDrop = 1; sgDrop(D.tg, 330, 4); }
   } else { D.job = { k: u.k, o: u.o, t: 0, T: SG_JOB[u.k] }; AU.play('empmount', 0, u.o.x, u.o.y); }
   return true;
 }
 function sgJob(D, dt, p, alive) {
   const J = D.job; if (!J) return;
-  if (!alive || p.mech || p.car || !sgNear(J.o, p, J.o === D ? SKY.R + 66 : 60)) { D.job = null; if (alive) msg('Too far away: work stopped', '#ff9a6a'); return; }
+  if (!alive || p.mech || p.car || !sgNear(J.o, p, J.o === D ? SKY.R + 66 : 60)) { D.job = null; return; }
   const b = J.t; J.t += dt; if ((b * 3 | 0) !== (J.t * 3 | 0)) { AU.play('acclip', 0, J.o.x, J.o.y); sparkHit(J.o.x + rand(-9, 9), J.o.y + (J.o === D ? SKY.R - 6 : 8) + sgUp(J.o, 14), rand(-1, 1), 1, 3, 'a'); }
   if (J.t < J.T) return; D.job = null;
-  if (J.k === 'take') { D.taken = true; AU.play('mechboot', 0, D.x, D.y); AU.play('ready'); G.shake = Math.max(G.shake, 4); msg('The gun is ours', '#7dff8a'); replenish(p, 1); sgSay(D, 'take', 'Varga: "That gun was built to kill things that size. It wants power, and it wants eyes."'); sgCheck(D); }
-  else if (J.k === 'fix') { D.brk = false; D.T.dead = false; D.T.hp = Math.min(D.T.max, Math.max(D.T.hp + D.T.max * 0.4, D.T.max * 0.6)); msg('Gun repaired', '#7dff8a'); AU.play('done'); }
+  if (J.k === 'take') { D.taken = true; AU.play('mechboot', 0, D.x, D.y); AU.play('ready'); G.shake = Math.max(G.shake, 4); replenish(p, 1); sgCheck(D); }
+  else if (J.k === 'fix') { D.brk = false; D.T.dead = false; D.T.hp = Math.min(D.T.max, Math.max(D.T.hp + D.T.max * 0.4, D.T.max * 0.6)); AU.play('done'); }
   else if (J.k === 'br') {
     const P = D.pw; J.o.up = true; AU.play('lock', 0, J.o.x, J.o.y); sparkHit(J.o.x, J.o.y + sgUp(J.o, 30), 0, -1, 6, 'a'); const n = P.br.filter(q => q.up).length;
-    if (n === 1) { P.left = SKY.TRIP[sgDi()]; msg('One of three. Throw the others before it trips', '#ffd23c'); if (!D.told.pwDrop) { D.told.pwDrop = 1; sgDrop(P, 330, 4); } }
-    if (n === 3) { P.on = true; P.left = 0; AU.play('spinup', 0, P.x, P.y); AU.play('sting'); G.shake = Math.max(G.shake, 6); addLight(P.x, P.y, 420, '120,220,255', 0.7, 1); msg('Reactor running: the gun has power', '#7dff8a'); sgPay(D, p); sgCheck(D); }
+    if (n === 1) { P.left = SKY.TRIP[sgDi()]; if (!D.told.pwDrop) { D.told.pwDrop = 1; sgDrop(P, 330, 4); } }
+    if (n === 3) { P.on = true; P.left = 0; AU.play('spinup', 0, P.x, P.y); AU.play('sting'); G.shake = Math.max(G.shake, 6); addLight(P.x, P.y, 420, '120,220,255', 0.7, 1); sgPay(D, p); sgCheck(D); }
   }
 }
 function sgPay(D, p) { grantBonus('napalm2', 1); if (!p.dead) { replenish(p, 0.6); p.stims = Math.min(maxStims(), p.stims + 1); } }
 function sgCheck(D) {
   if (D.st !== 'prep' || !sgReady(D)) return;
-  D.st = 'war'; D.T.dead = false; G.lives++; sgSentry(D); AU.play('siren'); msg('Sky gun and its sentries online. Load it: shells are at the magazine', '#7fe0ff');
-  storyLine('Oath Actual: "Three shells, three lift engines. She will come for the gun the moment it is loaded. Let her."');
+  D.st = 'war'; D.T.dead = false; G.lives++; sgSentry(D); AU.play('siren');
 }
 function sgDrop(o, r, n) { // a Collector lands troops r away from something, on the far side from him, with its usual warning and siren
   const p = G.player, a = Math.atan2(o.y - p.y, o.x - p.x) + rand(-0.9, 0.9), q = missionSpot(G.world, o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, 40);
@@ -158,7 +156,7 @@ function sgSentry(D) { // the gun's own close defence comes back with the power
 }
 function sgBreak(D) {
   D.brk = true; D.T.dead = true; D.T.hp = 0; D.man = false; D.lock = 0; D.job = null; fx2Kind('b'); blastFx(D.x, D.y, 90); AU.play('bigboom', 0, D.x, D.y); AU.play('alarm'); G.shake = Math.max(G.shake, 12);
-  msg('Gun knocked out: get to it and repair it', '#ff6b5a'); if (D.sh.mode === 'pass') sgAway(D, 14); // she thinks the job is done
+  if (D.sh.mode === 'pass') sgAway(D, 14); // she thinks the job is done
 }
 
 /* ---------- the searchlight ---------- */
@@ -189,8 +187,6 @@ function sgAttack(D, i, p) {
   if (k === 'shells') { A.N = 6 + sgDi(); A.end = 1 + A.N * 0.5 + 1.2; }
   else if (k === 'line') { A.a = a; A.x = p.x; A.y = p.y; A.L = 660; A.warn = 2.1; A.N = 13; A.end = A.warn + A.N * 0.11 + 0.8; }
   else { const b = a + rand(-0.5, 0.5); A.a = b; A.L = 620; A.x = p.x - Math.cos(b) * 250; A.y = p.y - Math.sin(b) * 250; A.warn = 1.9; A.v = 190; A.end = A.warn + A.L / A.v; }
-  msg({ shells: 'SPOTTED! Shells coming: keep moving or get under cover', line: 'SPOTTED! Get off the marked line', beam: 'SPOTTED! Cutter beam: get off the marked line' }[k], '#ff5a3c');
-  sgSay(D, 'spot', 'Varga: "She only shoots what she can see. Nets, rocks, smoke. Use them!"');
 }
 const SG_SRC = "the warship's guns";
 function sgStrike(x, y, r, dmg, t) { G.strikes.push({ x, y, r, dmg, t, warn: true, src: SG_SRC, sentry: true, ffMul: 1 }); }
@@ -216,13 +212,13 @@ function sgAtk(D, dt, p, alive) {
 function sgShip(w, D, dt, p) {
   const S = D.sh; S.t += dt; const z = SKY.Z[Math.min(2, D.hits)]; let tx, ty, v = 90, ease = 0.8;
   if (S.mode === 'fall' || S.mode === 'wreck') return;
-  if (S.mode === 'patrol') { const l = D.lt[0]; tx = l.x - D.s * 190; ty = l.y - 70; v = 105; if (D.loaded && !D.shot && !D.brk) { S.mode = 'pass'; S.t = 0; S.over = 0; AU.play('dropalarm'); msg('She is coming for the gun: man it', '#ff5a3c'); if (!D.hits) sgSay(D, 'pass', 'Varga: "Look at the size of her. Good. Hard to miss."'); } }
+  if (S.mode === 'patrol') { const l = D.lt[0]; tx = l.x - D.s * 190; ty = l.y - 70; v = 105; if (D.loaded && !D.shot && !D.brk) { S.mode = 'pass'; S.t = 0; S.over = 0; AU.play('dropalarm'); } }
   else if (S.mode === 'pass') {
     const f = S.over / SKY.PASS; tx = D.x + D.s * (-300 + 560 * f); ty = D.y - 95 + Math.sin(S.t * 0.6) * (14 + D.hits * 16); v = S.over > 0 ? 70 : 420; ease = 1.5;
     if (S.over > 0 || Math.hypot(tx - S.x, ty - S.y) < 160) {
       S.over += dt; D.gunK -= dt;
       if (D.gunK <= 0 && !D.brk) { D.gunK = 3.1; const a = Math.random() * TAU, r = rand(70, 130), x = D.x + Math.cos(a) * r, y = D.y + Math.sin(a) * r; if (D.man || !sgNear(p, { x, y }, 90)) { sgStrike(x, y, 46, 60, 1.2); D.later = 1.2; } }
-      if (S.over > SKY.PASS) { sgAway(D, 9); msg('She has pulled off. She will be back while the gun is loaded', '#ffd23c'); }
+      if (S.over > SKY.PASS) sgAway(D, 9);
     }
   } else { tx = D.x + D.s * 1700; ty = D.y - 420; v = 210; if (S.t > S.away) { S.mode = 'patrol'; S.t = 0; const l = D.lt[0]; for (const q of D.lt) { q.x = S.x; q.y = S.y; q.tx = q.x; q.ty = q.y; } l.wait = 0; D.rest = Math.max(D.rest, 4); } }
   if (D.later > 0 && (D.later -= dt) <= 0) D.T.hurt(210 * (0.7 + sgDi() * 0.2)); // her shells on the gun: about nine of them kill it
@@ -266,15 +262,15 @@ function sgHit(D) {
   AU.play('bigboom', 0, S.x, S.y); AU.play('fracture'); G.stop = Math.max(G.stop || 0, 0.12); G.shake = Math.max(G.shake, 16); G.flash = Math.max(G.flash || 0, 0.35); addLight(e.x, y, 1100, '255,190,120', 0.8, 1.3);
   for (let i = 0; i < 26; i++) { const q = part(e.x, y, rand(-190, 190), rand(-120, 160), rand(1.2, 2.2), rand(4, 9), i % 4 ? '#3a3a38' : '#ff9a4a', 0.985); q.kind = 1; q.h = 20; q.vh = rand(60, 320); }
   G.cheer = 0; const p = G.player, L = lvlScale(G.level);
-  if (D.hits === 1) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! One engine gone. She is dropping troops on the gun', '#7dff8a'); sgDrop(D, 380, sgFew(5 + L * 0.2)); storyLine('Oath Actual: "Confirmed hit. She is changing guns. Expect whole lines of fire now."'); }
-  else if (D.hits === 2) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); msg('HIT! She is losing height. More troops on the way', '#7dff8a'); sgDrop(D, 380, sgFew(5 + L * 0.2)); sgSentry(D); D.drop2 = 8; storyLine('Varga: "One left! She has lit the cutter. Do not stand on anything that glows."'); }
+  if (D.hits === 1) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); sgDrop(D, 380, sgFew(5 + L * 0.2)); }
+  else if (D.hits === 2) { grantBonus('napalm2', 1); G.lives++; sgAway(D, SKY.AWAY); sgDrop(D, 380, sgFew(5 + L * 0.2)); sgSentry(D); D.drop2 = 8; }
   else sgFall(D);
 }
 
 /* ---------- the end ---------- */
 function sgFall(D) {
   const S = D.sh; D.st = 'fall'; D.fallT = 0; D.T.dead = true; S.mode = 'fall'; S.x0 = S.x; S.y0 = S.y; S.z0 = S.z; S.vx0 = S.vx; D.lt.forEach(l => { l.on = false; l.c = 0; }); D.stage = 0;
-  msg('THIRD ENGINE GONE. She is coming down: get out of the red!', '#ff5a3c'); AU.play('siren'); AU.play('dropalarm'); storyLine('Varga: "TIMBER!"');
+  AU.play('siren'); AU.play('dropalarm');
 }
 function sgFallStep(w, D, dt, p, alive) {
   const S = D.sh, C = D.cr, b = D.fallT; D.fallT += dt; const t = D.fallT, gz = groundZ(C.x, C.y), s = D.s;
@@ -306,8 +302,8 @@ function sgDown(w, D) {
   for (const [k, dy, rare] of [[-2.2, 118, 0], [-1.1, 134, 1], [0, 122, 0], [1.1, 138, 1], [2.1, 116, 0], [-0.5, 156, 0]]) { const q = missionSpot(w, S.x + k * 120, S.y + dy, 12); w.samples.push({ x: q.x, y: q.y, rare: !!rare, taken: false }); }
   for (let k = 0; k < 4; k++) G.fires.push({ x: S.x + rand(-260, 260), y: S.y + rand(-96, -60), r: 30, life: 14, max: 14 });
   for (const a of G.aliens) { a.siege = null; if (a.hp > 0 && !a.big && !a.colo) a.stun = Math.max(a.stun || 0, 2.5); }
-  if (G.phase === 'obj') grantBonus('nuke', 1); msg('WARSHIP DOWN! Samples round the wreck', '#ffb21e'); AU.play('sting');
-  storyLine('Oath Actual: "Sky is clear. That ship had a budget line of its own. Had."'); checkObjectives();
+  if (G.phase === 'obj') grantBonus('nuke', 1); AU.play('sting');
+  checkObjectives();
 }
 const inbox = (p, S) => Math.abs(p.x - S.x) < 300 && Math.abs(p.y - S.y) < 90;
 
@@ -321,52 +317,58 @@ function sgUpdate(w, dt, alive) {
   if (D.st === 'done') { D.doneT += dt; const S = D.sh; if (D.doneT < 90 && Math.random() < dt * 7 && inView(S.x, S.y, 420)) { const k = (Math.random() * 3) | 0, q = part(S.x + [-190, 20, 200][k] + rand(-20, 20), S.y + sgUp(S, 60), rand(-6, 12), -rand(26, 46), rand(2, 3.2), rand(12, 20), 'rgba(26,24,26,.5)', 0.985, 24); q.kind = 3; } return; }
   sgJob(D, dt, p, alive); sgLight(w, D, dt, p, alive); sgAtk(D, dt, p, alive); sgShip(w, D, dt, p); sgAim(D, dt, p, alive);
   if (D.shot) { D.shot.t += dt; if (D.shot.t >= D.shot.T) sgHit(D); }
-  if (!D.seen && D.t > 3) { D.seen = true; msg('Warship overhead: stay out of its searchlight', '#ffb21e'); storyLine('Oath Actual: "That is the Final Notice, a Tithe warship. The old sky gun can reach her. Nothing we carry can."'); }
-  if (!D.told.gunSee && alive && sgNear(D, p, 620)) { D.told.gunSee = 1; if (!D.taken) msg('Sky gun ahead: clear its crew, then start it up', '#7fe0ff'); }
   if (D.st === 'prep') {
-    const P = D.pw; if (!P.on && P.left > 0) { const b = P.left; P.left -= dt; if (Math.ceil(b) !== Math.ceil(P.left) && P.left < 6) AU.play('tick'); if (P.left <= 0) { for (const q of P.br) q.up = false; AU.play('shielddown', 0, P.x, P.y); msg('The breakers tripped: start again', '#ff9a6a'); } }
+    const P = D.pw; if (!P.on && P.left > 0) { const b = P.left; P.left -= dt; if (Math.ceil(b) !== Math.ceil(P.left) && P.left < 6) AU.play('tick'); if (P.left <= 0) { for (const q of P.br) q.up = false; AU.play('shielddown', 0, P.x, P.y); } }
     const T = D.tg; if (T.run) {
       const inn = alive && sgNear(T, p, SKY.HOLD), b = T.prog; if (inn) T.prog += dt / SKY.FIX; else if (!alive) T.prog = Math.max(0, T.prog - dt / 60); T.held = inn;
       if ((b * 6 | 0) !== (T.prog * 6 | 0)) AU.play('beep', 0, T.x, T.y);
-      if (T.prog >= 1) { T.run = false; T.on = T.done = true; AU.play('sting'); msg('Fix on the warship: the gun can see her', '#7dff8a'); sgPay(D, p); sgCheck(D); }
+      if (T.prog >= 1) { T.run = false; T.on = T.done = true; AU.play('sting'); sgPay(D, p); sgCheck(D); }
     }
   } else {
     if (D.drop2 > 0 && (D.drop2 -= dt) <= 0) sgDrop(D, 400, sgFew(4.5));
     if ((D.pullT -= dt) <= 0) { D.pullT = 1; if (!D.brk) siegePull(D.T, 640, 4 + D.hits); }
     for (const c of D.shells) { c.cool = Math.max(0, c.cool - dt); if (!c.carried) continue; c.x = p.x; c.y = p.y;
-      if (alive && !D.loaded && !D.brk && sgNear(D, p, SKY.R + 40)) { c.carried = false; c.used = true; D.loaded = true; AU.play('tubedrop', 0, D.x, D.y); AU.play('sinkin', 0, D.x, D.y); msg('Loaded', '#7dff8a'); G.shake = Math.max(G.shake, 3); } }
+      if (alive && !D.loaded && !D.brk && sgNear(D, p, SKY.R + 40)) { c.carried = false; c.used = true; D.loaded = true; AU.play('tubedrop', 0, D.x, D.y); AU.play('sinkin', 0, D.x, D.y); G.shake = Math.max(G.shake, 3); } }
   }
 }
 
 /* ---------- text: cards, maps ---------- */
 function sgIcons() { if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.skygun) OBJ_ICON.skygun = '<path d="M27 5l7 4-13 23-7-4zM9 34h26l5 9H4zM30 15l8-3 6 3-8 4z"/><path class="h" d="M14 28l7 4-2 4h-8z"/>'; }
-function sgNow(D) {
-  const L = [];
-  if (D.st === 'prep') { if (!D.taken) return sgNear(D, G.player, 420) ? (sgHeld(D) ? 'Clear the crew off the gun' : 'Start the gun up · E') : 'Take the gun back'; if (!D.pw.on) L.push('power'); if (!D.tg.on) L.push('a fix on the ship'); return 'The gun needs ' + L.join(' and '); }
-  if (D.st === 'fall') return 'Get out of the red';
-  if (D.brk) return 'Knocked out · repair it, E'; if (D.shot) return 'Shell away…';
-  if (D.man) return D.lock >= 1 ? 'Locked · FIRE' : D.sh.mode === 'pass' ? 'Hold the sight on the marked engine' : 'She is on her way';
-  if (D.loaded) return 'Loaded · man the gun, E'; if (carrying() && D.shells.includes(carrying())) return 'Carry the shell to the gun';
-  return 'Fetch a shell from the magazine';
-}
-function sgCards(w, card, pips) {
-  const D = w.skygun; if (D.st === 'done') return card('o ok', 'SKY HAMMER', '✔');
-  let h = card('o', 'SKY HAMMER', D.st === 'prep' ? sgDone3(D) + '/3' : pips ? pips(D.hits, 3) : D.hits + '/3', sgNow(D));
+/* the one thing to do now: [order, count, where]; the objective row and the marker both read it */
+function sgStep(w, D) {
+  const p = G.player, P = D.pw, T = D.tg;
+  if (D.st === 'fall') { const C = D.cr, inn = Math.abs(p.y - C.y) < 200 && p.x > Math.min(C.x, C.x1) - 400 && p.x < Math.max(C.x, C.x1) + 400, s = dkSec(SKY.FALL - D.fallT); return inn ? ['GET OFF THE PATH', s, { x: p.x, y: C.y + (p.y < C.y ? -300 : 300) }] : ['KEEP AWAY', s, null]; }
   if (D.st === 'prep') {
-    const P = D.pw, T = D.tg; if (P.left > 0) h += card('o sub act', 'BREAKERS', P.br.filter(q => q.up).length + '/3', 'They trip in ' + Math.ceil(P.left) + ' s', P.left / SKY.TRIP[sgDi()]);
-    if (T.run) h += card('o sub' + (T.held ? '' : ' act'), 'TRACKING', Math.floor(T.prog * 100) + '%', T.held ? 'Stay by the dish' : 'Paused · get back to the dish', T.prog);
-  } else if (D.st === 'war') h += card('o sub' + (D.brk || D.T.hp < D.T.max * 0.35 ? ' act' : ''), 'GUN ARMOUR', D.brk ? 'DOWN' : Math.ceil(D.T.hp / D.T.max * 100) + '%', D.brk ? 'E beside it' : D.sh.mode === 'pass' ? 'She is firing at it' : '', D.T.hp / D.T.max);
+    const left = P.br.filter(q => !q.up), br = alertNearest(left), dish = Math.hypot(T.x - p.x, T.y - p.y), pow = P.on ? 1e9 : Math.hypot(P.x - p.x, P.y - p.y);
+    if (!P.on && P.left > 0) return ['THROW THE OTHER BREAKERS', dkSec(P.left), br, left];
+    if (T.run) return [T.held ? 'STAY AT THE DISH' : 'RETURN TO THE DISH', dkPct(T.prog), T];
+    if (!D.taken && !(pow < 240 || !T.on && dish < 240)) { // the gun first, unless he already stands at another station
+      const n = sgNear(D, p, 420) ? sgHeld(D) : -1; return n < 0 ? ['REACH THE SKY GUN', '', D] : n ? ['KILL THE GUN CREW', n, D] : ['START THE GUN', '', D]; }
+    D.go = T.on ? 'pw' : P.on ? 'tg' : D.go === 'pw' ? (dish < pow - 120 ? 'tg' : 'pw') : D.go === 'tg' ? (pow < dish - 120 ? 'pw' : 'tg') : pow < dish ? 'pw' : 'tg'; // the nearer one, without flipping half way
+    return D.go === 'pw' ? ['THROW THE BREAKERS', '0/3', br, left] : ['START THE RADAR DISH', '', T];
+  }
+  if (D.brk || D.job && D.job.k === 'fix') return ['REPAIR THE GUN', '', D];
+  if (D.shot) return ['GUARD THE GUN', D.hits + '/3', D];
+  if (D.man) return D.lock >= 1 ? ['FIRE', '', D] : D.sh.mode === 'pass' ? ['AIM AT THE ENGINE', dkPct(D.lock), D] : ['WAIT FOR THE SHIP', '', D];
+  if (D.loaded) return ['MAN THE GUN', '', D];
+  if (D.shells.includes(carrying())) return ['LOAD THE GUN', '', D];
+  if (D.T.hp < D.T.max * 0.35) return ['REPAIR THE GUN', dkPct(D.T.hp / D.T.max), D];
+  const c = D.shells.filter(q => !q.used); return c.length ? ['FETCH A SHELL', D.hits + '/3', alertNearest(c), c] : ['GUARD THE GUN', D.hits + '/3', D];
+}
+function sgCards(w, card) {
+  const D = w.skygun; if (D.st === 'done') return card('o ok', D.row = 'DOWN THE WARSHIP', '✔');
+  const [t, n] = sgStep(w, D); let h = card(D.st !== 'prep' || D.pw.left > 0 || D.tg.run ? 'o act' : 'o', D.row = t, n);
+  if (D.st === 'war' && !D.brk) h += card('o sub', 'GUN ARMOUR', dkPct(D.T.hp / D.T.max)); // on the TAB list
   return h;
 }
+function sgNext(w) { const D = w.skygun; if (D.st === 'done') return null; const q = sgStep(w, D); return mxGo(q, q[2] === D ? 'gun' : D.st === 'fall' ? 'skysafe' : D.st === 'war' ? 'skyshell' : q[2] === D.tg ? 'skytg' : 'skypw', 'skygun'); }
 const sgDone3 = D => D.taken + D.pw.on + D.tg.on;
-function sgPoints(w, out) {
-  const D = w.skygun, p = G.player; if (D.st === 'done' || !D.T) return;
-  if (D.st === 'fall') { out.push([D.cr.x1, D.cr.y1, '#ff4a2a', 'IMPACT ' + Math.max(0, Math.ceil(SKY.FALL - D.fallT)), 1, 'sky']); return; }
-  const c = carrying(), mine = D.shells.includes(c);
-  out.push([D.x, D.y, D.brk ? '#ff4a2a' : '#7fe0ff', D.brk ? 'GUN DOWN' : mine ? 'LOAD THE GUN' : D.loaded ? 'MAN THE GUN' : 'SKY GUN', D.st === 'war' || !D.taken ? 3 : 2, 'sky']);
-  if (D.st === 'prep') { if (!D.pw.on) out.push([D.pw.x, D.pw.y, '#ffd23c', 'REACTOR', 2, 'sky']); if (!D.tg.on) out.push([D.tg.x, D.tg.y, '#ffd23c', 'TRACKING DISH', 2, 'sky']); }
-  else if (!D.loaded && !D.shot && !mine && !D.brk) { let b = null, bd = 1e18; for (const q of D.shells) if (!q.used) { const d = d2(q.x, q.y, p.x, p.y); if (d < bd) { bd = d; b = q; } } if (b) out.push([b.x, b.y, '#ffb24a', 'SHELL', 3, 'sky']); }
-  for (const l of D.lt) if (l.on && sgNear(l, p, 700) && !inView(l.x, l.y, 0)) out.push([l.x, l.y, '#fff2c0', 'SEARCHLIGHT', 1, 'sky']);
+function sgPoints(w, out) { // 3 = go here now
+  const D = w.skygun; if (D.st === 'done' || !D.T) return; const at = sgStep(w, D)[2];
+  if (D.st === 'fall') { if (at) out.push([at.x, at.y, '#ffd23c', 'SAFE GROUND', 3, 'skysafe']); return; }
+  out.push([D.x, D.y, D.brk ? '#ff4a2a' : '#7fe0ff', 'SKY GUN', at === D ? 3 : 2, 'sky']);
+  if (D.st === 'prep') { const b = D.pw.br.includes(at); if (!D.pw.on) out.push([b ? at.x : D.pw.x, b ? at.y : D.pw.y, '#ffd23c', 'REACTOR', b ? 3 : 2, 'skypw']); if (!D.tg.on) out.push([D.tg.x, D.tg.y, '#ffd23c', 'RADAR DISH', at === D.tg ? 3 : 2, 'skytg']); }
+  else if (at !== D) out.push([at.x, at.y, '#ffb24a', 'SHELL', 3, 'skyshell']);
 }
 function sgMini(w, c, k, pulse, ox = 0, oy = 0) {
   const D = w.skygun; if (!D.T) return; c.save(); const S = D.sh;
@@ -417,7 +419,6 @@ function sgHull(g, s, dead) {
   sgStripe(g, s > 0 ? 154 : -262, s > 0 ? 262 : -154, 74, 40, 0); // nothing on the bevel: the bow stays clean
   sgStripe(g, s > 0 ? -262 : -150, s > 0 ? 150 : 262, 90.2, 33, 9);
   if (!dead) for (let x = -250; x < 146; x += 11) if (rnd() < 0.5) { const q = dkP(x * s, 90.2, 56); g.fillStyle = '#ffdc9a'; g.globalAlpha = 0.5 + rnd() * 0.5; g.fillRect(q[0], q[1], 5, 2.6); } g.globalAlpha = 1;
-  { const q = dkP(-34 * s, 90.4, 56); g.fillStyle = 'rgba(232,224,196,' + (dead ? 0.45 : 0.9) + ')'; g.font = '800 ' + (34 * DK.LZ) + 'px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('FINAL', s > 0 ? -112 : -77, q[1] + 22 * DK.LZ); g.fillText('NOTICE', s > 0 ? 77 : 112, q[1] + 22 * DK.LZ); }
   P(sym([[268, 9], [236, 34], [168, 48], [150, 30]]), 66, 84, SG_GN, { grid: 26 }); // bow armour
   for (const y of [-26, 26]) { B(172, y - 9, 84, 208, y + 9, 100, SG_DK); dkBeams(g, [[206 * s, y - 4, 93, 262 * s, y - 4, 96, 5, [70, 74, 76]], [206 * s, y + 4, 93, 262 * s, y + 4, 96, 5, [70, 74, 76]]]); } // bow guns
   P(sym([[-112, 34], [-126, 56], [-272, 56], [-286, 40]]), 66, 104, SG_OL, { panel: 22, grid: 30 }); // castle
@@ -611,9 +612,9 @@ mxAdd({
   done: w => w.skygun.st === 'done', done3: w => w.skygun.st === 'prep' ? 0 : w.skygun.hits,
   win: w => { const D = w.skygun; D.st = 'done'; D.hits = 3; D.doneT = 99; D.T.dead = true; D.man = false; D.atk = D.job = D.shot = null; D.taken = D.pw.on = D.tg.on = D.tg.done = true; D.sh.mode = 'wreck'; D.sh.x = D.cr.x1; D.sh.y = D.cr.y1; D.lt.forEach(l => { l.on = false; }); for (const c of D.shells) { c.used = true; c.carried = false; } },
   busy: w => { const D = w.skygun; return D.st === 'war' || D.st === 'fall' || D.tg.run || D.pw.left > 0; },
-  cards: sgCards, points: sgPoints, draw: sgDraw, air: sgAir, sky: sgSky, marks: sgMarks, lights: sgLights, shot: sgShot, bot: sgBot,
+  cards: sgCards, points: sgPoints, next: sgNext, draw: sgDraw, air: sgAir, sky: sgSky, marks: sgMarks, lights: sgLights, shot: sgShot, bot: sgBot,
   stat: w => ['Hits', w.skygun.hits + '/3'],
-  icon: (cls, text) => /SKY HAMMER|GUN ARMOUR|BREAKERS|TRACKING/.test(text) ? 'skygun' : null,
-  mini: (w, c, k, pulse) => sgMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, label, pulse) => sgMini(w, c, k, pulse, ox, oy),
+  icon: (cls, text) => text === G.world.skygun.row || text === 'GUN ARMOUR' ? 'skygun' : null,
+  mini: (w, c, k, pulse) => sgMini(w, c, k, pulse), tactical: (w, c, ox, oy, k, pulse) => sgMini(w, c, k, pulse, ox, oy),
   sheets: (w, L) => L.push('prop-batbase', 'prop-batgun', 'prop-shell', 'prop-bunker', 'prop-crates', 'obj-uplink', 'obj-dish'),
 });

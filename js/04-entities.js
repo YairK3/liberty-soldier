@@ -76,21 +76,6 @@ function burst(x, y, n, color, speed, life, size, lifted) { // lifted: y already
 }
 
 /* ---------- messages ---------- */
-/* voice barks: a short subtitle line, at most one every 4 s (our own lines) */
-const BARKS = {
-  throw: ['Calling it in!', 'Beacon out!', 'Marking the spot!', 'Incoming, stand clear!'],
-  reload: ['Reloading!', 'Swapping mags!', 'Cover me, reloading!'],
-  lowhp: ['Need a stim!', 'I\'m hit bad!', 'Patching up soon!'],
-  kills: ['Bugs down!', 'That\'s how Liberty does it!', 'Next!', 'Keep them coming!'],
-  nest: ['Nest\'s gone!', 'Hole sealed for good!'],
-  extract: ['Heron, we\'re ready!', 'Hold the pad!'],
-  leg: ['Leg\'s hit. Stim it.', 'Leg\'s gone stiff!', 'Can\'t run on this leg!'],
-  arm: ['Arm\'s hit. Aim\'s off.', 'Can\'t hold it steady!', 'Arm\'s shot. Stim it.'],
-};
-function bark(kind) {
-  if ((G.barkCD || 0) > 0) return;
-  const L = BARKS[kind]; G.bark = { text: L[(Math.random() * L.length) | 0], t: 1.5 }; G.barkCD = 4;
-}
 /* msg(text, color, kind): 10h-alerts.js */
 
 /* ---------- player ---------- */
@@ -128,13 +113,13 @@ function usePack() {
     for (let i = 0; i < 10; i++) { const q = part(p.x, p.y, rand(-80, 80), rand(-80, 80), 0.8, 9, 'rgba(160,150,140,.4)', 0.92, 16); q.kind = 3; }
     diveJumpGo(p); AU.play('jump'); addLight(p.x, p.y, 200, '255,170,90', 0.2, 1);
   } else if (k.id === 'supplypack') {
-    if (k.charges <= 0) { msg('Supply pack empty', '#ff9a3a'); AU.play('err'); return; }
+    if (k.charges <= 0) { AU.play('err'); return; }
     const need = p.weapons.some(w => reserveGain(w, 1)) || p.nades < maxNades() || p.stims < maxStims();
-    if (!need) { msg('Already full'); return; }
+    if (!need) { AU.play('err'); return; }
     k.charges--;
     replenish(p, 0.5);
     p.nades = Math.min(maxNades(), p.nades + 1); p.stims = Math.min(maxStims(), p.stims + 1);
-    msg('Supply pack: resupplied (' + k.charges + ' left)', '#7dff8a'); AU.play('supply');
+    AU.play('supply');
   }
 }
 function makeWeapon(id) { const d = attDef(id); /* primaries: a copy with attachments fitted (04g) */ return { id, def: d, ammo: d.mag, mags: d.mags }; }
@@ -157,7 +142,7 @@ function startReload() {
   if (w.def.gearReload && w.def.gearReload(p, w)) return; // gear packs (02c): a weapon's own R
   if (p.reloadT > 0 || p.dead || w.ammo >= w.def.mag || w.mags <= 0) return;
   if (gunResume(p, w)) return; // the rest of a reload that was cut short (04n-gun)
-  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1) * (armourHas('hands') ? 0.75 : 1) * gearMul('reload', p, w) * (injured('arm') ? INJ.armReload : 1); AU.play('reload', w.id); if (w.def.mag > 1) bark('reload'); // single-shot weapons reload every shot: no bark spam
+  p.reloadT = p.reloadMax = w.def.reload * (p.cur === 1 && hasModule('engineering', 3) ? 0.75 : 1) * (armourHas('hands') ? 0.75 : 1) * gearMul('reload', p, w) * (injured('arm') ? INJ.armReload : 1); AU.play('reload', w.id);
   if (G.tut) G.tut.reloaded = true;
 }
 /* slots: 0 primary, 1 support, 2 sidearm. Q / wheel toggle primary and support (sidearm if there's no support); from the sidearm they go back. 3 again goes back too. */
@@ -216,13 +201,13 @@ function hurtPlayer(dmg, quiet, sx, sy, cause) {
   if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
     const ab = Math.min(k.sh, dmg); k.sh -= ab; dmg -= ab; k.shT = k.def.delay; k.hitT = 0.15;
     COMBAT.damage(p, src, 0, ab);
-    if (k.sh <= 0) { k.burst = true; msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
+    if (k.sh <= 0) { k.burst = true; AU.play('shieldbreak'); }
     if (dmg <= 0) { if (!quiet) { AU.play('shieldhit'); blaHit(p, ab, sx, sy, src, true); } return; }
   }
   const hpBefore = p.hp;
   p.hp -= dmg; p.calmT = 0; G.lastHit = src;
   COMBAT.damage(p, src, Math.min(hpBefore, dmg));
-  if (hpBefore >= 35 && p.hp < 35 && p.hp > 0) bark('lowhp'); p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
+  p.hurtT = Math.max(p.hurtT, quiet ? 0.12 : 0.3);
   if (!quiet) { blaHit(p, dmg, sx, sy, src); /* 04n-blast */ AU.play('hurt'); burst(p.x, p.y, 6, '#d33', 90, 0.4, 3); if (dmg >= 30) AU.muffle(0.4); }
   if (sx != null) aimHurt(sx, sy, dmg);
   gearRun('hurtDone', p, hpBefore - p.hp, quiet);
@@ -232,8 +217,7 @@ function killPlayer() {
   const p = G.player;
   if (G.range || G.tut) {
     p.hp = 100; p.inv = 2; injClear(p);
-    if (G.range) rangeEnd(false, 'Out of health. Reset the drill to try again.');
-    else msg('Practice recovery · full health');
+    if (G.range) rangeEnd(false, 'You died');
     return;
   }
   if (p.dead) return;
@@ -253,16 +237,15 @@ function killPlayer() {
   decal(p.x, p.y, 26, 'rgba(120,10,10,.55)', 1);
   G.menu.open = false; G.menu.ready = null; G.menu.input = '';
   COMBAT.dropGear(p);
-  if (G.departed) { p.respawnT = 999; msg('No destroyer, no reinforcements.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Killed after the destroyer left orbit'; }
+  if (G.departed) { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'No lives left'; }
   else if (G.lives > 0) { G.lives--; p.respawnT = hasModule('hellpod', 3) ? 2 : 4; }
-  else { p.respawnT = 999; msg('No reinforcements left.', '#ff6b5a'); G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Out of reinforcements'; }
+  else { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'No lives left'; }
 }
 function respawn() {
   const p = G.player;
   const { x, y } = COMBAT.landing(p);
   COMBAT.resetLife(p);
   injClear(p); p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.ragT = p.diveT = p.proneT = p.jumpT = p.healT = 0; p.z = 0; p.rag25 = false; p.jz = null; p.stam = 1; p.dropT = 2.8; p.inv = 0; p.reinforce = true; // blue beam first, then the pod (steerable with WASD)
-  msg(G.departed || !G.lives ? 'FINAL LIFE · Steer your pod clear of danger' : 'Steer the pod · ' + G.lives + ' in reserve', '#8fdcff');
   p.weapons[0] = makeWeapon(primaryId()); p.weapons[2] = makeWeapon(sidearmId()); p.cur = 0; p.lastMain = 0; p.burstN = 0; p.reloadT = 0;
   p.stims = Math.max(p.stims, 2); p.nades = Math.max(p.nades, 2);
   if (hasBooster('packed')) { p.weapons[0].mags = p.weapons[0].def.maxMags; p.stims = Math.max(p.stims, maxStims()); p.nades = Math.max(p.nades, maxNades()); }
@@ -410,7 +393,7 @@ function gunStep(p, dt, held) {
         recordShot((d.noise || (d.flame ? 220 : d.blast || d.backblast ? 520 : d.pierce ? 480 : d.oneHand ? 300 : 380)) * (hasModule('scramblers', 3) ? 0.7 : 1), p, d); // bugs hear gunfire and see the flash (04i)
         if (w.ammo === 0 && w.mags > 0) startReload();
       } else if (w.mags > 0) startReload();
-      else { AU.play('empty'); gunDry(); p.fireT = 0.3; if (p.cur !== 2) { const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); } } // fall back to the primary, then the sidearm
+      else { AU.play('empty'); gunDry(); p.fireT = 0.3; if (p.cur !== 2) { const pw = p.weapons[0]; swapWeapon(p.cur === 1 && pw.ammo + pw.mags > 0 ? 0 : 2); } } // fall back to the primary, then the sidearm
     }
   }
 }
@@ -511,7 +494,6 @@ function updatePack(p, dt) {
     const b = fireBullet(dx, dy, a, 1000, k.def.dmg, 2, k.def.range / 1000 + 0.05, null, '#9fe8ff'); if (b) b.pen = 2;
     addLight(dx, dy, 90, '160,220,255', 0.05, 1);
     AU.play('dog', 0, dx, dy);
-    if (k.ammo <= 0) msg('Guard Dog out of ammo: resupply', '#ff9a3a');
   }
 }
 
@@ -662,7 +644,7 @@ function requestHelp(caller) {
   calls.ready = G.time + G.diff.callCooldown;
   caller.calling = caller.callMax = G.diff.callWindup * (hasBooster('muffle') ? 5 / 3 : 1); // Signal Static booster
   if (caller.stalk) caller.reveal = caller.callMax;
-  if (G.faction === MACH_ID) { msg('A ' + caller.d.name + ' is calling a drop: kill or stun it!', '#ff5a48'); AU.play('machinecall'); } else if (G.faction === CODA_ID) { msg('A ' + caller.d.name + ' is opening a rift: kill or stun it!', CODA_COL); AU.play('codacall'); } else { msg('A bug is calling for help: kill or stun it!', '#ff9a3a'); AU.play('bugcall'); }
+  AU.play(G.faction === MACH_ID ? 'machinecall' : G.faction === CODA_ID ? 'codacall' : 'bugcall');
 }
 function spotted(a) {
   G.detected = true;
@@ -696,8 +678,7 @@ function startBreach(x, y, n, th0) { // th0: a fixed theme (06g-pacing)
   const th = th0 || G.level >= 3 && !G.tut && Math.random() < 0.6 ? th0 || ['swarm', 'pack', 'heavy', 'artillery'][(Math.random() * 4) | 0] : null; // themed breaches: a clear threat to answer
   const mul = th === 'swarm' ? 1.4 : th === 'heavy' ? 0.5 : 1;
   G.breachEv.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th }); // breaches were too big: 65%, at least 4
-  G.breachName = th ? th.toUpperCase() + ' BREACH' : 'BUG BREACH';
-  msg(G.breachName, '#ff9a3a'); AU.play('alarm'); AU.play('rumble', 0, x, y); G.breachBanner = 2.5;
+  AU.play('alarm'); AU.play('rumble', 0, x, y);
 }
 function breachType(b) {
   const k = b.spawned;
@@ -723,7 +704,6 @@ function updateBreaches(dt) {
     }
     if (b.spawned >= b.n && b.t > 4) { decal(b.x, b.y, 50, '', 4); G.breachEv.splice(i, 1); }
   }
-  G.breachBanner = Math.max(0, (G.breachBanner || 0) - dt);
 }
 
 /* bug melee: skipped during the first 0.25 s of a dive */
@@ -875,13 +855,13 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
     if (G.attB && !a.tut) { G.attB = false; attKill(); } // primary kills level the weapon (04g)
     if (a.d.sp && a.d.sp.die) a.d.sp.die(a, kx, ky);
     G.kills++; if (!a.tut) orderTick(a.d.ord || a.type, 1); gearRun('kill', a, kx, ky, kind); qmOnKill(a); mxRun('kill', G.world, a); // 06e: Eradication count; 06f: mission modules; // ord: a Coda unit counts as its bug counterpart for Major Orders
-    if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); msg('Bile Titan down!', '#ffb21e'); }
+    if (a.type === 'titan') { G.booms.push({ x: a.x, y: a.y, r: 160, t: 0, max: 1 }); burst(a.x, a.y, 60, '#ffb21e', 260, 1.2, 5); G.shake = Math.max(G.shake, 18); AU.play('bigboom', 0, a.x, a.y); }
     const pk = G.player, mine = !G.ally && d2(a.x, a.y, pk.x, pk.y) < 900 * 900; // sentries, the dog, the Heron gunner and far-off kills don't tick or count toward the streak
     statKill(a, mine, quiet); // 10g-stats
     if (mine) { G.streak = G.t - (G.lastKillT || 0) < 3 ? (G.streak || 0) + 1 : 1; G.lastKillT = G.t; }
     const chain = G.streak; // kill confirm: a tick that climbs with the chain, and a 2-frame hitstop for kills near you
     if (!quiet && !a.tut && mine) killBeat(a, chain, kind); // 04n-kills
-    if (mine && G.streak >= 5) { bark(a.d.mach ? 'killsM' : a.d.coda ? 'killsC' : 'kills'); G.streak = 0; }
+    if (mine && G.streak >= 5) G.streak = 0;
     if (a.d.mach) machDeath(a, kx, ky, dmg, quiet, pen, kind); else if (a.d.coda) codaDeath(a, kx, ky); else {
     burst(a.x, a.y, a.type === 'brute' ? 26 : 12, a.d.color, 140, 0.6, 3.5);
     burst(a.x, a.y, 6, a.d.dark, 80, 0.8, 4);
@@ -904,7 +884,6 @@ function updateAliens(dt) {
     caller.calling = 0;
     G.calls.caller = null;
     G.interruptions++;
-    msg(caller.hp <= 0 ? 'Caller down · call stopped' : 'Caller stunned · call stopped', '#9fd8ff');
     AU.play('done');
   }
   STL.sight = sight; stealthReset();
@@ -1179,7 +1158,6 @@ function updateAliens(dt) {
     else if (a.aggro) a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
     if (!a.aggro && pAlive && !G.tut) stealthLook(a, dt, sp > 25); // look around, turn toward what it noticed
   }
-  if (STL.lost && !STL.hunt && !coloEngaged()) stealthLost();
   G.aggroN = aggroN; // drives the music
   shotsClear(); // flashes and landed rounds have been looked at (04i)
   G.chitT = (G.chitT || 0) - dt;
@@ -1288,14 +1266,10 @@ function killHole(n, h) {
   for (let i = 0; i < 6; i++) { const q = part(h.x, h.y, rand(-30, 30), rand(-30, 30), rand(1.5, 2.5), 12, 'rgba(110,84,56,.45)', 0.95, 18); q.kind = 3; }
   decal(h.x, h.y, 32, '', 4);
   G.shake = Math.max(G.shake, 5);
-  const left = n.holes.filter(o => !o.dead).length;
-  if (left) { msg((n.fab ? 'Vent sealed (' : n.spire ? 'Prong shattered (' : 'Bug hole sealed (') + left + ' left)', '#d59cff'); AU.play('boom'); return; }
+  if (n.holes.some(o => !o.dead)) { AU.play('boom'); return; }
   n.dead = true; killNest(); if (d2(n.x, n.y, G.player.x, G.player.y) < 700 * 700) feelSlow(0.6, 0.4); // the last hole of a nest
   G.booms.push({ x: n.x, y: n.y, r: 110, t: 0, max: 0.7 });
-  const nl = G.world.nests.filter(x => !x.dead).length;
-  if (n.fab) { fabDown(n); msg(nl ? 'Fabricator destroyed (' + nl + ' left)' : 'All fabricators destroyed', '#d59cff'); bark('fab'); }
-  else if (n.spire) { spireDown(n); msg(nl ? 'Spire shattered (' + nl + ' left)' : 'All spires shattered', '#d59cff'); bark('spire'); }
-  else { msg(nl ? 'Nest destroyed (' + nl + ' left)' : 'All nests destroyed', '#d59cff'); bark('nest'); }
+  if (n.fab) fabDown(n); else if (n.spire) spireDown(n);
   AU.play('sting');
   checkObjectives();
 }
@@ -1306,7 +1280,7 @@ function damageTower(dmg) {
     t.dead = true; G.optDone = true;
     G.booms.push({ x: t.x, y: t.y, r: 120, t: 0, max: 0.8 }); burst(t.x, t.y, 50, '#ff9a3a', 240, 1, 5); decal(t.x, t.y, 60, '', 4);
     G.carried.c += 4; G.carried.r += 1;
-    msg('Spore tower destroyed: stratagems back online (+4 samples, +1 rare)', '#7dff8a'); AU.play('sting');
+    AU.play('sting');
   }
 }
 function holeNear(x, y, r) { // nearest living bug hole within r (or null)

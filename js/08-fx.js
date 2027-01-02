@@ -567,23 +567,12 @@ function drawPodProp(pr) {
   ctx.restore();
 }
 
-/* mission intro: fade from black, ship and planet name, then the drop */
+/* mission intro: fade from black, then the drop */
 function drawIntro(dt) {
   const I = G.intro; if (!I) return;
   I.t += dt; const t = I.t;
   const black = clamp(1 - t / 1.2, 0, 1);
   if (black > 0) { ctx.fillStyle = 'rgba(0,0,0,' + black + ')'; ctx.fillRect(0, 0, VW, VH); }
-  const a = t < 0.4 ? t / 0.4 : t < 2.4 ? 1 : clamp(1 - (t - 2.4) / 0.6, 0, 1);
-  if (a > 0) {
-    ctx.globalAlpha = a; ctx.textAlign = 'center';
-    ctx.font = '600 ' + Math.round(clamp(VW / 45, 12, 20)) + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#ffd23c';
-    ctx.fillText(SHIP_NAME.toUpperCase() + '  →  ' + G.world.name.toUpperCase(), VW / 2, VH * 0.28);
-    ctx.font = '700 ' + Math.round(clamp(VW / 15, 30, 72)) + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#fff';
-    ctx.fillText(G.world.name.toUpperCase(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72));
-    ctx.font = '600 ' + Math.round(clamp(VW / 60, 11, 15)) + 'px "Barlow Condensed", sans-serif'; ctx.fillStyle = '#aab4c0';
-    const q = planName(G.level); ctx.fillText('MISSION ' + G.level + (q ? ' · ' + q.title.toUpperCase() : '') + ' · ' + storyIntroLine() + (G.world.hazard ? ' · HAZARD: ' + HAZARDS[G.world.hazard].name.toUpperCase() : '') + envIntro(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72) + 26);
-    ctx.globalAlpha = 1;
-  }
   if (t > 3.2) G.intro = null;
 }
 

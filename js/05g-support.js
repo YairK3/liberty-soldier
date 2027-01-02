@@ -61,7 +61,7 @@ function supReloading(p, w, d, dt) {
   p.reloadT -= dt; if (p.reloadT <= 0) { w.ammo = d.mag; w.mags--; p.reloadT = 0; }
   return true;
 }
-function supEmpty(p, w) { if (w.mags > 0) { startReload(); return; } AU.play('empty'); p.fireT = 0.3; const pw = p.weapons[0]; msg('Out of ammo'); swapWeapon(pw.ammo + pw.mags > 0 ? 0 : 2); }
+function supEmpty(p, w) { if (w.mags > 0) { startReload(); return; } AU.play('empty'); p.fireT = 0.3; const pw = p.weapons[0]; swapWeapon(pw.ammo + pw.mags > 0 ? 0 : 2); }
 function supMark(a, k) { G.hits++; aimHit(a, k); }
 function supPuff(x, y, h, vx, vy, vh, life, s0, s1, r, g, b, a) { // smoke that works in every view
   if (air25On()) { const q = fx25Puff(x, y, h, vx, vy, vh, life, s0, s1, r, g, b, a); q.drag = 2.4; q.wind = 0.5; q.fout = 0.15; return q; }
@@ -129,7 +129,7 @@ function supRopeTick(dt) {
   const free = supClear(p.x, p.y, groundZ(p.x, p.y) + (p.z || 0) + 28, R.x - ux * 6, R.y - uy * 6, R.z + 8);
   R.block = free ? 0 : R.block + dt;
   if (R.block > 0.3 || D > SUP_ROPE.max || curWeapon() !== R.w || p.ragT > 0) { // something in the way, too far, gun put away
-    if (R.block > 0.3 || D > SUP_ROPE.max) { AU.play('acbolt'); msg('Cable let go'); } if (R.st === 'small') a.stun = Math.max(a.stun || 0, 0.4); supRopeBack(R.st === 'rock'); return;
+    if (R.block > 0.3 || D > SUP_ROPE.max) AU.play('acbolt'); if (R.st === 'small') a.stun = Math.max(a.stun || 0, 0.4); supRopeBack(R.st === 'rock'); return;
   }
   if (R.st === 'small') { supRopePull(R, a, p, ux, uy, D, dt); return; }
   if (R.st === 'heavy') {
@@ -160,13 +160,10 @@ function supRopePull(R, a, p, ux, uy, D, dt) { // a small enemy comes along on i
   for (let n = 0; n < nearN; n++) { const o = G.aliens[NEAR[n]]; if (o === a || !supLive(o) || o.colo || supHeavy(o) || o.d.fly || o.stun > 0.2 || o.tut || d2(o.x, o.y, a.x, a.y) > (o.r + a.r + 5) ** 2) continue; o.stun = 0.6; o.aggro = true; supCalm(o); o.vx = -ux * 160 + uy * 120; o.vy = -uy * 160 - ux * 120; }
   if (Math.random() < dt * 40) supPuff(a.x, a.y, 3, rand(-25, 25), rand(-25, 25), 8, 0.7, 5, 14, 150, 138, 122, 0.35);
 }
-function supRopeHud(p, w, d) { // the pn* helpers: 10a-panels
-  const R = SPK.rope, rel = p.reloadT > 0, spare = '<em class="' + (w.mags ? '' : 'z') + '">' + SMALL.mag + '×' + w.mags + '</em>', go = pnNote(pnKey('R') + ' LETS GO');
-  if (R && R.st === 'heavy') { const l = Math.max(0, R.hold - R.t); pnAmmo('<b class="' + (l < 1.5 ? 'empty' : '') + '">' + l.toFixed(1) + '</b><small>s</small>', pnNote('HOLDING', 'c') + go, l / R.hold, l < 1.5 ? 'low' : ''); }
-  else if (R && R.st === 'rock') pnAmmo(pnWord('ANCHORED', 'ok'), go, 1, '');
-  else if (R) pnAmmo(pnWord(R.st === 'fly' ? 'CABLE OUT' : 'WINCH', 'ok'), spare, 1, '');
-  else if (rel) pnAmmo('<b class="rt">' + p.reloadT.toFixed(1) + '</b><small>s</small>', pnNote('LOADING', 'y') + spare, 1 - p.reloadT / (p.reloadMax || d.reload), 'rel');
-  else pnAmmo(pnRound(w.ammo, '/1', w.ammo ? '' : 'empty'), w.ammo || w.mags ? spare : pnNote('NO HARPOONS', 'r'), w.ammo, w.ammo ? '' : 'low');
+function supRopeHud(p, w, d) { // the pn* helpers: 10a-panels; a caught heavy: seconds the rope still holds
+  const R = SPK.rope, rel = p.reloadT > 0, l = R && R.st === 'heavy' ? Math.max(0, R.hold - R.t) : 0;
+  if (l) pnAmmo(pnNum(l.toFixed(1), l < 1.5 ? 'empty' : 'chg'), pnMags(w.mags), l / R.hold, l < 1.5 ? 'w2ov' : 'w2chg');
+  else pnAmmo(pnNum(w.ammo, pnCount(w.ammo, 0)), pnMags(w.mags), rel ? pnReload(p, d) : 0, rel ? 'rel' : '');
 }
 
 /* ================= RD-7 Skipjack ================= */
@@ -438,7 +435,6 @@ gearOn('lights', (L, E, vis) => {
 });
 
 function supCryoHud(p, w, d) {
-  const rel = p.reloadT > 0, f = w.ammo / d.mag, low = f <= 0.25, tanks = '<em class="' + (w.mags ? '' : 'z') + '">TANKS ×' + w.mags + '</em>' + pnPips(w.mags, d.maxMags, 'sk');
-  if (rel) pnAmmo('<b class="rt">' + p.reloadT.toFixed(1) + '</b><small>s</small>', pnNote('NEW TANK', 'y') + tanks, 1 - p.reloadT / (p.reloadMax || d.reload), 'rel');
-  else pnAmmo('<b class="' + (w.ammo === 0 ? 'empty' : low ? 'lowa' : '') + '">' + Math.ceil(f * 100) + '</b><small>% COLD</small>', w.mags ? tanks : pnNote(low ? 'NO SPARE TANKS' : 'LAST TANK', low ? 'r' : 'o'), f, low ? 'low' : '');
+  const rel = p.reloadT > 0, f = w.ammo / d.mag;
+  pnAmmo(pnPct(f, pnCount(f, 0.25)), pnMags(w.mags), rel ? pnReload(p, d) : 0, rel ? 'rel' : '');
 }

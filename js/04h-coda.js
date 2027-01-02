@@ -29,7 +29,6 @@ Object.assign(ALIENS, {
 }
 const CODA_TYPES = ['murmur', 'lyre', 'vigil', 'flicker', 'requiem'];
 const CODA_SH = { delay: 3.5, regen: 0.35, small: 0.5, strong: 1.5, dot: 0.4 };
-Object.assign(BARKS, { killsC: ['Shattered!', 'Glass on the floor!', 'Song\'s over!', 'Curtain call!'], spire: ['Spire down!', 'That one went quiet!', 'Spire shattered!'] });
 
 /* unit mix on Coda maps (normalised weights, like alienType) */
 function codaType() {
@@ -238,7 +237,7 @@ function codaDeath(a, kx, ky) {
   decal(a.x, a.y, a.r * 1.3, 'rgba(150,90,230,.3)', 1);
   const cd = decal(a.x, a.y, a.r, '', 3); cd.type = a.type; cd.rot = a.ang; corpseKick(cd, a, kx, ky); // husk, stays 20 s
   if (big) blastFx(a.x, a.y, a.big ? 90 : 50);
-  if (a.big) { G.shake = Math.max(G.shake, 16); msg('Great Requiem down!', CODA_COL); }
+  if (a.big) { G.shake = Math.max(G.shake, 16); }
   AU.play('cdie', big ? 1 : 0, a.x, a.y);
 }
 
@@ -249,8 +248,7 @@ function codaRift(x, y, n, th0) {
   const th = th0 || G.level >= 4 && !G.tut && Math.random() < 0.6 ? th0 || ['choir', 'wardens', 'blink', 'heavy'][(Math.random() * 4) | 0] : null;
   const mul = th === 'choir' ? 1.4 : th === 'heavy' ? 0.5 : th === 'wardens' ? 0.6 : 1;
   G.codaRifts.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th, end: 0 });
-  G.breachName = th ? { choir: 'CHOIR RIFT', wardens: 'VIGIL RIFT', blink: 'FLICKER RIFT', heavy: 'REQUIEM RIFT' }[th] : 'CODA RIFT';
-  msg(G.breachName, CODA_COL); AU.play('riftopen', 0, x, y); G.breachBanner = 2.5;
+  AU.play('riftopen', 0, x, y);
 }
 function riftType(d) {
   const k = d.spawned, L = G.level;

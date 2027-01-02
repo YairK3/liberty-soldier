@@ -23,9 +23,10 @@
      kill(w, a)                 an enemy died
      jam(w, p)                  why call-ins are down for the soldier now (a short sentence), or nothing
      busy(w)                    true during an active defence of yours: no surprise event starts or runs down its clock (06g-events)
-     cards(w, card, pips), stat(w), icon(cls, text)   HUD cards, [label, value] for alerts, OBJ_ICON key
-     points(w, out)             markers: out.push([x, y, colour, label, priority 1-3, tag])
-     mini(w, c, k, pulse), tactical(w, c, ox, oy, k, label, pulse)   extra drawing on the two maps
+     cards(w, card), stat(w), icon(cls, text)   steps of the order, [label, value] for alerts, OBJ_ICON key
+     points(w, out)             map marks: out.push([x, y, colour, name, priority 1-3, tag]); 2 and up = part of the main objective, unless the tag is 'opt' or 'event'
+     next(w, p)                 'main': the one place to go now: navStep(kind, icon, [places that would do]) (09c-markers), or null for nowhere
+     mini(w, c, k, pulse), tactical(w, c, ox, oy, k, pulse)   extra drawing on the two maps, no words
      draw(w, vis), air(w, vis), marks(w), lights(w, L, E)   world under units (use v25Put for anything standing), over units, screen space, light and glow map; no words, rings or bars: 09a-clean
      sky(w, vis)                high in the air: over the rocks too
      sheets(w, L)               2.5D: push the p25 sheet names it needs
@@ -110,7 +111,6 @@ function planMain(level) {
   const id = pick(level); return level % 7 && id !== pick(level - 1) ? id : null;
 }
 /* the plan's own words for a mission, only in the first sector (later ones have no names) */
-function planName(level) { return !G.daily && !G.elite && !G.arcade && CAMP_PLAN[level - 1] || null; }
 /* how many nests still have to go before extraction opens */
 function nestNeed(w) { return w.nestFree ? 0 : Math.min(w.nests.length, w.nestNeed == null ? 99 : w.nestNeed); }
 function nestsToGo() { const w = G.world; return Math.max(0, nestNeed(w) - (w.nests.length - nestsLeft())); }

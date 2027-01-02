@@ -36,7 +36,6 @@ function envFor(level, biome) {
 function genEnv(w, level) { const e = envFor(level, w.pal.weather); w.tod = e.tod; w.hour = e.hour; w.weather = e.weather; w.windA = e.windA; envIcons(); }
 function envHour() { const w = G.world; if (!w || w.hour == null) return 12; return G.tut ? w.hour : (w.hour + (G.clock || 0) / MISSION_LIMIT * TOD_SPAN) % 24; }
 function todAt(h) { return h >= 20.5 || h < 5 ? 'night' : h < 7.5 ? 'dawn' : h < 17 ? 'day' : 'dusk'; }
-function fmtHour(h) { const m = Math.floor(((h % 24) * 60) / 5) * 5; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 
 /* light over the day: hour, brightness (× the biome ambient), tint rgb, tint share */
 const DN_NIGHT = [0.12, 38, 52, 104, 0.24];
@@ -71,13 +70,12 @@ function updateEnv(dt) {
   else if (k === 'fog') WX.dens = 0.86 + 0.14 * Math.sin(WX.t * 0.21); // the banks roll in and thin out a little
   else if (k === 'blizzard') WX.dens = clamp(0.74 + 0.16 * Math.sin(WX.t * 0.13) + 0.1 * Math.sin(WX.t * 0.37 + 1), 0.45, 1);
   else { // ash / dust storm: gusts that come and go, with a warning
-    const W = WEATHER[k];
     if (live) {
-      if (WX.on > 0) { WX.on -= dt; if (WX.on <= 0) { WX.next = rand(55, 85); msg('The ' + (k === 'ashstorm' ? 'ash' : 'dust') + ' storm is passing.', W.col); } }
+      if (WX.on > 0) { WX.on -= dt; if (WX.on <= 0) WX.next = rand(55, 85); }
       else {
         WX.next -= dt;
-        if (WX.next <= 6 && !WX.warned) { WX.warned = true; msg((k === 'ashstorm' ? 'Ash' : 'Dust') + ' storm in 5 s! Sight will drop.', W.col); AU.play('gust', 0.9); }
-        if (WX.next <= 0) { WX.on = rand(18, 26); WX.warned = false; msg((k === 'ashstorm' ? 'Ash' : 'Dust') + ' storm! You and the bugs can barely see.', W.col); }
+        if (WX.next <= 6 && !WX.warned) { WX.warned = true; AU.play('gust', 0.9); }
+        if (WX.next <= 0) { WX.on = rand(18, 26); WX.warned = false; }
       }
     }
     const want = WX.on > 0 ? Math.min(1, WX.on / 3) : 0;
@@ -223,15 +221,6 @@ function drawEnvOverlay(dt, hi) {
   }
 }
 
-function envIntro() { const w = G.world; if (!w || w.hour == null) return ''; return ' · ' + TOD[w.tod].name.toUpperCase() + (w.weather ? ' · ' + WEATHER[w.weather].name.toUpperCase() : ''); }
-function envIconKey() { const t = todAt(envHour()); return t === 'night' ? 'moon' : t === 'day' ? 'sun' : 'dusk'; }
-function envCard(card) { // the time-of-day card under the objectives: phase, clock, weather state
-  const w = G.world; if (!w || w.hour == null || G.tut) return '';
-  const h = envHour(), T = TOD[todAt(h)], k = w.weather, W = WEATHER[k];
-  let sub = W ? W.name : '', act = false;
-  if (isStorm(k)) { if (WX.on > 0) { sub = W.name + ': ' + Math.ceil(WX.on) + ' s'; act = true; } else if (WX.warned) { sub = 'Storm incoming!'; act = true; } else sub = W.name + ' · calm'; }
-  return card('env' + (act ? ' act' : ''), T.name.toUpperCase(), fmtHour(h), sub);
-}
 /* icons (installed once, after 10-hud has defined ICON / OBJ_ICON) */
 function envIcons() {
   if (typeof ICON === 'undefined' || ICON.flare) return;

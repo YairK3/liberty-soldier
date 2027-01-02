@@ -91,11 +91,9 @@ function readControls(raw) {
   }
   const scale = k => CONTROL_SCALES.includes(c[k]) ? c[k] : 100;
   return { bind, hud: scale('hud'), map: scale('map'), blast: [0.3, 0.6, 1].includes(c.blast) ? c.blast : 1,
-    sprint: c.sprint === true, sneak: c.sneak === true, near: c.near === true, focus: c.focus === true, assist: c.assist !== false, quick: c.quick === true,
-    alerts: c.alerts !== false, compass: c.compass !== false, barks: c.barks !== false, streak: c.streak !== false,
-    orders: c.orders !== false, icons: c.icons !== false };
+    sprint: c.sprint === true, sneak: c.sneak === true, near: c.near === true, focus: c.focus === true, assist: c.assist !== false, quick: c.quick === true };
 }
-const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, controls: readControls(), level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, kits: [], gfx: 'high', graphics: graphicsPreset('Auto'), difficulty: 1, melee: 'knife', tutDone: false, hints: { on: true, vet: 0, seen: {} }, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null , op: null, diffSet: false, aw: null, goal: null, vopt: {}, bossBest: {} });
+const SAVE_DEFAULTS = () => ({ ver: SAVE_VER, controls: readControls(), level: 1, best: 1, wins: 0, kills: 0, deaths: 0, sound: true, vol: 1, sfxVol: 1, musVol: 0.8, loadout: null, kits: [], gfx: 'high', graphics: graphicsPreset('Auto'), difficulty: 1, melee: 'knife', tutDone: false, samples: { c: 0, r: 0 }, unlocked: null, primary: 'rifle', booster: 'vitals', sidearm: 'pistol', nade: 'frag', lib: 0, sector: 1, ship: {}, order: null, medals: {}, wpn: {}, acc: { shake: 1, flash: 1, stop: true, kick: 1, sticky: false }, mods: [], daily: {}, xp: 0, prestige: 0, armour: 'oathline', war: null , op: null, diffSet: false, aw: null, goal: null, vopt: {}, bossBest: {} });
 /* Turns anything (a damaged, hand-edited, imported or old save) into a save the game can run on: every field the code
    relies on gets the right type and range, unknown fields are dropped. Never throws. */
 function sanitizeSave(s) {
@@ -121,11 +119,6 @@ function sanitizeSave(s) {
   def.sidearm = id(s.sidearm, 'pistol'); def.nade = id(s.nade, 'frag'); // validated against SIDEARMS / THROWABLES (and unlocks) when used
   def.tutDone = !!s.tutDone;
   for (const k of ['walker', 'rover']) if (s.vopt && typeof s.vopt[k] === 'string' && s.vopt[k].length < 20) def.vopt[k] = s.vopt[k]; // vehicle options (05g-vehicles), checked when used
-  { // field tips (10g-hints.js): on/off, the ones already shown, and `vet` = the highest mission known when a save from before the tips was loaded (0 = a new player): tips for things met by then stay quiet
-    const h = s.hints && typeof s.hints === 'object' && !Array.isArray(s.hints) ? s.hints : null;
-    def.hints = { on: !h || h.on !== false, vet: h ? int(h.vet, 0, 0, 9999) : def.wins >= 3 ? def.best : 0, seen: {} };
-    if (h && h.seen && typeof h.seen === 'object') for (const k of Object.keys(h.seen).slice(0, 120)) if (/^[a-z0-9-]{1,24}$/.test(k) && h.seen[k]) def.hints.seen[k] = 1;
-  }
   def.goal = typeof s.goal === 'string' && /^[a-z0-9]{1,20}(:[1-3])?$/.test(s.goal) ? s.goal : null; // the pinned purchase (10g-goal.js); an unknown or owned id is ignored there
   def.wpn = {}; // weapon XP and attachments (04g-attachments.js): { id: { k: kills, a: { slot: attachment id }, cf, ci } }; ids are checked when used
   // cf = three saved slot maps and ci = the active one (0..3, 3 = stock) of the Weaponry screen (10e-weaponry.js); only kept with a valid cf

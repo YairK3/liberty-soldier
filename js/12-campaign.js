@@ -21,13 +21,6 @@ function campaignReserve() {
   if (!G.elite || G.eliteReserve || !G.optDone || G.departed || G.player.dead || G.result || G.tut) return;
   G.lives = G.maxLives = 1;
   G.eliteReserve = true;
-  msg('Last Light · Reserve pod secured', '#7dff8a');
-}
-function frontCard(card) {
-  if (G.daily || G.arcade || G.range || G.tut || G.result) return '';
-  if (G.elite) return card('y opt', 'LAST LIGHT', G.lives ? '1 POD' : 'FINAL LIFE',
-    G.departed ? 'Destroyer departed' : G.eliteReserve ? 'No recharge' : 'Side objective grants one pod');
-  return '';
 }
 function campaignBank(win, lostC, lostR, xp) {
   const id = G.player.weapons[0]?.id || primaryId();

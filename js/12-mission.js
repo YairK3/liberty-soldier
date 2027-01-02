@@ -81,7 +81,6 @@ function checkCoreDrops(w, dt) {
   for (const c of w.cells) {
     if (c.carried || c.delivered || missionClear(w, c.x, c.y, 16)) continue;
     Object.assign(c, missionSpot(w, c.x, c.y), { dropped: true });
-    msg('Blocked core relocated · follow the recovery marker', '#5affc8');
   }
 }
 
@@ -93,7 +92,7 @@ function genSabotage(w, slots, level) {
   const rnd = mulberry32(level * 6173 ^ 0x309fd);
   slots.sort((a, b) => d2(a.x, a.y, 1800, 1800) - d2(b.x, b.y, 1800, 1800));
   const nodes = slots.map(({x, y}, i) => ({
-    x, y, hub: !i, label: ['H', 'A', 'B'][i], head: ['OVERRIDE · 90 s LIMIT', 'FUSE A', 'FUSE B'][i],
+    x, y, hub: !i, label: ['H', 'A', 'B'][i], head: ['OVERRIDE HUB', 'FUSE A', 'FUSE B'][i],
     code: Array.from({length: 5}, () => 'UDLR'[Math.floor(rnd() * 4)]).join(''),
     unlocked: false, done: false, inside: false, progress: 0
   }));
@@ -108,7 +107,7 @@ function circuitInteract(p) {
   if (!s || s.done || s.active || G.tut || G.result != null) return false;
   const node = s.nodes.find(o => !o.done && d2(p.x, p.y, o.x, o.y) < 58 ** 2);
   if (!node) return false;
-  if (!node.hub && sabotageExposed(p)) msg('Fuse locked · break contact or use the override hub', '#ff975a');
+  if (!node.hub && sabotageExposed(p)) msg('Enemies near', '#ff975a', 'warn');
   else { G.termPanel = { t: node, input: '', err: 0 }; AU.play('keyin', 0); }
   return true;
 }
@@ -120,7 +119,6 @@ function updateCircuit(w, dt, alive) {
     const dd = d2(p.x, p.y, o.x, o.y);
     if (alive && dd < DECK_RADIUS ** 2 && p.sprint && s.noiseT <= 0) {
       recordNoise(420, p); s.noiseT = .5;
-      if (!s.warned) { s.warned = true; msg('Metal deck echoes · walk or sneak', '#ffd23c'); }
     }
     if (s.done || s.active || o.done) continue;
     const coding = G.termPanel && G.termPanel.t === o;
@@ -128,18 +126,17 @@ function updateCircuit(w, dt, alive) {
     if (!alive || dd > 64 ** 2 || (!o.hub && sabotageExposed(p))) {
       if (coding) G.termPanel = null;
       o.unlocked = false;
-      if (alive) msg('Link interrupted · return unseen or override at the hub', '#ff975a');
+      if (alive && dd <= 64 ** 2) msg('Enemies near', '#ff975a', 'warn');
       continue;
     }
     if (!o.unlocked) continue;
     if (o.hub) {
       s.active = true;
-      AU.play('linkup'); msg('Override committed · hold the hub for 24 s', '#ff975a');
+      AU.play('linkup');
       spawnGroup(o.x, o.y, (6 + lvlScale(G.level)) * hiveFactor(), 13);
     } else {
       o.done = true; s.count++;
       AU.play('linkdone');
-      if (s.count === 1) msg('Fuse ' + o.label + ' offline · cut the other link', '#5affc8');
     }
   }
   if (s.done) return;
@@ -151,8 +148,8 @@ function updateCircuit(w, dt, alive) {
     if (h.inside) h.progress = Math.min(1, h.progress + dt / CIRCUIT_HOLD);
     if (before < .45 && h.progress >= .45) spawnGroup(h.x, h.y, (4 + lvlScale(G.level)) * hiveFactor(), 12);
     if (s.left <= 0 && h.progress < 1) {
-      G.result = 'lose'; G.failWhy = 'Override timed out'; G.overT = 3;
-      msg('Override failed · security restored', '#ff6b5a'); AU.play('alarm');
+      G.result = 'lose'; G.failWhy = 'Out of time'; G.overT = 3;
+      AU.play('alarm');
       return;
     }
   }
@@ -160,21 +157,18 @@ function updateCircuit(w, dt, alive) {
     s.done = true;
     for (const o of s.nodes) o.done = true;
     if (s.active) G.carried.c += 2; else G.carried.r++;
-    msg(s.active ? 'Hub overloaded · +2 samples' : 'Grid disabled · +1 rare sample', '#7dff8a');
     AU.play('online'); grantBonus('nuke', 1); checkObjectives();
   }
 }
 function circuitCards(s, card) {
-  if (s.done) return card('g ok', 'GRID OFFLINE', '✔');
-  if (!s.active) return card('b', 'CUT BOTH FUSES', s.count + '/2', 'Enter codes unseen · E') +
-    card('y sub', 'OR OVERRIDE HUB', '', 'Hold 24 s within 90 s');
-  return card('o act', s.hub.inside ? 'DEFEND HUB' : 'RETURN TO HUB', Math.ceil(s.left) + ' s',
-    (s.hub.inside ? 'Linked' : 'Paused') + ' · ' + Math.floor(s.hub.progress * CIRCUIT_HOLD) + ' / 24 s', s.hub.progress);
+  if (s.done) return card('g ok', 'CUT BOTH FUSES', '');
+  if (!s.active) return card('b', s.count ? 'CUT THE LAST FUSE' : 'CUT BOTH FUSES', s.count + '/2');
+  return card('o', s.hub.inside ? 'HOLD THE HUB' : 'RETURN TO THE HUB', s.hub.inside ? Math.floor(s.hub.progress * 100) + '%' : Math.ceil(s.left) + ' s', '', s.hub.progress); // outside, the count is the time until it fails
 }
 function circuitPoints(s, out) {
   if (s.done) return;
   for (const o of s.nodes) if (!o.done && (o.hub || !s.active))
-    out.push([o.x, o.y, o.hub ? '#ffb21e' : '#5affc8', o.hub ? 'OVERRIDE HUB' : o.head, s.active ? 3 : 2, 'circuit']);
+    out.push([o.x, o.y, o.hub ? '#ffb21e' : '#5affc8', o.head, s.active ? 3 : 2, 'circuit']);
 }
 
 /* Armour fences face the landing corner. A string of collision discs uses
@@ -216,7 +210,6 @@ function damageGate(g, dmg) {
   for (const a of G.aliens) if (d2(a.x, a.y, g.x, g.y) < 520 ** 2) { a.losT = a.mlosT = 0; a.nav = null; }
   recordNoise(560, g);
   burst(g.x, g.y, 16, '#ffc347', 110, .55, 3); AU.play('boom', 0, g.x, g.y);
-  msg('Gate down · direct route open', '#ffd23c');
 }
 function bulletGate(b) {
   for (const q of rocksAt(b.x, b.y)) if (q.gate && d2(q.x, q.y, b.x, b.y) < (q.r * .9) ** 2) {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-02 · Clean screen during missions
+- The mission screen is down to what you need for the next ten seconds: one order with its count under the minimap, one marker that leads to it, your health, ammo and kit as icons and numbers, and your stratagems as icons.
+- Gone: compass, mission name plate, planet intro, kill streaks, radio lines, subtitles, field tips, stealth meter, threat marks, the list of orders, boss title and phase cards, and most messages.
+- The order and the marker always agree. When the order is to call something in, its icon pulses and shows its arrows.
+- Warnings share one short line at the top centre. It is empty almost all the time.
+- Details live on the Tab map.
+- The training shows one short line per step.
+
 ## 2027-01-02 · Clean menus
 - All menus are rebuilt: one bar with Mission, Loadout, Armory, Ship and Settings, and one Deploy button that works from every screen. Nothing needs more than two steps.
 - Descriptions, tooltips, key hints, story texts, counters and side panels are gone. What is left is pictures, names, prices and the numbers you choose by.

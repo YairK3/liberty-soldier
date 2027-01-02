@@ -1,19 +1,19 @@
-/* Where to go: edge markers, on-screen plates, the compass, world labels and prompts, the boss bar. Screen space only, nothing here changes play.
+/* Where to go: one badge on the screen edge, plus the world labels and prompts. Screen space only, nothing here changes play.
 
-   MRK     every target as one record that lives as long as the target does (navRefresh, 10 times a second), so markers glide instead of popping.
-           tier 3 = in progress, 2 = main objective (and the way out, your ping), 1 = required or yours (nests, beacons, dropped gear), 0 = optional, -1 = compass only.
-           MRK.prim = the one place to go now (navPick). It gets the large marker with name and distance; the rest are small discs, merged by kind
-           when they crowd ("3 NESTS"). Optional ones stay on the compass until they are near or new.
-   place   a marker sits where the line from the soldier to the target's projected point (ground height included) leaves the free part of the screen:
-           the HUD panels, compass and messages (navRects) are walls to that line. A target in view gets no edge marker; the primary one gets a plate
-           over it, others only when something hides them (navHidden: rocks, cliffs, darkness, fog).
-   motion  the drawn point is the exact point plus an offset (t.ox, t.oy) that soaks up every jump and fades out.
-   WL      wPrompt(x, y, rank): the use key over the one thing it works on, called from the world drawing at world-frame coordinates and drawn after
-           the lighting. Nothing in the world carries a name.
-   bossHud  the HUD makes room for a boss's health bar (bossBar, 09c-boss-show). */
-const MRK = { list: [], src: [], n: 0, w: null, at: 0, next: 0, prim: null, rects: [], rectAt: 0, boxes: [], nb: 0, cmp: [], boss: false, calm: false, k: 1, top: 60, ph: '' };
-const NAV_H = { uplink: 130, gen: 130, circuit: 130, shelter: 110, evacpad: 50, heart: 150, tower: 150, roost: 200, nest: 70, camp: 60, radar: 180, colo: 120, cell: 40, extract: 50, term: 50, out: 90 }; // how tall it stands in 2.5D
-const NAV_ONE = { nest: 'NEST', fab: 'FAB', uplink: 'UPLINK', cell: 'CORE', circuit: 'FUSE', out: 'SITE', sample: 'SAMPLES', gear: 'GEAR', tag: 'TARGET' };
+   navNext() the one right next step of this moment: { kind, icon, pts: the places that would do }, or null when there is nowhere to go (run from
+             an armed charge, guard what you stand at). Mission modules answer for themselves through their next(w, p) hook (06f-plan).
+   MRK.prim  the target out of it (navPick: the nearest, and it stays until the step is done or another is clearly nearer). Both maps and the
+             tactical map's route show the same one, always in NAV_GO gold.
+   MRK.list  the badges: the target, your ping, what you dropped. Nothing else ever gets one.
+   edge      a badge sits where the line from the soldier toward its target leaves the free part of the screen; the HUD panels (navRects) are walls.
+             Where a cliff or a wall cuts that line, the target's badge points along the way round it (navWay).
+   in view   only the target: a small badge over it that fades out as he arrives.
+   motion    the drawn point is the exact point plus an offset (t.ox, t.oy) that soaks up every jump and fades out.
+   WL        wPrompt(x, y, rank): the use key over the one thing it works on, called from the world drawing at world-frame coordinates and drawn after
+             the lighting. Nothing in the world carries a name. */
+const MRK = { list: [], w: null, at: 0, next: 0, prim: null, rects: [], rectAt: 0, boxes: [], nb: 0, boss: false, calm: false, k: 1, top: 12, ph: '' };
+const NAV_GO = '#ffd23c', NAV_PING = '#5affd2', NAV_DROP = '#7dff8a', NAV_GEAR = '#8fdcff';
+const NAV_H = { uplink: 130, relay: 130, fuse: 130, shelter: 110, heart: 150, nest: 70, camp: 60, colo: 120, core: 40, rig: 150, gun: 90, vault: 70 }; // how tall it stands in 2.5D
 const navFont = (w, px) => w + ' ' + px + 'px "Barlow Condensed", sans-serif';
 const navK = () => (typeof hudK === 'function' ? hudK() || 1 : 1) * (VH < 620 ? 0.88 : 1);
 const NAV_W = new Map();
@@ -27,12 +27,11 @@ function navWidth(txt, font) { // measured once per text
 const NAV_ART = new Map();
 function navIcon(key) {
   if (key === 'wp') return '<path d="M24 4l16 20-16 20L8 24z"/><path class="h" d="M24 15l7 9-7 9-7-9z"/>';
-  if (key === 'tag') return '<path d="M4 4h14v5H9v9H4zM44 4H30v5h9v9h5zM4 44h14v-5H9v-9H4zM44 44H30v-5h9v-9h5z"/><path class="h" d="M24 17a7 7 0 1 1 0 14 7 7 0 0 1 0-14z"/>';
   if (key === 'gear') return '<path d="M12 12h24v32H12z"/><path d="M18 4h12v8h-4V8h-4v4h-4z"/><path class="h" d="M17 22h14v4H17zM17 31h14v4H17z"/>';
   return OBJ_ICON[key] || (typeof ICON !== 'undefined' && ICON[key]) || OBJ_ICON.order;
 }
 function navDisc(key, col, r, solid) { // a badge of radius r (CSS px); null while its glyph decodes
-  const id = key + col + r + (solid ? 's' : ''), hit = NAV_ART.get(id); if (hit) return hit.ok ? hit.cv : null;
+  const id = key + col + r + (solid ? 's' : '') + (OBJ_ICON[key] || ICON[key] ? '' : '!'), hit = NAV_ART.get(id); if (hit) return hit.ok ? hit.cv : null;
   if (NAV_ART.size > 160) NAV_ART.clear();
   const q = { ok: false, cv: null }, im = new Image(), s = Math.min(2, DPR || 1) * 1.5; NAV_ART.set(id, q);
   im.onload = () => {
@@ -52,97 +51,112 @@ function navArt(key, col, r, solid, x, y) {
   else { ctx.fillStyle = 'rgba(10,14,20,.9)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r * 0.4, 0, TAU); ctx.fill(); }
 }
 
-/* ---------- the targets ---------- */
-function navAdd(kind, icon, x, y, col, name, tier, prog) {
-  const q = MRK.src[MRK.n] || (MRK.src[MRK.n] = {}); MRK.n++;
-  q.kind = kind; q.icon = icon; q.x = x; q.y = y; q.col = col; q.name = name; q.tier = tier; q.prog = prog; q.used = false;
+/* ---------- what to do next ---------- */
+const navStep = (kind, icon, pts) => pts.length ? { kind, icon, pts } : null;
+function navNext() {
+  const w = G.world, p = G.player, c = carrying();
+  if (G.arcade || G.range || G.result != null) return null;
+  if (G.phase !== 'obj') return navExit(w, p);
+  if (c) { // he chose to pick it up: where it goes
+    if (c === w.blackbox) return navStep('pad', 'extract', [w.extract]);
+    if (w.depot && c === w.depot.drum) return navStep('depot', 'side_depot', [w.depot]);
+    for (const q of w.pois || []) if (q.shells && q.shells.includes(c)) return navStep('battery', 'poibat', [q]);
+    for (const q of w.sites || []) if (q.cell === c) return navStep('site', 'site_' + q.k, [q]);
+  }
+  const T = AL.task, side = T && /\b(side|ev|poi|opt)\b/.test(T.cls || ''); // a side job has the row: the marker goes with it (10h-alerts)
+  if (side && T.at !== undefined) return T.at ? navStep('side', T.icon, [].concat(T.at)) : null;
+  return w.main !== 'blitz' && !mainDone() ? navMain(w, p, c) : navStep('nest', isMach() ? 'fab' : isCoda() ? 'spire' : 'nest', nestsToGo() || w.main === 'blitz' ? w.nests.filter(n => !n.dead) : []);
 }
-const NAV_KIND = { gen: 'relay', cell: 'relay', alpha: 'cantor', ping: 'cantor', shelter: 'evac', evacpad: 'evac', heart: 'heart', charge: 'sunder', radar: 'poimast', camp: 'camp', eggs: 'eggs', post: 'post', roost: 'roost', marshal: 'marshal', colo: 'colo', circuit: 'relay', wp: 'wp', tag: 'tag' };
-const NAV_BUSY = { charge: 1, wp: 1 };
-function navGather() {
-  const w = G.world, obj = G.phase === 'obj', c = carrying(); MRK.n = 0;
-  if (obj) {
-    for (const t of w.terminals) if (!t.done) navAdd('uplink', 'uplink', t.x, t.y, '#4fc3ff', 'UPLINK ' + t.label, t.unlocked ? 3 : 2, t.unlocked ? t.progress : -1);
-    for (const n of w.nests) if (!n.dead) navAdd('nest', n.fab ? 'fab' : n.spire ? 'spire' : 'nest', n.x, n.y, '#ff9a3a', nestTag(), w.main === 'blitz' ? 2 : nestsToGo() ? 1 : 0, -1);
+function navMain(w, p, c) {
+  const M = mxMain(w); if (M) return M.next ? M.next(w, p) : null;
+  if (w.sabotage) { const S = w.sabotage; return S.active ? navStep('hub', 'relay', [S.hub]) : navStep('fuse', 'relay', S.nodes.filter(o => !o.hub && !o.done)); }
+  if (w.main === 'cells') { // a core first, then the relay
+    const left = w.cells.filter(q => !q.delivered); return w.cells.includes(c) || !left.length ? navStep('relay', 'relay', [w.gen]) : navStep('core', 'relay', left);
   }
-  const pad = w.extract, box = w.blackbox && w.blackbox.carried, board = G.shuttle && G.shuttle.state === 'wait' && !G.shuttle.shut, call = G.extractT < 0 && !G.shuttle;
-  if (obj) navAdd('extract', 'extract', pad.x, pad.y, '#ffd23c', box ? 'DELIVER BLACK BOX' : 'EXTRACTION', box ? 3 : -1, -1);
-  else navAdd('extract', 'extract', call ? pad.term.x : board ? pad.x - 79 : pad.x, call ? pad.term.y : pad.y, '#ffd23c', board ? 'BOARD THE HERON' : call ? 'CALL EXTRACTION' : d2(pad.x, pad.y, G.player.x, G.player.y) > 170 * 170 ? 'RETURN TO THE PAD' : 'HOLD THE PAD', 3, -1);
-  for (const b of G.beacons) if (b.landed) navAdd('beacon', b.c.icon, b.x, b.y, 'rgb(' + catRgb(b.c) + ')', '', 1, -1);
-  if (w.tower && !w.tower.dead) navAdd('tower', 'tower', w.tower.x, w.tower.y, '#ff7a4a', 'SPORE TOWER', 0, -1);
-  if (w.blackbox && !w.blackbox.delivered && !w.blackbox.carried) navAdd('box', 'blackbox', w.blackbox.x, w.blackbox.y, '#ffd23c', 'BLACK BOX', w.blackbox.dropped ? 1 : 0, -1);
-  for (const q of objPoints()) {
-    const k = q[5]; let tier = k === 'wp' ? 2 : k === 'tag' ? 1 : q[4] > 2 || NAV_BUSY[k] ? 3 : q[4] > 1 ? 2 : 0, prog = -1, name = q[3];
-    if (k === 'gen') { name += ' ' + w.gen.cells + '/3'; if (c && w.cells.includes(c)) tier = 3; else if (tier < 3 && w.cells.some(q => !q.delivered)) tier = 1; } // no core in hand: a core first
-    else if (k === 'cell' && c) tier = 1;
-    else if (k === 'camp' && w.camp.st === 'on') { tier = 3; prog = clamp(w.camp.kills / w.camp.need, 0, 1); }
-    else if (k === 'circuit' && w.sabotage.active) prog = w.sabotage.hub.progress;
-    else if (k === 'shelter' && w.evac.waiting) tier = 3;
-    navAdd(k, k === 'colo' ? navColoIcon(name) : NAV_KIND[k] || (k === 'out' && q[6]) || 'order', q[0], q[1], q[2], name, tier, prog);
+  if (w.main === 'alpha') return navStep('alpha', 'cantor', G.alpha && G.alphaSeen && !G.alphaLost ? [G.alpha] : G.alphaPing ? [G.alphaPing] : []); // in sight: itself; else where it was last heard
+  if (w.main === 'evac') { // the door until a group is out, then along with it to the lifter
+    const E = w.evac; if (!E.open) return navStep('shelter', 'evac', [E.con]);
+    return !E.waiting && E.cols.some(q => q.st === 'run') ? navStep('evacpad', 'evac', [E.pad]) : navStep('shelter', 'evac', [E.path[0]]);
   }
-  for (const q of w.pois || []) if (q.found && !q.done && q.k !== 'mast') { const mine = q.k === 'battery' && c && c.shell; navAdd('poi', 'poi' + (q.k === 'battery' ? 'bat' : q.k), q.x, q.y, POI_DEF[q.k].col, mine ? 'LOAD THE GUN' : POI_DEF[q.k].name.toUpperCase(), mine ? 3 : 0, -1); }
-  for (const s of w.sites || []) if (s.found && !s.done) navAdd('poi', 'site_' + s.k, s.x, s.y, SITE_DEF[s.k].col, SITE_DEF[s.k].name.toUpperCase(), 0, -1);
-  for (const sd of G.sampleDrops) navAdd('sample', 'samples', sd.x, sd.y, '#7dff8a', 'YOUR SAMPLES', 1, -1);
-  for (const pod of G.pods) if (pod.recovery) navAdd('gear', 'gear', pod.x, pod.y, '#8fdcff', 'YOUR GEAR', 1, -1);
+  if (w.main === 'demo') return G.charge ? G.charge.armed ? null : navStep('charge', 'sunder', [G.charge]) : navStep('heart', 'heart', [w.heart]);
+  if (w.main === 'erad') return navStep('camp', 'camp', [w.camp]);
+  if (w.main === 'boss' && w.colo) {
+    const B = (G.colossi || []).find(q => !q.dead); if (!B) return navStep('colo', w.colo.kind, [w.colo]);
+    if (!B.awake) return navStep('colo', B.kind, [B.lair || w.colo]);
+    if (w.arena && /^(START|BLAST)/.test(arenaOrder(B))) return navStep('machine', B.kind, arenaUse(B));
+    if (/^LEAVE/.test(arenaOrder(B))) return null;
+    if (coloSurfaced(B)) return navStep('colo', B.kind, [B.kind === 'worm' ? { x: B.head.x, y: B.head.gy } : B]);
+    const A = w.arena || w.colo; return d2(A.x, A.y, p.x, p.y) > 1100 * 1100 ? navStep('colo', B.kind, [A]) : null; // under the ground: nowhere to go, unless he has left the arena
+  }
+  const on = w.terminals.find(t => !t.done && t.unlocked); return navStep('uplink', 'uplink', on ? [on] : w.terminals.filter(t => !t.done)); // finish the one under way
 }
-function navColoIcon(name) { const own = coloIconKey(); for (const B of G.colossi || []) if (B.d.name.toUpperCase() === name) return B.kind; return own; }
-function navRefresh(now) {
-  const w = G.world, L = MRK.list, p = G.player;
-  if (MRK.w !== w) { MRK.w = w; L.length = 0; MRK.prim = null; MRK.t0 = now; MRK.ph = G.phase; }
-  navGather();
-  for (const t of L) { // the same thing as last time: same kind, nearest
-    let best = null, bd = t.kind === 'tag' || t.kind === 'alpha' || t.kind === 'colo' || t.kind === 'extract' ? 1e9 : 300 * 300;
-    for (let i = 0; i < MRK.n; i++) { const q = MRK.src[i]; if (q.used || q.kind !== t.kind) continue; const d = d2(q.x, q.y, t.x, t.y); if (d < bd) { bd = d; best = q; } }
-    t.live = !!best; if (best) { best.used = true; navTake(t, best); }
-  }
-  for (let i = 0; i < MRK.n; i++) { const q = MRK.src[i]; if (q.used) continue; const t = { x: q.x, y: q.y, a: 0, ox: 0, oy: 0, px: 0, py: 0, on: false, sx: 0, sy: 0, mode: 0, hid: false, side: 1, la: 0, born: now - MRK.t0 < 1500 ? -1e9 : now, dist: 0, lead: null, count: 1 }; navTake(t, q); t.gz = groundZ(q.x, q.y); t.live = true; L.push(t); }
-  for (let i = L.length - 1; i >= 0; i--) if (!L[i].live && L[i].a <= 0.02) L.splice(i, 1);
-  for (const t of L) { t.dist = Math.hypot(t.x - p.x, t.y - p.y); t.gz = groundZ(t.tx, t.ty); if (t.mode === 2) t.hid = navHidden(t); }
-  MRK.prim = navPick(L, MRK.prim);
+function navExit(w, p) {
+  const X = w.extract, s = G.shuttle, to = (kind, q) => navStep(kind, 'extract', [q]);
+  if (s && s.state === 'wait' && !s.shut) return to('board', { x: X.x - 79, y: X.y });
+  if (EX.phase === 'fix') return navStep('engine', 'extract', EX.patch.filter(f => f.f < 1));
+  if (EX.id === 'flak' && exFlak().length) return navStep('flak', 'oaa', exFlak());
+  if (EX.guns && G.extractT >= 0 && !s && !EX.plan[0].sent) return p.emp ? null : navStep('guns', 'extract', EMP.list.filter(e => e.k === 'hmgnest'));
+  return G.extractT < 0 && !s && EX.id !== 'burn' ? to('call', X.term) : to('pad', X);
 }
-function navTake(t, q) { t.kind = q.kind; t.icon = q.icon; t.tx = q.x; t.ty = q.y; t.col = q.col; t.name = q.name; t.tier = q.tier; t.prog = q.prog; }
-/* the one place to go: your ping, then what is in progress, then the nearest main objective, then the nearest nest. Ties go to the one already shown, so it
-   doesn't flip while you walk between two. */
-function navPick(L, cur) {
-  let best = null, bs = 1e9;
-  for (const t of L) {
-    if (!t.live || t.tier < 1 || t.kind === 'beacon' || t.kind === 'tag' || t.kind === 'sample' || t.kind === 'gear' || t.kind === 'box') continue;
-    const s = (t.kind === 'wp' ? 0 : t.kind === 'charge' ? 0.5 : t.tier > 2 ? 1 : t.tier > 1 ? 2 : 3) * 1e6 + (t === cur ? t.dist * 0.85 - 60 : t.dist);
-    if (s < bs) { bs = s; best = t; }
-  }
+/* the nearest of them; the one already shown counts as a bit nearer, so it doesn't flip while you walk between two */
+function navPick(q, cur) {
+  let best = null, bs = 1e9; const p = G.player; if (!q) return null;
+  for (const o of q.pts) { const d = Math.hypot(o.x - p.x, o.y - p.y), same = cur && cur.kind === q.kind && (cur.ref === o || d2(cur.tx, cur.ty, o.x, o.y) < 1600), s = same ? d * 0.8 - 80 : d; if (s < bs) { bs = s; best = o; } }
   return best;
 }
-/* does something stand between the camera and the thing? (2.5D: rocks and rising ground south of it; both views: night and fog) */
-function navHidden(t) {
-  const w = G.world, H = (NAV_H[t.kind] || 40) * 0.5;
-  if (typeof DN !== 'undefined' && DN.dark > 0.55 && t.dist > 260) return true;
-  if (w.weather && typeof WEATHER !== 'undefined' && WEATHER[w.weather] && WX.dens > 0.5 && t.dist > (WEATHER[w.weather].clear || 1e9) * 1.25) return true;
-  if (!V25.on) return false;
-  const zt = groundZ(t.tx, t.ty) + H, up = V25.KY / V25.KZ;
-  for (let s = 24; s < 260; s += 24) if (groundZ(t.tx, t.ty + s) > zt + s * up) return true;
-  for (const rk of w.rocks) {
-    const dy = rk.y - t.ty; if (dy < 10 || dy > 420 || Math.abs(rk.x - t.tx) > rk.r * 0.85) continue;
-    if (groundZ(rk.x, rk.y) + navRockH(w, rk) > zt + dy * up) return true;
-  }
-  return false;
+function navRefresh(now) {
+  const w = G.world, L = MRK.list, p = G.player; MRK.next = now + 100; MRK.ph = G.phase;
+  if (MRK.w !== w) { MRK.w = w; L.length = 0; MRK.prim = null; }
+  for (const t of L) t.live = false;
+  const put = (kind, icon, col, ref) => { // the same thing keeps its badge: same object, or the same step with the target drifting
+    let t = L.find(t => !t.live && t.kind === kind && (t.ref === ref || d2(t.tx, t.ty, ref.x, ref.y) < 250 * 250));
+    if (!t) L.push(t = { kind, x: ref.x, y: ref.y, a: 0, ox: 0, oy: 0, px: 0, py: 0, mode: 0, ra: NaN });
+    t.live = true; t.ref = ref; t.icon = icon; t.col = col; t.tx = ref.x; t.ty = ref.y; t.gz = groundZ(ref.x, ref.y); t.dist = Math.hypot(ref.x - p.x, ref.y - p.y); return t;
+  };
+  const q = navNext(), o = navPick(q, MRK.prim); MRK.prim = o ? put(q.kind, q.icon, NAV_GO, o) : null;
+  if (MRK.prim) MRK.prim.way = navWay(MRK.prim, now);
+  if (PING.wp) put('wp', 'wp', NAV_PING, PING.wp);
+  for (const s of G.sampleDrops) put('sample', 'samples', NAV_DROP, s);
+  for (const pod of G.pods) if (pod.recovery && !pod.used) put('gear', 'gear', NAV_GEAR, pod);
+  for (let i = L.length - 1; i >= 0; i--) if (!L[i].live && L[i].a <= 0.02) L.splice(i, 1);
 }
-function navRockH(w, rk) {
-  if (rk.navH !== undefined) return rk.navH;
-  if (typeof t25Ready !== 'function' || !t25Ready(w)) return rk.r * 1.4;
-  const v = t25Skin(w, rk), c = v && T25S[v.n] && T25S[v.n].v[v.i]; return rk.navH = c ? c[3] * v.k : rk.r * 1.4;
+/* the way on foot where a cliff, a fence or a fort wall stands between: the corner to walk to first, or null = straight on.
+   One field of walking distances out from the target (mapFlow in 09c-maps), built only when the straight line is cut and kept until the target moves. */
+const NAVF = { w: null, h: null, key: '', wall: null, at: -1, F: null, t: 0 };
+function navWalls(w) {
+  let key = 0; for (const g of w.gates || []) key += g.broken ? 1 : 0; for (const q of w.outposts || []) key += q.walls ? 1000 : 0;
+  if (NAVF.w === w && NAVF.h === w.h25 && NAVF.key === key) return NAVF.wall;
+  const C = 30, n = Math.ceil(w.W / C), B = NAVF.wall = new Uint8Array(n * n).fill(10); Object.assign(NAVF, { w, h: w.h25, key, at: -1, F: null });
+  if (w.h25) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (h25Solid((x + 0.5) * C, (y + 0.5) * C, 12)) B[x + y * n] = 0;
+  const box = (x0, y0, x1, y1, hit) => { for (let y = Math.max(0, y0 / C | 0); y <= Math.min(n - 1, y1 / C | 0); y++) for (let x = Math.max(0, x0 / C | 0); x <= Math.min(n - 1, x1 / C | 0); x++) if (hit((x + 0.5) * C, (y + 0.5) * C)) B[x + y * n] = 0; };
+  for (const g of w.gates || []) if (!g.broken) for (const b of g.blocks) { const r = b.r + 15; box(b.x - r, b.y - r, b.x + r, b.y + r, (x, y) => d2(x, y, b.x, b.y) < r * r); }
+  for (const q of w.outposts || []) for (const s of q.walls || []) box(Math.min(s.x0, s.x1) - 24, Math.min(s.y0, s.y1) - 24, Math.max(s.x0, s.x1) + 24, Math.max(s.y0, s.y1) + 24, (x, y) => h25SegDist(x, y, s.x0, s.y0, s.x1, s.y1) < 22);
+  return B;
+}
+function navWay(t, now) {
+  const w = G.world, p = G.player, B = navWalls(w), C = 30, n = Math.ceil(w.W / C);
+  const cell = (x, y) => clamp(x / C | 0, 0, n - 1) + clamp(y / C | 0, 0, n - 1) * n, near = (x, y) => { // the free cell nearest to a spot
+    const c = cell(x, y); if (B[c]) return c; let b = -1, bd = 1e9;
+    for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const q = cell(x + u * C, y + v * C), d = u * u + v * v; if (B[q] && d < bd) { bd = d; b = q; } } return b;
+  };
+  const X = i => (i % n + 0.5) * C, Y = i => ((i / n | 0) + 0.5) * C, open = (x, y) => { const d = Math.hypot(x - p.x, y - p.y), m = Math.ceil(d / 15); for (let i = 2; i < m; i++) if (!B[cell(lerp(p.x, x, i / m), lerp(p.y, y, i / m))]) return false; return true; };
+  const a = near(p.x, p.y), b = near(t.tx, t.ty); if (a < 0 || b < 0 || open(X(b), Y(b))) return null;
+  if (!NAVF.F || NAVF.at !== b && now > NAVF.t) { NAVF.F = mapFlow(B, n, C, b); NAVF.at = b; NAVF.t = now + 1500; }
+  const F = NAVF.F; if (F.D[a] === 65535) return null; // no way there on foot yet (a shut gate): straight at it
+  let at = null; for (let i = a, k = 0, miss = 0; i !== F.s && k < 130; k++) { i = F.from[i]; if (open(X(i), Y(i))) { at = { x: X(i), y: Y(i) }; miss = 0; } else if (at && ++miss > 8) break; }
+  return at && d2(at.x, at.y, p.x, p.y) > 50 * 50 ? at : null;
 }
 
-/* ---------- where a marker goes ---------- */
-const NAV_PANELS = ['strat', 'wpn', 'mini', 'mission', 'objectives', 'compass', 'threatNote', 'center', 'banner', 'msg', 'tut', 'term'];
+/* ---------- where a badge goes ---------- */
+const NAV_PANELS = ['strat', 'wpn', 'mini', 'objectives', 'center', 'msg', 'tut', 'term'];
 function navRects(now) { // the HUD panels as walls, read a few times a second
   const R = MRK.rects; if (now < MRK.rectAt) return R; MRK.rectAt = now + 200; R.length = 0; MRK.top = 12;
-  R.push({ left: VW / 2 - 97, right: VW / 2 + 97, top: VH - 37, bottom: VH + 50 }); // the stealth meter (04i, canvas)
   for (const id of NAV_PANELS) {
     const el = $(id), r = el && el.getBoundingClientRect(); if (!r || r.width < 4 || r.height < 4 || r.top > VH || r.left > VW) continue;
-    if (id === 'compass') { MRK.top = r.bottom; R.push({ left: r.left, right: r.right, top: -50, bottom: r.bottom + (MRK.boss ? 48 : 34), mid: 1 }); } // with room for the alert line or the boss bar
-    else if (id === 'msg' || id === 'center' || id === 'banner') R.push({ left: VW / 2 - Math.min(r.width / 2, 235), right: VW / 2 + Math.min(r.width / 2, 235), top: -50, bottom: r.bottom, mid: 1 });
+    if (id === 'msg' || id === 'center') R.push({ left: VW / 2 - Math.min(r.width / 2, 235), right: VW / 2 + Math.min(r.width / 2, 235), top: -50, bottom: r.bottom, mid: 1 });
     else R.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
   }
+  if (MRK.boss) R.push({ left: VW / 2 - SHOW.barW / 2, right: VW / 2 + SHOW.barW / 2, top: -50, bottom: SHOW.y0 + 30, mid: 1 }); // the boss bar
   return R;
 }
 const NAV_AT = { x: 0, y: 0, in: false, h: false }; // h = it sits on a horizontal edge (slides sideways)
@@ -164,93 +178,42 @@ function navHit(l, t, r, b) { // index of a placed box it touches, -1 if free
 function navBox(l, t, r, b) { const q = MRK.boxes[MRK.nb] || (MRK.boxes[MRK.nb] = [0, 0, 0, 0]); MRK.nb++; q[0] = l; q[1] = t; q[2] = r; q[3] = b; }
 function navCovered(l, t, r, b) { if (l < 6 || r > VW - 6 || t < 6 || b > VH - 6) return true; for (const q of MRK.rects) if (l < q.right && r > q.left && t < q.bottom && b > q.top) return true; return false; }
 
-/* ---------- drawing the markers ---------- */
+/* ---------- drawing the badges ---------- */
 const navDist = d => Math.round(d / 10) + ' m';
-const NAV_ORDER = (a, b) => (b === MRK.prim) - (a === MRK.prim) || b.tier - a.tier || a.dist - b.dist;
+function navTick(now) { if (now >= MRK.next || MRK.w !== G.world || MRK.ph !== G.phase) navRefresh(now); } // ten times a second, whoever asks first (the minimap while nothing is drawn here)
 function drawMarkers() {
   const p = G.player, now = performance.now(), dt = clamp((now - MRK.at) / 1000, 0, 0.1), L = MRK.list, k = MRK.k = navK(); MRK.at = now;
-  if (now >= MRK.next || MRK.w !== G.world || MRK.ph !== G.phase) { MRK.next = now + 100; MRK.ph = G.phase; navRefresh(now); }
-  navRects(now); MRK.nb = 0; MRK.calm = typeof matchMedia === 'function' && MRK.rmq ? MRK.rmq.matches : false;
+  navTick(now); navRects(now); MRK.nb = 0; MRK.calm = typeof matchMedia === 'function' && MRK.rmq ? MRK.rmq.matches : false;
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
   drawWorldLabels(dt, k);
-  const ease = 1 - Math.exp(-dt * 7), soak = Math.exp(-dt * (MRK.calm ? 40 : 9));
-  const ox = clamp(w2sx(p.x), VW * 0.3, VW * 0.7), oy = clamp(w2sy(p.y, v25Z(p)), VH * 0.36, VH * 0.68);
-  L.sort(NAV_ORDER);
-  let nestDist = false;
+  const ease = 1 - Math.exp(-dt * 7), soak = Math.exp(-dt * (MRK.calm ? 40 : 9)), ox = clamp(w2sx(p.x), VW * 0.3, VW * 0.7), oy = clamp(w2sy(p.y, v25Z(p)), VH * 0.36, VH * 0.68);
+  L.sort((a, b) => (b === MRK.prim) - (a === MRK.prim) || a.dist - b.dist); // the target picks its place first
   for (const t of L) {
-    const jump = Math.abs(t.tx - t.x) + Math.abs(t.ty - t.y) > 400, s = jump ? 1 : 1 - Math.exp(-dt * 12); t.x += (t.tx - t.x) * s; t.y += (t.ty - t.y) * s;
-    const prim = t === MRK.prim, R = Math.round((prim ? 17 : t.tier > 0 ? 12 : 10) * k), H = NAV_H[t.kind] || 40, x = w2sx(t.x), y = w2sy(t.y, t.gz + H * 0.45);
-    const A = navPlace(ox, oy, x, y, t.mode === 2 ? 26 * k : R + 14 * k); let show = t.live && t.tier >= 0, want = 1, mode = A.in ? 2 : 1, mx = A.x, my = A.y, txt = '', name = '', horiz = A.h;
-    t.lead = null; t.cnt0 = t.count; t.count = 1; // cnt0: how many it stood for last frame
-    if (mode === 2) {
-      if (prim) { // a plate over it, unless its own label or picture already says so
-        my = V25.on ? w2sy(t.y, t.gz + H) - 26 * k : y - 52 * k; mx = x;
-        show = show && t.kind !== 'wp' && t.kind !== 'colo' && t.kind !== 'alpha' && t.kind !== 'charge' && (t.prog >= 0 || t.dist > (t.kind === 'nest' ? 380 : 170)) && !wlNear(x, y, 130 * k);
-        name = t.name; txt = t.prog >= 0 ? Math.floor(t.prog * 100) + '%' : navDist(t.dist);
-      } else { show = show && t.hid && t.kind !== 'tag' && t.kind !== 'beacon' && t.dist > 120 && t.dist < 1400 && !wlNear(x, y, 90 * k); my = y; if (t.tier > 0) txt = navDist(t.dist); want = 0.8; }
-    } else {
-      if (t.tier === 0 && !prim) { const fresh = now - t.born < 5000; show = show && (t.dist < 700 || fresh); want = 0.72; if (fresh) { name = t.name; txt = navDist(t.dist); } }
-      else if (prim) { show = show && (t.prog >= 0 || t.dist > 70) && !(x > 0 && x < VW && y > 0 && y < VH && wlNear(x, y, 150 * k)); name = t.name; txt = t.prog >= 0 ? Math.floor(t.prog * 100) + '%' : navDist(t.dist); }
-      else { want = 0.92; if (t.kind === 'sample' || t.kind === 'gear') name = t.name; if (t.kind !== 'beacon' && !(t.kind === 'nest' && nestDist)) txt = navDist(t.dist); if (show && t.kind === 'nest') nestDist = true; }
-      if (show && !prim) for (const q of L) { if (q === t) break; if (q !== MRK.prim && q.kind === t.kind && q.mode === 1 && q.live && !q.lead && q.want > 0 && t.kind !== 'beacon' && Math.hypot(q.px - mx, q.py - my) < (t.lead0 === q ? 130 : 96) * k) { t.lead = q; break; } }
+    const s = Math.hypot(t.tx - t.x, t.ty - t.y) > 400 ? 1 : 1 - Math.exp(-dt * 12); t.x += (t.tx - t.x) * s; t.y += (t.ty - t.y) * s;
+    const prim = t === MRK.prim || t.col === NAV_GO, H = NAV_H[t.kind] || 40, x = w2sx(t.x), y = w2sy(t.y, t.gz + H * 0.45), R = Math.round((prim ? 16 : 10) * k), pad = R + (prim ? 22 : 12) * k;
+    let A = navPlace(ox, oy, x, y, t.mode === 2 ? 22 * k : pad), mx, my, want = t.live ? 1 : 0; const mode = A.in ? 2 : 1;
+    if (mode === 2) { // over the target, smaller, gone by the time he stands at it
+      mx = clamp(x, 24, VW - 24); my = Math.max(MRK.top + 20 * k, V25.on ? w2sy(t.y, t.gz + H) - 20 * k : y - 46 * k);
+      want = t.live && prim && t.kind !== 'colo' && t.kind !== 'alpha' ? 0.85 * clamp((t.dist - 150) / 130, 0, 1) : 0; t.aim = Math.PI / 2; t.ra = NaN;
+    } else { // on the edge, toward the target or the corner to walk round first
+      const q = t.way || t, a = Math.atan2(q.y - p.y, q.x - p.x); t.ra = t.ra === t.ra ? t.ra + wrapAng(a - t.ra) * (1 - Math.exp(-dt * 8)) : a;
+      const fx = w2sx(p.x + Math.cos(t.ra) * 2500), fy = w2sy(p.y + Math.sin(t.ra) * 2500, v25Z(p)); A = navPlace(ox, oy, t.way ? fx : x, t.way ? fy : y, pad); mx = A.x; my = A.y; t.aim = t.way ? Math.atan2(fy - oy, fx - ox) : Math.atan2(y - my, x - mx);
+      if (t.live) for (let i = 0, st = (A.h ? mx > VW / 2 : my > VH / 2) ? -1 : 1; i < 5 && navHit(mx - R - 6, my - R - 6, mx + R + 6, my + R + 6) >= 0; i++) if (A.h) mx += st * R * 1.6; else my += st * R * 1.6; // make room for the one before
+      if (t.live) navBox(mx - R - 6, my - R - 6, mx + R + 6, my + R + (prim ? 20 * k : 6));
     }
-    t.lead0 = t.lead;
-    if (t.lead) { t.lead.count++; mx = t.lead.px; my = t.lead.py; want = 0; }
-    else if (show) { // keep clear of what is already placed: slide along the edge it sits on
-      const fN = navFont(700, Math.round(15 * k)), tw = prim ? Math.max(navWidth(name, fN), navWidth(txt, fN)) + 16 * k : (name || txt || t.cnt0 > 1) ? navWidth(navText(t, name, txt, t.cnt0), navFont(700, Math.round(13 * k))) + 12 * k : 0;
-      if (mode === 2 ? t.side !== 1 : mx > VW / 2 + 40 ? t.side !== -1 : mx < VW / 2 - 40 && t.side !== 1) { t.side = -t.side; t.la = 0; }
-      t.tw = tw;
-      const mid = mode === 2 && prim, lo = mid ? -(R * 2 + tw) / 2 : t.side > 0 ? -R - 8 * k : -R - tw, hi = mid ? (R * 2 + tw) / 2 : t.side > 0 ? R + tw : R + 8 * k, hh = R + 7 * k;
-      if (mid) mx = clamp(mx, 12 - lo, VW - 12 - hi);
-      let ok = false, sx = mx, sy = my;
-      for (let i = 0; i < 9 && !ok; i++) { // 0, then out both ways in turn, first the way it went last time
-        const st = i ? Math.ceil(i / 2) * ((i & 1) === (t.slide === -1 ? 0 : 1) ? 1 : -1) * (horiz ? 40 : 34) * k : 0; sx = mx + (horiz ? st : 0); sy = my + (horiz ? 0 : st);
-        ok = navHit(sx + lo, sy - hh, sx + hi, sy + hh) < 0 && (mode === 2 || !navCovered(sx - R - 4, sy - R - 4, sx + R + 4, sy + R + 4)); if (ok && i) t.slide = Math.sign(st);
-      }
-      if (ok || prim) { if (ok) { mx = sx; my = sy; } navBox(mx + lo, my - hh, mx + hi, my + hh); } else show = false; // no room: the compass still has it
-    }
-    if (!show && !t.lead) want = 0;
-    t.want = want;
-    // carry jumps in the offset, so the marker glides
-    if (t.a > 0.02) { if (t.mode !== mode || Math.hypot(mx - t.px, my - t.py) > 20 * k) { t.ox += t.px - mx; t.oy += t.py - my; } t.ox *= soak; t.oy *= soak; } else t.ox = t.oy = 0;
-    t.px = mx; t.py = my; if (mode === 2 && t.mode !== 2) t.hid = navHidden(t); t.mode = mode; t.a += (want - t.a) * ease; if (want === 0 && t.a < 0.02) t.a = 0; t.la = Math.min(1, t.la + dt * 6);
-    t.sx = x; t.sy = y; t.txt = txt; t.lab = name; t.R = R;
+    if (t.a > 0.02) { if (t.mode !== mode || Math.hypot(mx - t.px, my - t.py) > 20 * k) { t.ox += t.px - mx; t.oy += t.py - my; } t.ox *= soak; t.oy *= soak; } else t.ox = t.oy = 0; // a jump goes into the offset, so the badge glides
+    t.px = mx; t.py = my; t.mode = mode; t.R = mode === 2 ? Math.round(11 * k) : R; t.a += (want - t.a) * ease; if (!want && t.a < 0.02) t.a = 0;
   }
-  for (let i = L.length - 1; i >= 0; i--) if (L[i].a > 0.02) navDraw(L[i], ox, oy, k, now); // the important ones on top
+  for (let i = L.length - 1; i >= 0; i--) if (L[i].a > 0.02) navDraw(L[i], k);
   ctx.restore();
 }
 if (typeof matchMedia === 'function') MRK.rmq = matchMedia('(prefers-reduced-motion: reduce)');
-function navPlate(x, y, w, h, col, a) { // the shared chip: obsidian, a hairline, the kind's colour down the left
-  ctx.fillStyle = 'rgba(10,14,20,' + (a || 0.84) + ')'; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1);
-  if (col) { ctx.fillStyle = col; ctx.fillRect(x, y, 2, h); }
-}
-function navText(t, name, dist, n) { // '3 NESTS  90 m', 'YOUR GEAR  40 m', '90 m'
-  if (n > 1) { const o = t.icon === 'fab' ? 'FAB' : NAV_ONE[t.kind] || 'TARGET'; name = n + ' ' + o + (o === 'SAMPLES' || o === 'GEAR' ? '' : 'S'); }
-  return name && dist ? name + '  ' + dist : name || dist;
-}
-function navDraw(t, ox, oy, k, now) {
-  const prim = t === MRK.prim, R = t.R, x = t.px + t.ox, y = t.py + t.oy, edge = t.mode === 1, s = t.side; ctx.globalAlpha = t.a;
-  const busy = t.tier > 2 && t.kind !== 'extract';
-  if (prim) {
-    const f1 = navFont(700, Math.round(15 * k)), f2 = navFont(700, Math.round(14 * k)), tw = Math.max(navWidth(t.lab, f1), navWidth(t.txt, f1)) + 14 * k, h = 36 * k;
-    const mid = !edge, x0 = mid ? x - tw / 2 : x, L = mid || s > 0 ? x0 + R * 0.5 : x0 - R * 0.5 - tw - R * 0.5, W = tw + R * 0.5; // the plate starts under the disc
-    if (edge) navArrow(x, y, Math.atan2(t.sy - y, t.sx - x), R, 9 * k, t.col); else navTail(x0 + tw / 2, y + h / 2, 6 * k);
-    ctx.globalAlpha = t.a * (edge ? t.la : 1); navPlate(L, y - h / 2, W, h, null, 0.86);
-    ctx.fillStyle = t.col; ctx.fillRect(L, y + h / 2 - 2, W * (t.prog >= 0 ? t.prog : 1), 2);
-    const right = edge && s < 0, tx = right ? x0 - R - 6 * k : x0 + R + 6 * k; ctx.textAlign = right ? 'right' : 'left';
-    ctx.font = f1; ctx.fillStyle = '#f4f6f8'; ctx.fillText(t.lab, tx, y - 2 * k); ctx.font = f2; ctx.fillStyle = t.col; ctx.fillText(t.txt, tx, y + 13 * k);
-    ctx.globalAlpha = t.a; if (busy && !MRK.calm) { const f = (now % 1400) / 1400; ctx.globalAlpha = t.a * (1 - f) * 0.8; ctx.strokeStyle = t.col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x0, y, R + f * 12 * k, 0, TAU); ctx.stroke(); ctx.globalAlpha = t.a; }
-    navArt(t.icon, t.col, R, true, x0, y);
-  } else {
-    if (edge) navArrow(x, y, Math.atan2(t.sy - y, t.sx - x), R, 6 * k, t.col);
-    const txt = navText(t, t.lab, t.txt, t.count);
-    if (txt) {
-      const f = navFont(700, Math.round(13 * k)), tw = navWidth(txt, f) + 12 * k, h = 19 * k, L = s > 0 ? x + R * 0.5 : x - R * 0.5 - tw - R * 0.5;
-      ctx.globalAlpha = t.a * t.la; navPlate(L, y - h / 2, tw + R * 0.5, h, null, 0.8);
-      ctx.font = f; ctx.textAlign = s > 0 ? 'left' : 'right'; ctx.fillStyle = '#e4e9ee'; ctx.fillText(txt, s > 0 ? x + R + 5 * k : x - R - 5 * k, y + 4.6 * k); ctx.globalAlpha = t.a;
-    }
-    navArt(t.icon, t.col, R, false, x, y);
+function navDraw(t, k) {
+  const R = t.R, x = t.px + t.ox, y = t.py + t.oy, edge = t.mode === 1, big = edge && t.col === NAV_GO; ctx.globalAlpha = t.a;
+  navArrow(x, y, t.aim, R, (big ? 10 : 5.5) * k, t.col); navArt(t.icon, t.col, R, big, x, y);
+  if (big) { // the distance, on the side away from the edge
+    const txt = navDist(t.dist), low = y > VH * 0.8; ctx.font = navFont(700, Math.round(15 * k)); ctx.textAlign = 'center'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.fillStyle = '#fff';
+    const ty = low ? y - R - 7 * k : y + R + 17 * k; ctx.strokeText(txt, x, ty); ctx.fillText(txt, x, ty);
   }
   ctx.globalAlpha = 1;
 }
@@ -259,7 +222,6 @@ function navArrow(x, y, a, R, s, col) { // the pointer, riding round the disc to
   ctx.beginPath(); ctx.moveTo(x + c * tip, y + n * tip); ctx.lineTo(x + c * b - n * s, y + n * b + c * s); ctx.lineTo(x + c * b + n * s, y + n * b - c * s); ctx.closePath();
   ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = col; ctx.fill();
 }
-function navTail(x, y, s) { ctx.fillStyle = 'rgba(10,14,20,.86)'; ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.closePath(); ctx.fill(); }
 
 /* ---------- the key over the thing you can use ---------- */
 /* wPrompt(x, y, rank): "the use key works on this now". x, y in the world drawing frame (lift already in y). The one the key would act on wears a small
@@ -270,7 +232,6 @@ function wPrompt(x, y, rank = 3, code = 'KeyE') {
   if (V25.on && PL25.shade || WL.n >= 20) return;
   const q = WL.q[WL.n] || (WL.q[WL.n] = {}); WL.n++; q.x = x; q.y = y; q.rank = rank; q.code = code;
 }
-function wlNear(x, y, r) { return WL.on && Math.abs(WL.x - x) < r && Math.abs(WL.y - y) < r; }
 function drawWorldLabels(dt, k) {
   const p = G.player, busy = p.mech || p.car || p.emp || carrying(); let best = null, bd = 0; WL.on = false;
   for (let i = 0; i < WL.n; i++) { const q = WL.q[i], d = Math.hypot(q.x - p.x, q.y - p.y);
@@ -288,51 +249,4 @@ function wKey(best, k) {
   ctx.font = f; ctx.textAlign = 'center'; ctx.fillStyle = '#f4f6f8'; ctx.fillText(key, x, y + 5.2 * k);
 }
 
-/* ---------- compass: the primary target as its badge with the distance, the rest as marks; same kinds side by side share one ---------- */
-const CMP_ORDER = (a, b) => (b.t === MRK.prim) - (a.t === MRK.prim) || b.t.tier - a.t.tier || a.t.dist - b.t.dist;
-function drawCompass() {
-  const W = 420, H = 46, p = G.player, head = p.ang + Math.PI / 2, span = Math.PI / 2, half = W / 2 - 16, c = cctx, now = performance.now();
-  if (MRK.w !== G.world || now > MRK.next + 400) { MRK.next = now + 100; navRefresh(now); } // while the markers aren't drawn (dead, map)
-  c.setTransform(HUD_DPR, 0, 0, HUD_DPR, 0, 0); c.clearRect(0, 0, W, H); c.textAlign = 'center';
-  const M = MRK.cmp, L = MRK.list; let n = 0;
-  for (const t of L) if (t.live && t.kind !== 'beacon') {
-    const rel = wrapAng(Math.atan2(t.x - p.x, -(t.y - p.y)) - head), off = Math.abs(rel) > span; if (off && t !== MRK.prim) continue;
-    const m = M[n] || (M[n] = {}); n++; m.t = t; m.off = off ? Math.sign(rel) : 0; m.x = off ? W / 2 + Math.sign(rel) * (W / 2 - 24) : W / 2 + rel / span * half; m.lbl = ''; m.w = 0; m.n = 1;
-  }
-  M.length = n; M.sort(CMP_ORDER);
-  for (let i = 0; i < n; i++) { // merge the same kind, then hand out distance labels where there is room
-    const m = M[i], prim = m.t === MRK.prim; if (!prim) for (let j = 0; j < i; j++) { const q = M[j]; if (q.n && q.t !== MRK.prim && q.t.kind === m.t.kind && Math.abs(q.x - m.x) < 13) { q.n++; m.n = 0; break; } }
-    if (!m.n || m.t.tier < 0 && !prim) continue;
-    m.lbl = prim ? navDist(m.t.dist) : m.t.tier > 0 ? Math.round(m.t.dist / 10) + '' : ''; if (!m.lbl) continue; m.w = m.lbl.length * (prim ? 3.6 : 3) + 5;
-    for (let j = 0; j < i; j++) if (M[j].w && Math.abs(M[j].x - m.x) < M[j].w + m.w) { m.lbl = ''; m.w = 0; break; }
-  }
-  for (let d = 0; d < 360; d += 5) {
-    const rel = wrapAng(d * Math.PI / 180 - head); if (Math.abs(rel) > span) continue;
-    const x = W / 2 + rel / span * half, major = d % 45 === 0, mid = d % 15 === 0, fade = 1 - Math.abs(rel) / span * 0.6, h = major ? 8 : mid ? 5 : 3;
-    c.fillStyle = 'rgba(232,236,241,' + (major ? 0.9 : mid ? 0.5 : 0.28) * fade + ')'; c.fillRect(x - 0.5, H - h, 1, h);
-    if (!major && !(mid && Math.abs(rel) > 0.14)) continue;
-    let under = false; for (let i = 0; i < n; i++) if (M[i].w && Math.abs(M[i].x - x) < M[i].w + (major ? 9 : 10)) { under = true; break; }
-    if (under) continue;
-    c.font = major ? navFont(700, 14) : navFont(600, 11); c.fillStyle = major ? (d === 0 ? 'rgba(255,110,80,' + fade + ')' : 'rgba(244,246,248,' + fade + ')') : 'rgba(205,213,222,' + 0.62 * fade + ')';
-    c.fillText(major ? COMPASS_LBL[d / 45] : d, x, H - 11);
-  }
-  for (let i = n - 1; i >= 0; i--) {
-    const m = M[i], t = m.t, prim = t === MRK.prim; if (!m.n) continue;
-    if (prim) {
-      const cv = navDisc(t.icon, t.col, 10, true), lx = clamp(m.x, 22, W - 22);
-      if (m.off) { const s = m.off, ax = W / 2 + s * (W / 2 - 3); c.fillStyle = t.col; c.beginPath(); c.moveTo(ax, 12); c.lineTo(ax - s * 7, 5); c.lineTo(ax - s * 7, 19); c.closePath(); c.fill(); }
-      const bx = m.x;
-      if (cv) c.drawImage(cv, bx - 12, 0, 24, 24); else { c.fillStyle = t.col; c.beginPath(); c.arc(bx, 12, 6, 0, TAU); c.fill(); }
-      c.font = navFont(700, 14); c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.6)'; const tx = m.off ? bx : lx; c.strokeText(m.lbl, tx, 35); c.fillStyle = '#fff'; c.fillText(m.lbl, tx, 35);
-    } else {
-      const s = t.tier > 0 ? (m.n > 1 ? 5.5 : 4.5) : 3.5; c.globalAlpha = t.tier > 0 ? 1 : 0.6; c.fillStyle = t.col;
-      c.beginPath(); c.moveTo(m.x, 12 - s); c.lineTo(m.x + s, 12); c.lineTo(m.x, 12 + s); c.lineTo(m.x - s, 12); c.closePath(); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 2; c.stroke(); c.fill();
-      if (m.lbl) { c.font = navFont(600, 12); c.fillStyle = 'rgba(228,233,238,.88)'; c.fillText(m.lbl, m.x, 29); } c.globalAlpha = 1;
-    }
-  }
-  c.fillStyle = '#ffd23c'; c.beginPath(); c.moveTo(W / 2 - 6, H); c.lineTo(W / 2 + 6, H); c.lineTo(W / 2, H - 7); c.closePath(); c.fill(); // where you aim
-}
-
-/* ---------- the boss bar ---------- */
-function bossHud(on) { if (on === MRK.boss) return; MRK.boss = on; MRK.rectAt = 0; $('hud').classList.toggle('boss', on); }
-/* bossBar() itself is in 09c-boss-show */
+function bossHud(on) { if (on === MRK.boss) return; MRK.boss = on; MRK.rectAt = 0; $('hud').classList.toggle('boss', on); } // the HUD makes room for the boss bar (09c-boss-show)

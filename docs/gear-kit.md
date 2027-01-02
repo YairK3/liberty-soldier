@@ -12,11 +12,11 @@ All js files share one global scope, so give every top-level name a pack prefix.
 
 | Thing | Fields the game reads |
 |---|---|
-| `WEAPONS[id]` | the usual numbers, and always `recoil`, `rate`, `heavy`: the handling code uses them. `gear(p, w, d, dt, held)` replaces trigger and reload completely (the pattern of `lockFire` in 05d). `shot(b, p, w)` sees each round just fired by the normal code (set `b.g`). `gearReload(p, w)` returns true to take over R. `hud(p, w, d)` replaces the round count (see `w2Hud`) |
+| `WEAPONS[id]` | the usual numbers, and always `recoil`, `rate`, `heavy`: the handling code uses them. `gear(p, w, d, dt, held)` replaces trigger and reload completely (the pattern of `lockFire` in 05d). `shot(b, p, w)` sees each round just fired by the normal code (set `b.g`). `gearReload(p, w)` returns true to take over R. `hud(p, w, d)` replaces the round count (helpers in `10a-panels.js`, see `w2Panel`) |
 | a bullet's `b.g` | an object `{ step(b, dt), hit(b, a, kind), end(b, a), draw(b) }`. `end` runs when the round stops (`b.wall` = it hit a rock, `a` = the enemy) and returns true when it did everything itself; it may set `b.on = true` and new speed to fly on |
 | `THROWABLES[id]` | `name, short, extra, seal, col, desc`, plus `fuse` (s), `touch` (goes off on the first enemy or on landing; `n.hitA` = that enemy), `blast(n, wide)`, `step(n, dt)`, `throw(p)` (true = handled itself; take the grenade off `p.nades`) |
 | `MELEE[id]` | the usual numbers, `sound`, `attack(p, m)` (true = handled itself), `hit(a, p, kind)` |
-| `PACKS[id]` | `use(p, k)` for X, `tick(p, k, dt)`, `txt(k)` = HUD text, `tint`, and the standard `cd`, `charges`, `ammo`, `hp` |
+| `PACKS[id]` | `use(p, k)` for X, `tick(p, k, dt)`, `txt(k)` = the count on its HUD tile, or a `pnBar(...)`; no words, `tint`, and the standard `cd`, `charges`, `ammo`, `hp` |
 | a stratagem | the usual fields, plus `trigger(b)` (beacon done; `b.x, b.y, b.ang`), `shape(k)` = danger area (`{ r }`, `{ len, half }` or `{ along, fwd, len, half }`; `k` = targeting module size), `first` = seconds from beacon to first effect, `land(pod)` for `kind: 'pod'` things that aren't a weapon or pack, `range` = throw range |
 
 ## Hooks (`gearOn(name, fn)`)
@@ -70,7 +70,7 @@ Same rules as above: `gearRun` calls everybody, `gearAny` stops at the first tru
 - Menus: armory `WPY_NADE` and, only if the name and picture do not explain it, 3-4 words in `WPY_SAY`; loadout `LO_SECTIONS`, `LO_VEHICLE`, and the same kind of line in `LO_LINE`. No descriptions (CLAUDE.md, Menus).
 - Cost: `UNLOCK_COST[id] = { c, r }`. Never add a cost to something players already have.
 
-- In a mission: a gun's `d.hud` and a vehicle's `K.hud` draw the ammo block with the helpers of `10a-panels.js` (`pnAmmo`, `pnNote`, `pnBar`, `pnPips`, `pnTileSet`); a pack sets `def.txt`.
+- In a mission: a gun's `d.hud` and a vehicle's `K.hud` draw the ammo block with the helpers of `10a-panels.js` (`pnAmmo`, `pnNum`, `pnPct`, `pnMags`, `pnCount`, `pnBar`, `pnTileSet`): numbers and bars, no words; a pack sets `def.txt`.
 - Maps: `gearOn('mapMarks', (dot) => dot(obj, 'box', colour, 'Name'))` marks things you placed.
 
 ## Codes in use by the gear packs

@@ -30,7 +30,7 @@ BOSS_ON.worm.phase = (B, n) => { // breaks off, goes under, calls a few of the b
   if (G.tut || G.range || !G.player || G.state !== 'play') return;
   const p = G.player, a = Math.atan2(p.y - B.ey, p.x - B.ex) + (Math.random() < 0.5 ? 1 : -1) * 1.2, w = G.world;
   startBreach(clamp(p.x + Math.cos(a) * 430, 120, w.W - 120), clamp(p.y + Math.sin(a) * 430, 120, w.H - 120), n === 2 ? 8 : 9);
-  const e = G.breachEv[G.breachEv.length - 1]; if (e && e.th !== undefined) { e.th = n === 2 ? 'swarm' : 'pack'; G.breachName = n === 2 ? 'SWARM BREACH' : 'PACK BREACH'; }
+  const e = G.breachEv[G.breachEv.length - 1]; if (e && e.th !== undefined) { e.th = n === 2 ? 'swarm' : 'pack'; }
 };
 BOSS_ON.worm.stagger = B => { // thrown out of the ground, it topples along the lane and lies there, open from end to end
   if (!coloSurfaced(B)) { B.ex = clamp(B.x, 90, G.world.W - 90); B.ey = clamp(B.y, 90, G.world.H - 90); wormBreak(B, 60); }
@@ -251,8 +251,7 @@ function wormWound(B, a, dealt) {
   B.brk[k] = (B.brk[k] || 0) + dealt; if (B.brk[k] < B.max * WORM.plate) return;
   B.broke[k] = true; B.brkN++; a.flash = 0.2;
   burst(a.x, a.y, 14, '#6a4026', 260, 0.8, 4); ichor(a.x, a.y, 0, -1, 10, '#d8901e', 260); addLight(a.x, a.y, 160, '255,150,60', 0.25, 0.8); AU.play('fracture', 0, a.x, a.y); AU.play('crit', 0, a.x, a.y); G.shake = Math.max(G.shake, 5);
-  const m = B.brkN % WORM.plateN; msg('Plate cracked · ' + (m || WORM.plateN) + '/' + WORM.plateN, '#ffb45a');
-  if (!m) B.brkOwed = true;
+  if (!(B.brkN % WORM.plateN)) B.brkOwed = true;
 }
 /* how open a joint is, 0..1 (coloGlow): a wave of light runs down the body; over 0.55 is a weak spot */
 function wormGlow(B, k) {

@@ -15,7 +15,7 @@
               the soldier is chilled.
               { k: 'rack' } supply rack: E refills magazines, grenades and a stim, then restocks.
    Runtime    arenaStart (coloStart), updateArena (updateColossi), arenaInteract (objInteract). Markers arenaPoints, arenaMarks,
-              card line arenaHint. Drawing and ground dressing are in 07t-arena-art.js. */
+              the order on the objective row arenaOrder. Drawing and ground dressing are in 07t-arena-art.js. */
 const ARENA = { R: 660, EDGE: 800, REACH: 200, LURED: 330, THUMP_ON: 12, THUMP_CD: 75, THUMP_SKIP: 20, THUMP_USES: 2, STAG: 5, BRITTLE: 10, TANK_HP: 260, CLOUD_R: 190, CLOUD_T: 6, RACK_CD: 60 };
 
 /* ---------- world ---------- */
@@ -83,7 +83,7 @@ function genArena(w, level) {
 /* ---------- runtime ---------- */
 function arenaStart(w) {
   const A = w.arena; if (!A) return;
-  A.clouds = []; A.hint = 0; A.t = 0;
+  A.clouds = []; A.t = 0;
   for (const q of A.stones.concat(A.items)) if (q.down) { indexRock(w, q); q.down = false; }
   A.downN = 0;
   for (const q of A.stones) { q.hits = 0; q.hitT = 0; q.fallT = 0; }
@@ -115,7 +115,7 @@ function updateArena(dt) {
   A.t += dt;
   for (const q of A.items) {
     q.flash = Math.max(0, q.flash - dt);
-    if (q.cd > 0) { q.cd -= dt; if (q.cd <= 0) { q.cd = 0; if (B && B.awake && q.k === 'thumper') { msg('Thumper charged', '#7fe8ff'); AU.play('ready'); } } }
+    if (q.cd > 0) { q.cd -= dt; if (q.cd <= 0) { q.cd = 0; if (B && B.awake && q.k === 'thumper') AU.play('ready'); } }
     if (q.k === 'thumper' && q.on > 0) thumperStep(A, q, B, p, dt, hi);
     if (q.k === 'tank' && !q.dead && q.leak > 0 && Math.random() < dt * (hi ? 14 : 6)) arenaMist(q.x + rand(-10, 10), q.y - 12, 30, 0.5);
   }
@@ -123,7 +123,7 @@ function updateArena(dt) {
     const c = A.clouds[i]; c.t += dt; if (c.t > c.T) { A.clouds.splice(i, 1); continue; }
     const R = c.R * Math.min(1, 0.35 + c.t * 2.2);
     if (Math.random() < dt * (hi ? 26 : 10) * (1 - c.t / c.T)) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * R * 0.85; arenaMist(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 34, 0.42); }
-    if (alive && p.jumpT <= 0 && !p.mech && d2(p.x, p.y, c.x, c.y) < R * R) { if (!(p.chillT > 0)) msg('Freezing: you\'re slowed', '#8fe0ff'); p.chillT = Math.max(p.chillT || 0, 2); p.burnT = 0; }
+    if (alive && p.jumpT <= 0 && !p.mech && d2(p.x, p.y, c.x, c.y) < R * R) { p.chillT = Math.max(p.chillT || 0, 2); p.burnT = 0; }
     c.tick = (c.tick || 0) - dt; if (c.tick <= 0) { c.tick = 0.5; stunArea(c.x, c.y, R, 0.8, 0.3, 0); }
   }
   if (!B) return;
@@ -137,7 +137,6 @@ function updateArena(dt) {
     } else if (coloSurfaced(B) && q.hitT <= 0) for (const a of B.parts) if (!a.under && a.h < 60 && d2(a.gx, a.gy, q.x, q.y) < (a.r + q.r) ** 2) { q.hitT = 2.5; q.hits++; if (q.hits > 1) arenaFell(A, q, a.gx, a.gy); else { coloDirt(q.x, q.y, 8, 160); AU.play('stonehit', 0, q.x, q.y); q.crack = true; } break; }
   }
   if (B.kind === 'foundry') { for (const q of A.items) if (!q.down) arenaPush(B, q); for (const q of A.lows) arenaPush(B, q); }
-  if (B.awake && alive && !A.hint && A.t > 4) { A.hint = 1; storyLine(B.kind === 'worm' ? 'Varga: "Those pillars are Warden thumpers. Start one and it will come to the noise."' : 'Varga: "Those tanks hold coolant. Burst one while it stands beside it."'); }
 }
 function arenaPush(B, q) { // slides the walking factory round a solid thing
   const dx = B.x - q.x, dy = B.y - q.y, rr = B.d.r + q.r + 6, dd = dx * dx + dy * dy; if (dd >= rr * rr) return;
@@ -161,7 +160,7 @@ function thumperStep(A, q, B, p, dt, hi) {
     for (let i = 0; i < (hi ? 8 : 4); i++) { const a = Math.random() * TAU, s = rand(60, 130), o = part(q.x + Math.cos(a) * 22, q.y + Math.sin(a) * 22, Math.cos(a) * s, Math.sin(a) * s, rand(0.6, 1), rand(8, 13), 'rgba(' + hexRgb(G.world.pal.ground) + ',.35)', 0.92, 20); o.kind = 3; o.ang = a; }
   }
   if (B && B.awake && arenaNear(B, q, B.lureQ === q ? ARENA.LURED : ARENA.REACH) && bossStagger(B, ARENA.STAG, 'Thumper hit')) { thumperBurst(A, q, B); return; }
-  if (q.on <= 0) { q.on = 0; q.cd = ARENA.THUMP_SKIP; msg('Thumper wound down', '#9fb6c8'); AU.play('empty'); }
+  if (q.on <= 0) { q.on = 0; q.cd = ARENA.THUMP_SKIP; AU.play('empty'); }
 }
 function thumperBurst(A, q, B) {
   q.on = 0; q.uses++; q.dead = q.uses >= ARENA.THUMP_USES; q.cd = q.dead ? 0 : ARENA.THUMP_CD;
@@ -169,7 +168,6 @@ function thumperBurst(A, q, B) {
   for (let i = 0; i < 4; i++) { const pts = [q.x, q.y], x1 = tx + rand(-50, 50), y1 = ty + rand(-50, 50); for (let k = 1; k < 7; k++) pts.push(lerp(q.x, x1, k / 7) + rand(-16, 16), lerp(q.y, y1, k / 7) + rand(-16, 16)); pts.push(x1, y1); G.arcs.push({ pts, t: 0.14 }); }
   addLight(q.x, q.y, 420, '120,230,255', 0.45, 1); burst(q.x, q.y, 18, '#9ff0ff', 240, 0.6, 3); coloDirt(q.x, q.y, 14, 240);
   AU.play('bigboom', 0, q.x, q.y); AU.play('arc', 0, q.x, q.y); G.shake = Math.max(G.shake, 8);
-  if (q.dead) msg('That thumper is burnt out', '#9fb6c8');
 }
 
 /* ---------- coolant tanks ---------- */
@@ -183,7 +181,7 @@ function tankBurst(q) {
   for (let i = 0; i < (fxOn() ? 34 : 14); i++) { const a = Math.random() * TAU, s = rand(60, 330), o = part(q.x, q.y, Math.cos(a) * s, Math.sin(a) * s, rand(1.2, 2.2), rand(16, 30), 'rgba(206,238,250,.5)', 0.93, 34); o.kind = 3; o.ang = a; }
   burst(q.x, q.y, 16, '#dff6ff', 260, 0.7, 3); addLight(q.x, q.y, 380, '170,225,255', 0.4, 0.9); AU.play('boom', 0, q.x, q.y); AU.play('vent', 0, q.x, q.y); G.shake = Math.max(G.shake, 6);
   stunArea(q.x, q.y, ARENA.CLOUD_R, 3, 2, 0);
-  if (B && B.awake && arenaNear(B, q, ARENA.REACH)) { B.brittle = ARENA.BRITTLE; if (!bossStagger(B, ARENA.STAG, 'Frozen')) msg('Its front plate is frozen: hit it now', '#8fe0ff'); }
+  if (B && B.awake && arenaNear(B, q, ARENA.REACH)) { B.brittle = ARENA.BRITTLE; bossStagger(B, ARENA.STAG, 'Frozen'); }
 }
 function arenaBullet(b) { // from updateBullets, the soldier's side only: true = the shot ends here
   const A = G.world.arena; if (A.kind !== 'foundry') return false;
@@ -205,16 +203,16 @@ function arenaInteract(p) {
   for (const q of A.items) {
     if (q.k === 'tank' || d2(p.x, p.y, q.x, q.y) > (q.r + 34) ** 2) continue;
     if (q.k === 'rack') {
-      if (q.cd > 0) { msg('Rack restocking: ' + Math.ceil(q.cd) + ' s', '#9fb6c8'); AU.play('err'); return true; }
+      if (q.cd > 0) { msg(String(Math.ceil(q.cd)), '#9fb6c8', 'info'); AU.play('err'); return true; }
       for (const wp of p.weapons) if (wp) wp.mags = Math.max(wp.mags, wp.def.maxMags);
       if (p.pack && p.pack.maxAmmo) p.pack.ammo = p.pack.maxAmmo;
       p.nades = Math.max(p.nades, maxNades()); p.stims = Math.min(maxStims(), p.stims + 1); q.cd = ARENA.RACK_CD;
-      msg('Ammo and grenades refilled, +1 stim', '#e0c84a'); AU.play('pickup'); burst(q.x, q.y, 10, '#e0c84a', 90, 0.5, 3); return true;
+      AU.play('pickup'); burst(q.x, q.y, 10, '#e0c84a', 90, 0.5, 3); return true;
     }
-    if (q.dead) { msg('Burnt out', '#9fb6c8'); AU.play('err'); return true; }
+    if (q.dead) { AU.play('err'); return true; }
     if (q.on > 0) return true;
-    if (q.cd > 0) { msg('Thumper charging: ' + Math.ceil(q.cd) + ' s', '#9fb6c8'); AU.play('err'); return true; }
-    q.on = ARENA.THUMP_ON; q.beat = 0.4; msg('Thumper on: get clear, it\'s coming', '#7fe8ff'); AU.play('armed', 0, q.x, q.y);
+    if (q.cd > 0) { msg(String(Math.ceil(q.cd)), '#9fb6c8', 'info'); AU.play('err'); return true; }
+    q.on = ARENA.THUMP_ON; q.beat = 0.4; AU.play('armed', 0, q.x, q.y);
     const B = arenaBoss(); if (B && !B.awake) coloWake(B);
     return true;
   }
@@ -223,12 +221,13 @@ function arenaInteract(p) {
 
 /* ---------- card, markers ---------- */
 function arenaReady(q) { return !q.dead && !(q.cd > 0) && !(q.on > 0); }
-function arenaHint(B) { // the boss card's line while the fight is on ('' = the usual line)
-  const A = G.world.arena; if (!A || !A.clouds || !B || !B.awake) return '';
-  const worm = A.kind === 'worm', n = A.items.filter(q => q.k === (worm ? 'thumper' : 'tank') && arenaReady(q)).length;
-  if (B.brittle > 0) return 'Front plate frozen · ' + Math.ceil(B.brittle) + ' s';
-  if (worm && A.items.some(q => q.on > 0)) return 'Thumper running · get clear';
-  return n ? (worm ? 'Thumpers stagger it · ' + n + ' ready' : 'Burst a tank beside it · ' + n + ' left') : '';
+function arenaOrder(B) { // the objective row while the fight is on ('' = the usual order)
+  const A = G.world.arena; if (B.stag > 0 || B.brittle > 0) return 'SHOOT IT NOW'; if (!A || !A.clouds) return '';
+  if (A.items.some(q => q.on > 0)) return 'LEAVE THE THUMPER';
+  return arenaUse(B).length ? A.kind === 'worm' ? 'START A THUMPER' : 'BLAST THE COOLANT TANK' : '';
+}
+function arenaUse(B) { // the machines that help right now: a thumper while the worm is under the ground, a tank the factory stands next to
+  return G.world.arena.items.filter(q => q.k !== 'rack' && arenaReady(q) && (q.k === 'thumper' ? !coloSurfaced(B) : d2(q.x, q.y, B.x, B.y) < 420 * 420));
 }
 const ARENA_COL = { thumper: '#7fe8ff', tank: '#a8e4ff', rack: '#e0c84a' };
 function arenaPoints(out) { // one edge marker: the nearest machine that is ready, during the fight

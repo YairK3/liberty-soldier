@@ -35,7 +35,7 @@ function defInCone(t, x, y, pad) {
 function defBrazierStep(t, dt) {
   const D = TURRET_DEF.brazier, p = G.player;
   t.life -= dt; t.fireT -= dt; t.retarget -= dt; t.losT -= dt; t.on -= dt;
-  if (t.life <= 0 || t.ammo <= 0) { explode(t.x, t.y, 40, 60, false, true); msg('Brazier ' + (t.ammo <= 0 ? 'out of fuel' : 'offline'), '#9fb6c8'); return false; }
+  if (t.life <= 0 || t.ammo <= 0) { explode(t.x, t.y, 40, 60, false, true); return false; }
   if (!t.warned && (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1))) { t.warned = true; AU.play('beep', 1, t.x, t.y); }
   if (t.target && (t.target.hp <= 0 || t.target.under || d2(t.x, t.y, t.target.x, t.target.y) > (D.range + t.target.r + 10) ** 2)) t.target = null;
   if (t.target && t.losT <= 0) { t.losT = 0.25; if (!lineOfSight(t.x, t.y, t.target.x, t.target.y)) t.target = null; }
@@ -78,7 +78,7 @@ function defFenceAt(x, y, ang) {
     F.spans.push({ F, a: A, b: B, e: DEF_FN.energy, max: DEF_FN.energy, hit: 0, snap: 0, on: true });
   }
   F.posts = F.posts.filter(Boolean); DEF.fences.push(F); AU.play('wallup', 0, x, y);
-  if (!F.spans.length) { msg('Fence has no room', '#ff9a3a'); F.life = 0.7; }
+  if (!F.spans.length) F.life = 0.7;
   return F;
 }
 function defClear(A, B) { for (let k = 1; k < 6; k++) if (rockHit(lerp(A.x, B.x, k / 6), lerp(A.y, B.y, k / 6), 0)) return false; return true; }
@@ -100,7 +100,7 @@ function defFenceStep(F, dt) {
         s.on = false; s.snap = 0.35; const f = 0.4 + 0.6 * s.e / s.max; s.e = 0;
         arsHeavyHit(a, DEF_FN.heavy * f, a.vx * 0.2, a.vy * 0.2);
         if (a.hp > 0 && !a.colo) stunArea(a.x, a.y, 0, 1.4, 1.4, 0.9);
-        defSparks(qx, qy, 16); addLight(qx, qy, 260, '120,255,140', 0.25, 1.2); feelShake(3); AU.play('arczap', 0, qx, qy); msg('Tripline torn', '#ff9a3a'); continue;
+        defSparks(qx, qy, 16); addLight(qx, qy, 260, '120,255,140', 0.25, 1.2); feelShake(3); AU.play('arczap', 0, qx, qy); continue;
       }
       const hp0 = a.hp + (a.shp || 0);
       if (!(G.t - (a.defCut || -9) < 0.45)) { damageAlien(a, DEF_FN.cut, (qx - a.x) * 4, (qy - a.y) * 4, false); defSparks(qx, qy, 5); AU.play('ping', 0, qx, qy); addLight(qx, qy, 110, '120,255,140', 0.1, 0.8); }
@@ -111,7 +111,7 @@ function defFenceStep(F, dt) {
     }
     G.ally = false;
   }
-  if (F.life <= 0 || (!live && !F.spans.some(s => s.snap > 0))) { for (const q of F.posts) defSparks(q.x, q.y, 4); AU.play('equip', 0, F.x, F.y); msg(live ? 'Fence offline' : 'Fence spent', '#9fb6c8'); return false; }
+  if (F.life <= 0 || (!live && !F.spans.some(s => s.snap > 0))) { for (const q of F.posts) defSparks(q.x, q.y, 4); AU.play('equip', 0, F.x, F.y); return false; }
   return true;
 }
 function defSparks(x, y, n) { const up = V25.on ? v25Lift(groundZ(x, y) + 18) : -10; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = part(x, y + up, Math.cos(a) * rand(60, 190), Math.sin(a) * rand(60, 190), rand(0.15, 0.35), 1.8, Math.random() < 0.6 ? '#b8ffb0' : '#ffffff', 0.86); q.kind = 5; } }
@@ -127,7 +127,7 @@ function defHoloSparks(q, n) { const up = V25.on ? v25Lift(groundZ(q.x, q.y) + 3
 function defEffigyStep(q, dt) {
   q.life -= dt; q.hitT = Math.max(0, q.hitT - dt); q.up = Math.min(1, q.up + dt * 2.5);
   if (q.hp <= 0) { defBoom(q); return false; }
-  if (q.life <= 0) { q.gone = true; defHoloSparks(q, 18); AU.play('blink', 0, q.x, q.y); msg('Effigy faded', '#9fb6c8'); return false; }
+  if (q.life <= 0) { q.gone = true; defHoloSparks(q, 18); AU.play('blink', 0, q.x, q.y); return false; }
   if ((q.lureT -= dt) <= 0) { // every half second it calls everyone around, whatever they are; bosses don't fall for it
     q.lureT = 0.5; gearLureArea(q, DEF_EF.lure, DEF_EF.max);
     for (const a of G.aliens) if (a.glure === q && a.defQ !== q) { a.defQ = q; if (a.d.under) { a.glure = null; continue; } a.state = 0; a.bite = 0; a.open = false; a.chg = 0; a.burstN = 0; a.stT = Math.max(a.stT || 0, 0.6); } // drops the charge or the aim it was in

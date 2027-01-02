@@ -9,7 +9,7 @@
    Hooks: genObjectives / objStart / mainDone / mainCards / objPoints /
    drawObjectives / objLights / objInteract / updateObjectives (06b), doneCount (06-mission), updateAliens (preyMove) /
    updateBullets (m2Bullet) / explode (m2Blast) (04-entities), buildActive (bonus list), drawTelegraphs (m2Marks, 09-render),
-   ocIcon and the code panel header (10-hud), __g.win (11-main), sounds doors/rescue/yelp/armed/chargetick (01a-audio). */
+   ocIcon (10-hud), __g.win (11-main), sounds doors/rescue/yelp/armed/chargetick (01a-audio). */
 const EVAC_TOTAL = 20, EVAC_GROUP = 4, EVAC_GAP = 40, EVAC_CALL = 320, EVAC_HOT = 170; // EVAC_HOT: no group comes out with a bug this close to the door; EVAC_CALL: the next group leaves only with the soldier this close to the door
 function evacNeed(di) { return EVAC.NEED[clamp(di | 0, 0, 3)]; }
 function evacLossMax(di) { return EVAC_TOTAL - evacNeed(di); } // one more loss than this fails the mission
@@ -24,11 +24,12 @@ if (!CALLIN_BY_ID.sunder) { CALLINS.push(SUNDER); CALLIN_BY_ID.sunder = SUNDER; 
 const COL_SUIT = ['#c86b2a', '#3f8f8a', '#d4a92e', '#7a6fae', '#a24a5a', '#5f8a3a'];
 const COL_SKIN = ['#e8c09a', '#c89670', '#9a6a48', '#6e4a32', '#f0d0b0'];
 
-/* glyphs for the HUD cards and the stratagem bar (ICON and OBJ_ICON live in 10-hud, which loads later) */
+/* glyphs for the objective row and the stratagem bar (ICON and OBJ_ICON live in 10-hud, which loads later) */
 function m2Icons() {
   if (typeof ICON !== 'undefined' && !ICON.sunder) ICON.sunder = '<path d="M21 2h6v7h-6z"/><path d="M15 9h18l5 7v20l-5 7H15l-5-7V16z"/><path class="h" d="M10 21h28v5H10zM10 31h28v3H10z"/><path class="h" d="M22 13h4v4h-4z"/>';
   if (typeof OBJ_ICON !== 'undefined' && !OBJ_ICON.evac) {
     OBJ_ICON.evac = '<path d="M10 4a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM24 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/><path d="M5 15h10l3 12-3 1v16h-4V32H9v12H5zM20 18h8l2 10-2 1v14h-3V32h-2v11h-3z"/><path class="h" d="M31 20h8v-6l8 10-8 10v-6h-8z"/>';
+    OBJ_ICON.sunder = ICON.sunder;
     OBJ_ICON.heart = '<path d="M24 5c6 0 9 4 11 7 5 0 9 4 9 10s-4 9-7 11c0 5-6 10-13 10S11 38 11 33c-4-2-7-6-7-11s4-10 9-10c2-3 5-7 11-7z"/><path class="h" d="M24 13c3 3 3 7 0 10-3 3-3 7 0 10M15 20c3 1 5 3 6 6M33 20c-3 1-5 3-6 6" fill="none" stroke="#f3e6c8" stroke-width="2.5"/>';
   }
 }
@@ -86,13 +87,13 @@ function m2Start(w) {
   const E = w.evac;
   if (E) {
     E.code = ''; for (let k = 0; k < 5; k++) E.code += 'UDLR'[(Math.random() * 4) | 0];
-    Object.assign(E, { head: 'SHELTER DOORS', label: '', unlocked: false, open: false, doorT: 0, left: EVAC_TOTAL, hold: false, holdAt: null, runT: 0, whistles: 0, cutG: 0, cut: null, cutSaid: false, waitMsg: false, taught: false, waiting: false, hot: false, queue: 0, spawnT: 0, relT: 0, group: 0,
-      saved: 0, dead: 0, need: evacNeed(G.diffIdx), done: false, failed: false, cols: [], half: false, seen: false,
+    Object.assign(E, { unlocked: false, open: false, doorT: 0, left: EVAC_TOTAL, hold: false, holdAt: null, runT: 0, whistles: 0, cutG: 0, cut: null, waitMsg: false, waiting: false, hot: false, queue: 0, spawnT: 0, relT: 0, group: 0,
+      saved: 0, dead: 0, need: evacNeed(G.diffIdx), done: false, failed: false, cols: [], half: false,
       lift: { st: 'down', t: 0, waitT: 0 } });
   }
   const H = w.heart;
   if (H) {
-    H.dead = false; H.seen = false; H.spawnT = 4; H.flash = 0; H.warnT = 0;
+    H.dead = false; H.spawnT = 4; H.flash = 0;
     G.bonus.sunder = 1; buildActive();
     if (!G.tut) for (let i = 0; i < 4 + Math.min(4, G.level >> 1); i++) { // the heart keeps a guard
       const a = Math.random() * TAU, d = rand(110, 220), g = spawnAlien(i % 3 ? 'skitter' : alienType(), H.x + Math.cos(a) * d, H.y + Math.sin(a) * d, false, true);
@@ -143,8 +144,8 @@ function hurtCol(c, dmg, src) {
   burst(c.x, c.y, 10, '#a02a22', 90, 0.5, 3); decal(c.x, c.y, 12, 'rgba(110,20,16,.5)', 1); AU.play('yelp', 0, c.x, c.y);
   const left = 1 + evacLossMax(G.diffIdx) - E.dead;
   if (E.failed) return;
-  if (src === 'ff') { G.evacFF++; msg('Colonist killed by friendly fire' + (E.done ? '' : ' (' + Math.max(0, left) + ' more and we fail)'), '#ffb21e'); if (G.evacFF === 1) storyLine('Varga: "That was a civilian. Check your fire."'); }
-  else msg('Colonist lost' + (E.done ? '' : ' (' + Math.max(0, left) + ' more and we fail)'), '#ff8a6a');
+  if (src === 'ff') G.evacFF++;
+  if (!E.done && left > 0 && left <= 3) msg(left > 1 ? left + ' more deaths: mission lost' : 'Next death: mission lost', '#ff6b5a', 'danger');
   evacCheck(E);
 }
 function evacSave(c) {
@@ -153,21 +154,19 @@ function evacSave(c) {
   const k = E.cols.filter(q => q.st === 'board').length - 1, ca = Math.cos(E.ang), sa = Math.sin(E.ang); // stand in rows by the ramp
   c.bx = E.pad.x - ca * (44 + (k >> 2) * 12) + -sa * ((k & 3) - 1.5) * 13; c.by = E.pad.y - sa * (44 + (k >> 2) * 12) + ca * ((k & 3) - 1.5) * 13;
   AU.play('rescue', 0, c.x, c.y);
-  if (E.done) { G.carried.c += 1; msg('Extra colonist out (+1 sample)', '#7dff8a'); return; }
-  msg('Colonist safe (' + E.saved + '/' + E.need + ')', '#9ad8ff');
-  if (!E.half && E.saved >= Math.ceil(E.need / 2)) { E.half = true; if (G.phase === 'obj') grantBonus('napalm2', 2); storyLine('Varga: "Half the quota is up. Keep the bugs off the rest."'); }
+  if (E.done) { G.carried.c += 1; return; }
+  if (!E.half && E.saved >= Math.ceil(E.need / 2)) { E.half = true; if (G.phase === 'obj') grantBonus('napalm2', 2); }
   evacCheck(E);
 }
 function evacCheck(E) {
   if (E.done || E.failed) return;
   if (E.saved >= E.need) {
-    E.done = true; msg('Evacuation goal met', '#4fc3ff'); AU.play('evacdone');
-    storyLine('Oath Actual: "Lifters away. Command lists those people as citizens again, not losses."');
+    E.done = true; AU.play('evacdone');
     if (G.phase === 'obj') grantBonus('nuke', 1);
     checkObjectives();
   } else if (E.dead > evacLossMax(G.diffIdx)) {
     E.failed = true;
-    if (G.result == null && !G.tut) { G.result = 'lose'; G.failWhy = 'Too many colonists lost'; G.overT = 3.5; msg('Too many colonists lost. Mission failed', '#ff6b5a'); AU.play('alarm'); }
+    if (G.result == null && !G.tut) { G.result = 'lose'; G.failWhy = 'Too many colonists lost'; G.overT = 3.5; AU.play('alarm'); }
   }
 }
 /* bugs within reach of a running colonist may hunt it instead of the soldier (a.prey, moved by preyMove from updateAliens) */
@@ -310,8 +309,8 @@ function evacGroup() {
 function evacWhistle() { // from interact() when nothing else is in reach
   const E = G.world.evac, g = evacGroup(); if (!g) return false;
   E.whistles++;
-  if (!E.hold) { E.hold = true; E.runT = 0; E.holdAt = missionSpot(G.world, g.x, g.y, 24); msg('Group down: heads low until you call', '#9ad8ff'); AU.play('pingmark', 1); }
-  else { E.hold = false; E.runT = EVAC.RUN_T; msg('Group running for the pad', '#7dff8a'); AU.play('pingtag', 0); }
+  if (!E.hold) { E.hold = true; E.runT = 0; E.holdAt = missionSpot(G.world, g.x, g.y, 24); AU.play('pingmark', 1); }
+  else { E.hold = false; E.runT = EVAC.RUN_T; AU.play('pingtag', 0); }
   return true;
 }
 function evacRound(b) { // an enemy round: civilians standing in the way take it (from the foeBullet hook, 06h)
@@ -329,13 +328,10 @@ function updateEvac(dt, alive) {
   const w = G.world, E = w.evac, p = G.player; if (!E || G.tut) return;
   const L = lvlScale(G.level);
   solidRing(E.x, E.y, 46);
-  if (!E.seen && alive && d2(p.x, p.y, E.x, E.y) < 700 * 700) { E.seen = true; if (!E.open) msg('Shelter ahead: open it at the console', '#4fc3ff'); }
   if (G.termPanel && G.termPanel.t === E && (!alive || d2(p.x, p.y, E.con.x, E.con.y) > 70 * 70)) G.termPanel = null;
   if (!E.open) {
     if (!E.unlocked) return;
     E.open = true; E.relT = 2.2; AU.play('doors', 0, E.x, E.y); AU.play('evacalarm');
-    msg('Shelter open: guard the colonists to the lifter pad', '#4fc3ff');
-    storyLine('Oath Actual: "Shelter reports twenty souls. I intend to report twenty back."');
     const m = E.path[E.path.length > 2 ? 1 : 0]; spawnGroup((m.x + E.pad.x) / 2, (m.y + E.pad.y) / 2, evacWave(), 9);
   }
   E.doorT = Math.min(1, E.doorT + dt / 1.4);
@@ -343,15 +339,12 @@ function updateEvac(dt, alive) {
   E.runT = Math.max(0, E.runT - dt);
   if (!out) { E.hold = false; E.runT = 0; }
   else if (E.hold && !alive) { E.hold = false; E.runT = EVAC.RUN_T; } // the soldier is down: they make a break for it instead of lying there
-  if (out && !E.taught && alive && evacGroup()) { E.taught = true; storyLine('Varga: "They listen to you. ' + usePrompt() + ' beside them: down, and again: run."'); }
   /* from the second or third group on they know the road: a landing beside it, far enough ahead to get the group down and clear it first */
   const cut = EVAC.DROP[clamp(G.diffIdx | 0, 0, 3)];
   if (out && E.group >= cut[0] && E.cutG !== E.group && E.queue === 0 && alive && !E.done && !E.failed) {
     E.cutG = E.group;
     const q = evacRoad(E, 0.66), sd = Math.random() < 0.5 ? -1 : 1, s = missionSpot(w, q.x - q.uy * sd * 120, q.y + q.ux * sd * 120, 40);
     startBreach(s.x, s.y, cut[1] * (isMach() ? 1 : EVAC.SWARM)); E.cut = { x: s.x, y: s.y, t: 12 };
-    msg('They are landing on the road: get the group down and clear it', '#ffb21e');
-    if (!E.cutSaid) { E.cutSaid = true; storyLine('Varga: "They know the road now. People down, guns up."'); }
   }
   if (E.cut && (E.cut.t -= dt) <= 0) E.cut = null;
   E.relT -= dt;
@@ -363,11 +356,10 @@ function updateEvac(dt, alive) {
   if (ready) for (const a of G.aliens) if (a.hp > 0 && a.emerge <= 0 && !a.under && !a.tut && !(a.h > 20) && d2(a.x, a.y, door.x, door.y) < EVAC_HOT * EVAC_HOT) { hot = true; break; }
   E.waiting = ready && (hot || !near);
   E.hot = ready && hot;
-  if (E.waiting && !E.waitMsg) { E.waitMsg = true; msg(hot ? 'Clear enemies from the shelter door' : 'Next colonists are waiting: come back to the shelter door', '#9ad8ff'); AU.play('beep', 0); }
+  if (E.waiting && !E.waitMsg) { E.waitMsg = true; AU.play('beep', 0); }
   if (ready && !hot && near) {
     E.waitMsg = false;
     E.queue = Math.min(EVAC_GROUP, E.left); E.relT = EVAC_GAP; E.group++; E.spawnT = 0;
-    msg('Colonists coming out (group ' + E.group + '/' + Math.ceil(EVAC_TOTAL / EVAC_GROUP) + ')', '#9ad8ff');
     spawnGroup(door.x, door.y, evacWave(), 7);
   }
   if (E.queue > 0 && alive) { E.spawnT -= dt; if (E.spawnT <= 0) { E.cols.push(newColonist(E)); E.queue--; E.left--; E.spawnT = 0.5; } }
@@ -398,8 +390,8 @@ function chargeLand(x, y) {
   const target = sunderTarget(x, y); x = target.x; y = target.y;
   let code = ''; for (let k = 0; k < 6; k++) code += 'UDLR'[(Math.random() * 4) | 0];
   const reach = target.reach;
-  G.charge = { x, y, code, head: 'ARM SUNDER CHARGE', label: '', unlocked: false, armed: false, t: SUNDER_T, beepT: 0, reach };
-  msg(reach ? 'Sunder Charge down: E to arm it' : 'Sunder Charge down, but too far from the brood heart', reach ? '#ffb21e' : '#ff8a6a');
+  G.charge = { x, y, code, unlocked: false, armed: false, t: SUNDER_T, beepT: 0, reach };
+  if (!reach) msg('Too far from the heart', '#ff8a6a', 'warn');
   G.shake = Math.max(G.shake, 8);
   // the swarm feels it land
   spawnGroup(x, y, (4 + L * 1.2) * Math.max(0.6, hiveFactor()), 9);
@@ -414,7 +406,7 @@ function chargeBlast(C) {
   G.flash = Math.max(G.flash || 0, 0.7); G.shake = Math.max(G.shake, 28);
   G.charge = null;
   if (H && !H.dead && d2(C.x, C.y, H.x, H.y) < (SUNDER_R + H.r * 0.5) ** 2) heartDown(H);
-  else if (H && !H.dead && !G.departed) { G.bonus.sunder = (G.bonus.sunder || 0) + 1; G.cd.sunder = 20; buildActive(); msg('The blast missed the brood heart. Another charge in 20 s', '#ff8a6a'); storyLine('Varga: "Missed the heart. Command is sending another charge. Put it closer."'); }
+  else if (H && !H.dead && !G.departed) { G.bonus.sunder = (G.bonus.sunder || 0) + 1; G.cd.sunder = 20; buildActive(); }
 }
 /* an armed charge hums: bugs near it that aren't on top of the soldier walk in to it (a.lure, moved by lureMove from updateAliens), so the blast pays off */
 const LURE_R = 560;
@@ -444,8 +436,7 @@ function heartDown(H) {
   w.samples.push({ x: H.x + 16, y: H.y, rare: true, taken: false }, { x: H.x - 16, y: H.y + 8, rare: false, taken: false }, { x: H.x, y: H.y - 18, rare: false, taken: false });
   for (let i = 0; i < 18; i++) { const q = part(H.x + rand(-20, 20), H.y + rand(-20, 20), rand(-200, 200), rand(-200, 200), rand(0.9, 1.6), rand(3, 5), '#5a1e2a', 0.97); q.kind = 1; q.h = 3; q.vh = rand(200, 420); }
   decal(H.x, H.y, 80, 'rgba(70,16,30,.6)', 1);
-  msg('Brood heart destroyed! It dropped samples', '#ffb21e'); AU.play('sting');
-  storyLine('Oath Actual: "The heartbeat has stopped. The Chorus missed a bar."');
+  AU.play('sting');
   if (G.phase === 'obj') grantBonus('nuke', 1);
   checkObjectives();
 }
@@ -456,7 +447,6 @@ function updateDemo(dt, alive) {
     H.flash = Math.max(0, H.flash - dt);
     solidRing(H.x, H.y, H.r);
     const dd = alive ? d2(p.x, p.y, H.x, H.y) : 1e12;
-    if (!H.seen && dd < 800 * 800) { H.seen = true; msg('Brood heart: only a Sunder Charge can break it', '#ffb21e'); storyLine('Oath Actual: "It beats in time with the Chorus. Ordinary ordnance will not stop it."'); }
     if (dd < 700 * 700) { // it births bugs while you are near
       H.spawnT -= dt;
       if (H.spawnT <= 0) {
@@ -470,12 +460,12 @@ function updateDemo(dt, alive) {
   // A beacon already thrown or a deployed charge is still usable after departure.
   if (G.departed && !H.dead && !C && G.result == null &&
       !G.pods.some(o => o.kind === 'sunder') && !G.beacons.some(b => b.c.id === 'sunder')) {
-    G.result = 'lose'; G.failWhy = 'Destroyer departed without a Sunder Charge in the field'; G.overT = 3;
-    msg('No Sunder Charge in the field · mission failed', '#ff6b5a'); AU.play('alarm');
+    G.result = 'lose'; G.failWhy = 'Out of time'; G.overT = 3;
+    AU.play('alarm');
   }
   if (!C) return;
   if (G.termPanel && G.termPanel.t === C && (!alive || d2(p.x, p.y, C.x, C.y) > 70 * 70)) G.termPanel = null;
-  if (C.unlocked && !C.armed) { C.armed = true; spawnGroup(C.x, C.y, 5 + lvlScale(G.level), 9); C.t = SUNDER_T; AU.play('armed', 0, C.x, C.y); AU.play('siren'); msg('Sunder Charge armed: GET CLEAR! Its hum draws the bugs in', '#ff5a3c'); storyLine('Varga: "Charge is live. Run now, admire it later."'); }
+  if (C.unlocked && !C.armed) { C.armed = true; spawnGroup(C.x, C.y, 5 + lvlScale(G.level), 9); C.t = SUNDER_T; AU.play('armed', 0, C.x, C.y); AU.play('siren'); }
   if (!C.armed) return;
   C.lureT = (C.lureT || 0) - dt;
   if (C.lureT <= 0 && C.t > 1.2) { C.lureT = 0.5; chargeLure(C); }
@@ -490,7 +480,6 @@ function m2Bullet(b) { // a non-bug bullet at (b.x, b.y): colonists take it (fri
   if (E && E.cols.length) for (const c of E.cols) if (c.st === 'run' && !c.down && d2(b.x, b.y, c.x, c.y) < (c.r + 2) ** 2) { hurtCol(c, b.dmg * EVAC.FF, 'ff'); return true; }
   if (H && !H.dead && d2(b.x, b.y, H.x, H.y) < H.r * H.r) {
     H.flash = 0.06; if (!b.flame) { sparkHit(b.x, b.y, b.vx, b.vy, 4, 'c'); AU.play('ping', 0, b.x, b.y); }
-    H.warnT = (H.warnT || 0) - 1; if (H.warnT <= 0 && b.from === 0) { H.warnT = 40; msg('Bullets bounce off. Call the Sunder Charge', '#ffb21e'); }
     return true;
   }
   return false;
@@ -508,28 +497,21 @@ function m2Blast(x, y, r, dmg) {
 function updateMissions2(dt, alive) { updateEvac(dt, alive); updateDemo(dt, alive); }
 
 /* ---------- HUD text ---------- */
-function m2Cards(card, pips) {
+function m2Cards(card) {
   const w = G.world;
   if (w.main === 'evac') {
-    const E = w.evac, out = E.cols.filter(c => c.st === 'run').length, lost = evacLossMax(G.diffIdx); let hunt = 0; for (const a of G.aliens) if (a.hp > 0 && a.prey && a.prey.st === 'run') hunt++;
-    const status = E.failed ? 'QUOTA LOST' : E.done ? 'QUOTA MET' : !E.open ? 'Open shelter · E at console' :
-      E.hot ? 'Clear shelter entrance' : E.waiting ? 'Return to shelter door' :
-      E.hold ? 'Down · ' + usePrompt() + ' to run' : E.runT > 0 ? 'Running for the pad' : E.queue ? 'Group ' + E.group + ' departing' : out ? (evacGroup() ? usePrompt() + ' to hold' : out + ' en route') : E.left ? 'Next group preparing' : 'All groups released';
-    let h = card('b' + (E.done ? ' ok' : ''), 'EVACUATE COLONISTS', E.saved + '/' + E.need,
-      status, E.done ? null : E.saved / E.need);
-    if (E.open && !E.done && !E.failed) h += card('b sub' + (hunt ? ' act' : ''), 'LOST ' + E.dead + '/' + lost, hunt ? hunt + (hunt === 1 ? ' enemy' : ' enemies') + ' on them' : 'Group ' + E.group + '/5',
-      E.dead === lost ? 'Next loss fails the mission' : (lost + 1 - E.dead) + ' losses to failure');
-    return h;
+    const E = w.evac, n = E.saved + '/' + E.need;
+    if (E.done) return card('b ok', 'GUARD THE COLONISTS', n);
+    const h = card('b', !E.open ? 'OPEN THE SHELTER' : E.hot ? 'CLEAR THE DOOR' : E.waiting ? 'RETURN TO THE DOOR' : E.cut ? 'CLEAR THE ROAD' : 'GUARD THE COLONISTS', n, '', E.saved / E.need);
+    return E.open ? h + card('b sub', 'COLONISTS LOST', E.dead + '/' + (evacLossMax(G.diffIdx) + 1)) : h; // the last one fails the mission
   }
   if (w.main === 'demo') {
-    const H = w.heart, C = G.charge;
-    if (H.dead) return card('o ok', 'BREAK THE BROOD HEART', '✔');
-    let h = card('o', 'BREAK THE BROOD HEART', '', C ? (C.armed ? 'Get out of the red' : C.reach ? 'Arm the charge · E' : 'Miss · E to arm and retry') : 'Call the Sunder Charge · <span class="code">' + arrowsHtml(SUNDER.code) + '</span>');
-    if (C && C.armed) {
-      const safe = Math.hypot(G.player.x - C.x, G.player.y - C.y) - SUNDER_R - G.player.r;
-      h += card('o sub act', 'SUNDER CHARGE', Math.ceil(Math.max(0, C.t)) + ' s', safe >= 0 ? 'Outside blast radius' : 'Run ' + Math.ceil(-safe / 10) + ' m farther out', C.t / SUNDER_T);
-    } else if (C && G.termPanel && G.termPanel.t === C) h += card('o sub act', 'ARMING', G.termPanel.input.length + '/' + C.code.length, C.reach ? 'Heart in range' : 'Too far · retries in 20 s', G.termPanel.input.length / C.code.length);
-    return h;
+    const H = w.heart, C = G.charge, p = G.player;
+    if (H.dead) return card('o ok', 'DESTROY THE HEART', '');
+    if (C && C.armed) return card('o', 'GET CLEAR', Math.ceil(Math.max(0, C.t)), '', C.t / SUNDER_T);
+    if (C) return card('o', C.reach ? 'ARM THE CHARGE' : 'ARM CHARGE TO RETRY', '');
+    if (d2(p.x, p.y, H.x, H.y) > 600 * 600) return card('o', 'GO TO THE HEART', '');
+    return card('o', 'CALL IN THE CHARGE', G.cd.sunder > 0 ? Math.ceil(G.cd.sunder) : '');
   }
   return '';
 }

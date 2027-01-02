@@ -14,7 +14,7 @@ const ROVER = {
   blast: { r: 95, dmg: 240 },
   board: 52, // E reach from the centre
 };
-ROVER.label = 'DUSTJACK'; ROVER.name = 'Rover'; ROVER.go = 'Dustjack: WASD drive (screen directions), Shift drift, E out';
+ROVER.label = 'DUSTJACK'; ROVER.name = 'Rover';
 /* other vehicles you ride are rovers with their own stats (05g-vehicles.js): c.K. Extra fields: step(c, mx, my, shift, dt) instead of roverStep, fire(p, c, dt)
    instead of roverGun, fixed = the guns point where the nose does, over = rocks up to this size pass under it, hover = no wheels, throwAt = a crash this fast
    throws you off, draw/lights/hud, ramMul, ramSelf, vol, noise */
@@ -51,7 +51,7 @@ function roverInteract(p) {
   let best = null, bd = ROVER.board ** 2;
   for (const c of G.rovers) if (c.deploy <= 0 && roverAlive(c) && roverSpeed(c) < 90) { const d = d2(p.x, p.y, c.x, c.y); if (d < bd) { bd = d; best = c; } }
   if (!best) return false;
-  if (!reachableSeat(p.x,p.y,best)) { msg('Boarding blocked. Approach the ' + roverK(best).name.toLowerCase() + ' from another side.'); return true; }
+  if (!reachableSeat(p.x,p.y,best)) { msg('Blocked', '#ffb351', 'warn'); return true; }
   boardRover(p, best);
   return true;
 }
@@ -59,7 +59,6 @@ function boardRover(p, c) {
   seatReset(p); p.car = c; c.driver = true; p.x = c.x; p.y = c.y; p.r = roverK(c).r; p.vx = c.vx; p.vy = c.vy;
   p.reloadT = 0; p.sprint = false; p.diveT = p.proneT = p.jumpT = 0; p.swing = 0;
   c.fireT = 0.3; c.gunA = p.ang;
-  msg(roverK(c).go, '#4fc3ff');
   AU.play(roverK(c).start || 'roverstart', 0, c.x, c.y);
 }
 /* climb out on the left (or wherever there is room); eject = thrown clear of a wreck */
@@ -86,7 +85,7 @@ function roverHurt(c, dmg, quiet, sx, sy) {
   if (!roverAlive(c)) return dmg;
   c.hp -= dmg; c.hitT = 0.12;
   if (!quiet && sx != null) { const a = Math.atan2(sy - c.y, sx - c.x); burst(c.x + Math.cos(a) * 18, c.y + Math.sin(a) * 18, 4, '#ffd27a', 110, 0.25, 2); if (c.driver) AU.play('dent'); }
-  if (!c.lowWarn && c.hp < c.maxHp * 0.3 && c.hp > 0) { c.lowWarn = true; if (c.driver) { msg(roverK(c).name + ' badly damaged', '#ff9a3a'); AU.play('vwarn', 1); } }
+  if (!c.lowWarn && c.hp < c.maxHp * 0.3 && c.hp > 0) { c.lowWarn = true; if (c.driver) AU.play('vwarn', 1); }
   if (c.hp <= 0) { roverDown(c); return 0; }
   return dmg * roverK(c).expose;
 }
@@ -96,7 +95,6 @@ function roverDown(c) {
   c.dead = true; c.hp = 0;
   const p = G.player;
   if (p.car === c) { exitRover(p, true); if (roverK(c).throwAt) roverFling(p, c.vx, c.vy); }
-  msg(roverK(c).name + ' destroyed!', '#ff5a3c');
   c.boom = true; // the blast goes off in updateRovers (it may be wrecked mid-way through a NEAR loop)
 }
 function roverBoom(c) {
@@ -182,7 +180,7 @@ function roverThrow(c, nx, ny, hit) {
   const p = G.player; if (p.car !== c || p.dead) return;
   G.hitBy = 'a ' + roverK(c).name.toLowerCase() + ' crash'; hurtPlayerRaw(8 + hit * 0.03); G.hitBy = null;
   if (p.dead || p.car !== c || !exitRover(p, true)) return;
-  roverFling(p, nx * hit, ny * hit); msg('Thrown off!', '#ff9a3a');
+  roverFling(p, nx * hit, ny * hit);
 }
 function roverFling(p, vx, vy) { // the ragdoll of 04-entities
   if (p.dead) return; const l = Math.hypot(vx, vy) || 1, s = Math.min(320, l);
@@ -262,7 +260,7 @@ function driveRover(p, dt) {
     for (const off of [Math.PI, -Math.PI/2, Math.PI/2]) {
       const ux = Math.cos(c.a+off), uy = Math.sin(c.a+off);
       if (!terrainRoom(c.x+ux*24,c.y+uy*24,K.r,null,K.over||true)) continue;
-      c.vx=ux*115; c.vy=uy*115; msg(K.name + ' unsticking · steer clear'); break;
+      c.vx=ux*115; c.vy=uy*115; break;
     }
   }
   p.x = c.x; p.y = c.y; p.vx = c.vx; p.vy = c.vy; // bugs lead their shots off this
@@ -338,7 +336,7 @@ function roverGun(p, c, dt) {
       gunMount(c.gunA, 0.7, 1.2); G.bloom = Math.min(10, G.bloom + 0.6);
       AU.play('rovergun');
       recordNoise(480 * (hasModule('scramblers', 3) ? 0.7 : 1), c);
-      if (c.heat >= 1) { c.heat = 1; c.hot = g.lock; msg('Gun overheated', '#ff9a3a'); AU.play('roverhot', 0, c.x, c.y); }
+      if (c.heat >= 1) { c.heat = 1; c.hot = g.lock; AU.play('roverhot', 0, c.x, c.y); }
     }
   } else if (c.fireT < -0.3) c.heat = Math.max(0, c.heat - g.cool * dt);
 }

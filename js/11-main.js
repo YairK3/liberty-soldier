@@ -33,7 +33,7 @@ input.onDown = (code, e) => {
   else if (code === 'KeyX') usePack();
   else if (code === 'KeyZ') ping(); // mark the ground or tag a bug (05c)
   else if (code === 'Tab') { /* held: tactical map (drawn while keys.Tab) */ }
-  else if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); msg('Sound ' + (SAVE.sound ? 'on' : 'off')); }
+  else if (code === 'KeyM') { SAVE.sound = !SAVE.sound; saveGame(); }
   if (p.dead) return;
 };
 input.onUp = code => { if (code === 'KeyG') thrRelease(); if (code === 'Space' && CM.open && !SAVE.acc.sticky) closeMenu(); };
@@ -45,7 +45,6 @@ input.onHide = () => { if (G.state === 'play' && (document.hidden || !G.arcade?.
 addEventListener('mousemove', e => { mouse.sx = e.clientX; mouse.sy = e.clientY; mouse.moved = true; });
 installControls();
 cv.addEventListener('contextmenu', e => e.preventDefault());
-$('tut').addEventListener('click', e => { if (e.target.id === 'tutSkip') { endTutorial(true); e.stopPropagation(); } });
 /* wheel: one swap per scroll gesture. A trackpad swipe (and its momentum) sends dozens of small events, so add them up
    to a notch's worth, swap once, then ignore the wheel until it has been still for 200 ms. */
 const WHEEL = { acc: 0, last: 0, locked: false };
@@ -177,11 +176,9 @@ function simulationStep() {
   updateEffects(STEP);
   updateMission(STEP);
 }
-function drawHeld() { // a black screen with the planet's name, while the drop is held
+function drawHeld() { // a black screen with a loading bar, while the drop is held
   if (GPU) GLX.begin();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(clamp(VW / 15, 30, 72)) + 'px "Barlow Condensed", sans-serif';
-  ctx.fillText(G.world.name.toUpperCase(), VW / 2, VH * 0.28 + clamp(VW / 15, 30, 72));
   { const f = art25Done(), W = Math.min(280, VW * 0.4); if (f < 1) { ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect((VW - W) / 2, VH * 0.6, W, 2); ctx.fillStyle = '#ffb000'; ctx.fillRect((VW - W) / 2, VH * 0.6, W * f, 2); } } // how much of the planet's art is in
   if (GPU) GLX.present();
 }
@@ -216,7 +213,6 @@ function frame(now) {
   camAhead(stepDebt / STEP); // until camBack: bodies where this moment, between two steps, finds them
   if (G.state === 'play' || G.state === 'over') camFollow(real);
   G.shake = Math.max(0, G.shake - real * 30);
-  G.barkCD = Math.max(0, (G.barkCD || 0) - dt); if (G.bark) G.bark.t -= dt;
   { const play = G.state === 'play', p = G.player; AU.update(dt, play && (G.aggroN || 0) > 6, play && (G.extractT >= 0 || (G.shuttle && G.shuttle.state !== 'leave')), G.extractT >= 0 ? 1 - G.extractT / 60 : 1, play && p && !p.dead && p.hp < 35, play ? musicMood() : G.state === 'pause' || G.state === 'over' ? { live: false } : null); }
   // Terrain images invalidate the tile cache as they arrive. Wait for the opaque loader to leave.
   if (paintingWorld) { camBack(); CAM.real = -1; return; }

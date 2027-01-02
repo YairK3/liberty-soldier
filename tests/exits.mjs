@@ -11,7 +11,18 @@ try {
     const plan0 = CAMP_PLAN.map(q => q.exit), hurt0 = hurtPlayer;
     let immune = true; window.hurtPlayer = function (d, ...r) { return immune ? undefined : hurt0.call(this, d, ...r); };
     const calm = () => { for (const a of G.aliens) if (!a.colo) a.hp = 0; };
-    const step = (sec, f, kill = true) => { for (let i = 0; i < sec * 20; i++) { const dt = 1 / 20; G.t += dt; if (f && f() === true) return true; if (kill && i % 10 === 0) calm(); buildAlienGrid(); updatePlayer(dt); updateAliens(dt); buildAlienGrid(); updateBullets(dt); updateCallins(dt); updateEffects(dt); updateMission(dt); if (G.result) return true; } return false; };
+    // the objective row is the only text there is: at every moment of every ending it has to say what to do, and what it says has to be true
+    const SEQ = {}, rows = () => { const o = []; exCards((c, t, n, sub) => { o.push([t, n || '', sub || '']); return 'x'; }); return o; };
+    const row = () => {
+      if (!G.world.exit || G.phase !== 'exfil' || G.result || p().dead) return; const o = rows(), id = EX.id, s = G.shuttle, t = o.length ? o[0][0] : '', d = Math.hypot(p().x - G.world.extract.x, p().y - G.world.extract.y), q = SEQ[id] = SEQ[id] || [];
+      const say = t || '(nothing: ' + (s ? s.state : 'no Heron') + ')'; if (q[q.length - 1] !== say) q.push(say);
+      ok(o.length === 1, id + ': ' + o.length + ' rows with the Heron ' + (s ? s.state : 'away')); if (!o.length) return;
+      ok(t === t.toUpperCase() && t.split(' ').length <= 5 && !o[0][2], id + ': not an order: ' + t);
+      const want = s && s.state === 'wait' ? (EX.phase === 'fix' ? 'PATCH THE ENGINES' : 'BOARD THE HERON') : id === 'flak' && exFlak().length ? 'DESTROY THE FLAK' : id === 'waveoff' && EX.phase === 'run' && d > 260 ? 'RUN TO THE NEW PAD' : id === 'burn' && EX.phase === 'run' ? 'RUN TO THE PAD' : G.extractT < 0 ? 'CALL THE HERON' : d > 260 ? 'GET TO THE PAD' : id === 'laststand' && t === 'MAN THE GUNS' && !EX.plan[0].sent ? t : 'HOLD THE PAD';
+      ok(t === want, id + ': the row says ' + t + ', not ' + want); if (/PAD$|GUNS$/.test(t) && G.extractT >= 0 && !(id === 'burn' && EX.phase === 'run')) ok(/\d/.test(o[0][1]), id + ': no time on ' + t);
+      if (id === 'burn' && EX.phase === 'run' && EX.warn > 0) ok(alertStrip().n === Math.ceil(EX.warn), 'burn: no seconds at the top');
+    };
+    const step = (sec, f, kill = true) => { for (let i = 0; i < sec * 20; i++) { const dt = 1 / 20; G.t += dt; if (f && f() === true) return true; if (kill && i % 10 === 0) calm(); buildAlienGrid(); updatePlayer(dt); updateAliens(dt); buildAlienGrid(); updateBullets(dt); updateCallins(dt); updateEffects(dt); updateMission(dt); if (G.result) return true; row(); } return false; };
     const at = (x, y) => { p().x = x; p().y = y; G.cam.x = x; G.cam.y = y; G.cam.z = groundZ(x, y); };
     const go = (L, id) => { CAMP_PLAN[L - 1].exit = id; SAVE.level = L; startMission(L); G.state = 'play'; G.intro = null; p().dropT = 0; __g.win(); return G.world; };
     const ramp = () => { const e = G.world.extract; at(e.x - 79, e.y); };
@@ -21,7 +32,7 @@ try {
 
     // plain: 60 s, 45 with the booster, two announced waves after the first
     { const w = go(1, 'heron'); at(w.extract.x, w.extract.y + 60); startExtraction(); ok(G.extractT === 60 && G.extractMax === 60, 'heron: not 60 s'); ok(EX.tell.length > 0, 'heron: no arrow for the first wave');
-      step(20); ok(EX.plan[0].told && !EX.plan[0].sent, 'heron: wave 2 not announced ahead'); ok(/Wave 2 from/.test($('objectives').textContent) || (updateHUD(1), /Wave 2 from/.test($('objectives').textContent)), 'heron: card does not name the wave'); die(); ok(land(60), 'heron: never lands'); ok(EX.plan.every(q => q.sent), 'heron: a wave is missing'); board('heron'); }
+      step(20); ok(EX.plan[0].told && !EX.plan[0].sent, 'heron: wave 2 not announced ahead'); die(); ok(land(60), 'heron: never lands'); ok(EX.plan.every(q => q.sent), 'heron: a wave is missing'); board('heron'); }
     { SAVE.booster = 'pilot'; SAVE.unlocked = (SAVE.unlocked || []).concat('pilot'); const w = go(1, 'heron'); at(w.extract.x, w.extract.y + 60); startExtraction(); ok(G.extractT === 45, 'pilot: ' + G.extractT + ' s'); SAVE.booster = 'vitals'; }
     // wave-off: second pad, the old one stays drawn, the crate, a death on the run
     { const w = go(6, 'waveoff'), A = w.extract, B = w.exB; at(A.x, A.y + 60); startExtraction(); ok(step(60, () => EX.phase === 'run'), 'waveoff: never breaks off'); ok(w.extract === B && w.pads.includes(A), 'waveoff: pad not moved'); ok(G.pods.some(q => q.kind === 'supply'), 'waveoff: no crate on the way'); die(); at(B.x, B.y + 60); ok(land(60), 'waveoff: never lands at pad 2'); ok(Math.hypot(G.shuttle.x - B.x, G.shuttle.y - B.y) < 5, 'waveoff: lands elsewhere'); board('waveoff'); }
@@ -50,8 +61,9 @@ try {
     for (let L = 1; L <= 12; L++) { CAMP_PLAN[L - 1].exit = 'waveoff'; let w = genWorld(L); const d = w.exB ? exDist(w.exB, w.extract) : 0; ok(d > 1000 && d < 2600, 'level ' + L + ': second pad at ' + (d | 0)); if (w.exB) ok(!w.rocks.some(r => exDist(r, w.exB) < r.r + 118), 'level ' + L + ': rock on the second pad');
       CAMP_PLAN[L - 1].exit = 'flak'; w = genWorld(L); ok(w.exFlak.length === 2 || (w.arena && w.exFlak.length === 1) /* a boss arena leaves less room */, 'level ' + L + ': ' + w.exFlak.length + ' flak sites'); }
     CAMP_PLAN.forEach((q, i) => { q.exit = plan0[i]; });
-    return bad;
+    window.__rows = SEQ; return bad;
   });
+  for (const [id, q] of Object.entries(await g.page.evaluate(() => __rows))) console.log(id.padEnd(10), q.join(' > '));
 } finally { await g.close(); }
 for (const b of new Set(bad)) console.log('FAIL ' + b);
 console.log(bad.length ? bad.length + ' problems' : 'exits ok');

@@ -63,7 +63,7 @@ function refundPod(c, reason) {
   if (c.uses) G.uses[c.id] = Math.max(0, (G.uses[c.id] || 0) - 1);
   if (c.bonus) { G.bonus[c.id] = (G.bonus[c.id] || 0) + 1; buildActive(); }
   G.stratUsed = Math.max(0, G.stratUsed - 1); statCall(c, -1);
-  msg(reason + ' · ' + c.name + ' refunded', '#ffd23c');
+  msg(reason, '#ffd23c', 'warn');
   AU.play('err');
 }
 // Recheck before firing. A chosen target can move behind cover, turn armour
@@ -160,12 +160,12 @@ function rangeStatus() {
   const s = r.ended || rangeHint(r);
   if (r.lastText === s) return;
   r.lastText = s;
-  $('rangeHint').textContent = s;
+  $('rangeHint').innerHTML = promptText(s);
   $('rangeBox').dataset.status = r.win ? 'pass' : r.ended ? 'retry' : '';
 }
 function rangeEnd(pass, reason = '✓') { // a failed drill says why in a word or two
   const r = G.range; if (!r || r.ended) return;
-  r.ended = reason; r.win = pass;
+  r.ended = pass ? '✓' : reason; r.win = pass;
   for (const a of G.aliens) { a.rangeDummy = true; a.calling = 0; }
   G.calls.caller = null;
   AU.play(pass ? 'done' : 'err');
@@ -191,12 +191,13 @@ function startRange(lane) {
   G.cam.x = x; G.cam.y = y; G.stat = { fire: 0, gas: 0, bile: 0, stim: 0 };
   $('hud').classList.remove('hidden','noMap');
   $('hud').classList.add('in-range');
-  const target = (type, dx, dy, ang, dummy = false) => {
-    const a = spawnAlien(type, x + dx, y + dy, dummy);
-    Object.assign(a, { ang, emerge: 0, rangeDummy: dummy,
+  const target = (type, dx, dy, ang, dummy) => {
+    const a = spawnAlien(type, x + dx, y + dy, !!dummy);
+    Object.assign(a, { ang, emerge: 0, rangeDummy: !!dummy,
       wanderT: 1e5, lookT: 1e5, homeX: a.x, homeY: a.y });
     r.targets.push(a); return a;
   };
+  const mark = (dx, dy) => { r.mark = { x: x + dx, y: y + dy }; };
   rangeGive(r);
   if (r.trial) {
     const demo = CALLIN_BY_ID[r.trial];
@@ -212,7 +213,7 @@ function startRange(lane) {
       const patrol = { wx: x - 85, wy: y + 225, members: [target('skitter', 185, 225, Math.PI), target('skitter', 233, 225, Math.PI)] };
       G.patrols.push(patrol);
       patrol.members.forEach((a, i) => Object.assign(a, { patrol, offX: 48 * i, offY: 0 }));
-      r.mark = { x: x + 300, y }; break;
+      mark(300, 0); break;
     }
     case 2: target('skitter', 132, 0, 0); break;
     case 3: {
@@ -228,18 +229,18 @@ function startRange(lane) {
     case 6:
       nest.holes = [nest.holes[0]]; nest.stalks = [];
       for (const pt of [nest, nest.holes[0]]) { pt.x = x + 190; pt.y = y; }
-      w.nests.push(nest); break;
+      w.nests.push(nest); mark(190, 0); break;
     case 7:
       w.caches.push({ x: x + 150, y, open: false, rot: 0 });
-      p.stims = 0; p.weapons[0].mags = 0; break;
+      p.stims = 0; p.weapons[0].mags = 0; mark(150, 0); break;
     case 8:
-      G.sampleDrops.push({ x: x + 175, y, c: 2, r: 1 }); break;
+      G.sampleDrops.push({ x: x + 175, y, c: 2, r: 1 }); mark(175, 0); break;
     case 9:
       w.terminals.push({ x: x + 182, y, r: 85, progress: 0, active: false, done: false, label: 'A', code: 'URLD', unlocked: false });
       break;
     case 10:
       G.phase = 'exfil'; Object.assign(w.extract, { x: x + 45, y, term: { x: x + 157, y: y + 14 } });
-      break;
+      mark(157, 14); break;
     case 11:
       for (let i = 0; i < 6; i++) {
         const a = target(i === 5 ? 'brute' : 'skitter', 285 + i * 42, (i % 3 - 1) * 70, Math.PI);
@@ -323,20 +324,3 @@ OPS_ACTIONS.push(
   { id: 'range', title: 'Training range', icon: 'range', run: () => startRange(0) },
   { id: 'lessons', title: 'Field drills', icon: 'lessons', run: () => startRange(1) }
 );
-
-function tutorialObjectives(w) {
-  const tasks = {
-    cells: ['POWER THE RELAY', 'Walk over a core and carry it to the relay. Repeat three times, then defend it.'],
-    alpha: ['TRACK THE CANTOR', 'Follow the signal rings. Circle behind the Cantor to reach its weak point.'],
-    demo: ['BREAK THE HEART', 'Throw the Sunder pod near the heart. Arm it with the code, then run clear.'],
-    evac: ['ESCORT CIVILIANS', 'Open the shelter and lead the groups to the pad. Watch the survivor count.'],
-    sabotage: ['SABOTAGE', 'Use both fuse boxes unseen, or start the override and defend the hub.'],
-    uplink: ['UPLOAD DATA', 'At all three uplinks press <kbd>E</kbd>, enter the code, then stay in the circle.']
-  };
-  const [title, hint] = tasks[w.main] || tasks.uplink;
-  const nests = w.faction === MACH_ID ? 'Hit the factory vents with explosives.' :
-    w.faction === CODA_ID ? 'Destroy all the glowing spire vents with explosives.' : 'Seal every open hole with explosives. A frag drops straight in.';
-  return '<div class="o b"><i>1</i><b>' + title + '</b><span>' + hint + '</span></div>' +
-    '<div class="o p"><i>2</i><b>DESTROY ' + nestWord(w, 2).toUpperCase() + '</b><span>' +
-    nests + '</span></div>';
-}

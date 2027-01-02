@@ -1,49 +1,22 @@
-/* The tutorial box (06f-training.js) and field tips (#hint, 10g-hints.js). */
+/* The training line (06f-training.js). */
 
-/* ---------- tutorial ---------- */
-#tut { bottom: 54px; width: max-content; min-width: min(480px, 90vw); max-width: min(860px, 94vw); padding: 10px 16px 11px; background: rgba(10,14,20,.92); border: 1px solid rgba(148,163,184,.28); border-top: 2px solid #ffd23c; }
-#tut .tut-h { display: flex; align-items: center; gap: 12px; font-size: 12px; }
-#tut .tut-pips { flex: 1; display: flex; gap: 4px; }
-#tut .tut-pips u { width: 22px; height: 4px; background: rgba(148,163,184,.3); }
-#tut .tut-pips u.on { background: #ffd23c; } #tut .tut-pips u.cur { background: #fff; }
-#tut button { padding: 2px 10px; background: transparent; border-color: transparent; color: #aab4c0; }
-#tut button:hover { border-color: #4a5462; color: #fff; }
-#tut .tut-n { margin: 5px 0 7px; font-size: 26px; line-height: 1; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff; }
-#tut .tut-n.ok { color: #7dff8a; }
-#tut .tut-p { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-#tut .tut-p span { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; font-size: 18px; line-height: 1.2; color: #c3ccd6; background: rgba(148,163,184,.1); border: 1px solid transparent; }
-#tut .tut-p span span { padding: 0; background: none; border: 0; }
-#tut .tut-p .cur { color: #fff; border-color: #ffd23c; background: rgba(255,210,60,.12); }
-#tut .tut-p .got { color: #7dff8a; background: rgba(125,255,138,.09); }
-#tut .tut-p b { color: #ffd23c; } #tut .tut-p b.tk { color: #7dff8a; }
-#tut .tut-p em { font-style: normal; font-weight: 700; color: #ffd23c; }
-#tut .tut-p kbd { min-width: 24px; font-size: 15px; line-height: 22px; margin: 0; }
-#tut .code .ar { width: 20px; height: 20px; fill: #ffd23c; } #tut .code .ar.hit { fill: #7dff8a; }
-#tut .tut-f { margin-top: 8px; gap: 24px; font-size: 14px; color: #c3ccd6; }
-#tut .tut-f .nxt { color: #8d98a5; white-space: nowrap; }
-#tut.big .tut-f .go { margin-left: auto; padding: 6px 12px; font-size: 18px; font-weight: 700; color: #ffd23c; border: 1px solid #ffd23c; }
-#tut.big { width: min(680px, 92vw); } #tut.big .tut-n { margin: 10px 0; }
-#tut .tut-obj .o { padding: 7px 12px; } #tut .tut-obj .o b { font-size: 24px; } #tut .tut-obj .o.p { --oc: #ff9a3a; }
-/* only what the step needs: the map and objectives arrive with the last page */
-#hud[data-tut] :is(#strat, #wpn, #compass, #mini, #miniFrame, #mission, #objectives) { transition: opacity .3s; }
-#hud[data-tut]:not([data-tut="brief"]) :is(#compass, #mini, #miniFrame, #mission, #objectives, #streak) { opacity: 0; }
-#hud[data-tut]:is([data-tut="move"], [data-tut="shoot"], [data-tut="nade"], [data-tut="patch"], [data-tut="sneak"]) #strat { opacity: 0; }
-#hud[data-tut="move"] #wpn { opacity: .35; }
-#hud[data-tut="strat"] #strat, #hud[data-tut="patch"] #wpn { outline: 2px solid #ffd23c; outline-offset: 4px; }
-
-/* ---------- field tips: the last line of #soldierLane (alerts.css), so radio, barks and LOW HP stack above them ---------- */
-#hint { display: none; align-items: stretch; box-sizing: border-box; width: max-content; max-width: 100%; background: rgba(10,14,20,.92); border: 1px solid rgba(148,163,184,.28); }
-#hint.on { display: flex; animation: hintIn .18s ease-out; }
-#hint i { flex: none; display: flex; align-items: center; padding: 6px 10px; background: #ffd23c; color: #12161c; font: 700 .9em/1.1 'Barlow Condensed', sans-serif; letter-spacing: .08em; text-transform: uppercase; text-shadow: none; max-width: 6.2em; }
-#hint.hot i { background: #ff8a5a; }
-#hint span { padding: 6px 14px 7px; font-size: 1.13em; line-height: 1.3; letter-spacing: .02em; color: #f1f5f9; }
-#hint kbd { min-width: 1.5em; margin: 0 1px; font-size: .86em; line-height: 1.45; box-sizing: border-box; }
-#hint .hy { color: #ffd23c; } #hint .hr { color: #ff7a66; }
-#hint .code { padding: 0; } #hint .code .ar { width: 15px; height: 15px; vertical-align: -2px; fill: #ffd23c; }
-#hint.ok { border-color: #7dff8a; } #hint.ok i { background: #7dff8a; }
-#hud:has(#tut:not(.hidden)) #soldierLane { display: none; }
-@keyframes hintIn { from { opacity: 0; transform: translateY(8px); } }
-@media (max-width: 1180px) { #tut { bottom: 190px; } }
+/* ---------- training: one line at the top centre ---------- */
+#tut { position: absolute; left: 50%; top: calc(22px * var(--unit)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(7px * var(--unit)); font-size: calc(17px * var(--unit)); white-space: nowrap; pointer-events: none; }
+#tut.hidden { display: none; } #hud.map #tut { opacity: 0; }
+#tut .tut-l { display: flex; align-items: center; gap: .3em; padding: .28em .8em .32em .5em; background: rgba(10,14,20,.78); font-size: 1.55em; line-height: 1.2; font-weight: 700; letter-spacing: .03em; color: #fff; }
+#tut .tut-l:not(:has(kbd)) { padding-left: .8em; }
+#tut .tut-l.ok { color: #7dff8a; }
+#tut .tut-l kbd { box-sizing: border-box; min-width: 1.55em; height: 1.55em; margin: 0; padding: 0 .35em; display: inline-flex; align-items: center; justify-content: center; font-size: .86em; line-height: 1; }
+#tut .tut-l kbd:last-of-type { margin-right: .3em; }
+#tut .ms svg { height: 1.15em; fill: #ffd23c; } #tut .ms .b { fill: none; stroke: currentColor; stroke-width: 1.5; }
+#tut .code { display: inline-flex; gap: .1em; padding: 0; margin: 0 .25em 0 .05em; } #tut .code .ar { width: .95em; height: .95em; fill: #ffd23c; } #tut .code .ar.hit { fill: #7dff8a; }
+#tut .tut-f { padding: .2em .7em; background: rgba(10,14,20,.78); font-size: .8em; color: #c3ccd6; }
+#tut .tut-f kbd { font-size: .92em; }
+/* only what the step needs: the map and objectives arrive with the last step */
+#hud[data-tut] :is(#strat, #wpn, #mini, #objectives) { transition: opacity .3s; }
+#hud[data-tut]:not([data-tut="map"]) :is(#mini, #objectives) { opacity: 0; }
+#hud[data-tut]:is([data-tut="move"], [data-tut="shoot"], [data-tut="nade"], [data-tut="patch"], [data-tut="melee"]) #strat { opacity: 0; }
+#hud[data-tut="move"] #wpn { opacity: 0; } /* nothing else speaks during training */
 
 /* ---------- first-visit pointers in the terminals ---------- */
-@media (prefers-reduced-motion: reduce) { #hint.on { animation: none; } #hud[data-tut] * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { #hud[data-tut] * { transition: none !important; } }

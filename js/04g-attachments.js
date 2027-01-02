@@ -86,12 +86,10 @@ function attKill() {
   if (G.arcade || G.range) return;
   const p = G.player, w = p && p.weapons[0]; if (!w || !PRIMARIES.includes(w.id) || G.tut) return;
   const rec = wpnRec(w.id), l0 = wpnLevelOf(rec.k); rec.k = Math.min(1e9, rec.k + 1);
-  const l1 = wpnLevelOf(rec.k);
-  if (l1 > l0) { const got = Object.keys(ATTACH).filter(k => ATTACH[k].lvl === l1).map(k => ATTACH[k].short); msg(w.def.short + ' level ' + l1 + (got.length ? ': ' + got.join(', ') + ' unlocked' : ''), '#ffd23c'); AU.play('ready'); }
+  if (wpnLevelOf(rec.k) > l0) AU.play('ready');
 }
 
 /* ---------- HUD: equipped glyphs after the weapon silhouette ---------- */
-function attHudTag() { const ids = attHeld(); return ids && ids.length ? '<span class="att-tag">' + ids.map(id => attSvg(id)).join('') + '</span>' : ''; }
 
 /* ---------- armory: the parts, one column per slot (10e-weaponry draws the bars and handles the clicks) ---------- */
 function attPanelHtml(wid) {

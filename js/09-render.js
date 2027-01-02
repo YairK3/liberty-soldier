@@ -103,11 +103,8 @@ function updateZoom(dt) {
 /* minimap: drawn by 09c-maps.js, which also sizes its canvas */
 const mini = $('mini'), mctx = mini.getContext('2d');
 let miniT = 0, HUD_DPR = 0;
-function hudDpr() { // the compass canvas is drawn at device resolution so its text stays sharp
-  const d = Math.min(3, Math.min(2, window.devicePixelRatio || 1) * Math.max(1, hudK())); // and at the HUD size (10a-scale)
-  if (d === HUD_DPR) return;
-  HUD_DPR = d;
-  try { compassCv.width = Math.round(420 * d); compassCv.height = Math.round(46 * d); } catch (e) { /* compass not created yet */ }
+function hudDpr() { // the minimap is drawn at device resolution (mapSize, 09c-maps)
+  HUD_DPR = Math.min(3, Math.min(2, window.devicePixelRatio || 1) * Math.max(1, hudK())); // and at the HUD size (10a-scale)
 }
 /* ---------- world ---------- */
 const TRACE = [];
@@ -444,8 +441,7 @@ function draw(dt) {
   drawIntro(dt);
   G.hitMark.t = Math.max(0, G.hitMark.t - dt);
   if (G.state === 'play') {
-    if (p.dead) COMBAT.recap(p);
-    else if (!bossShowCine()) { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawPings(); drawLockOn(); gearRun('screen', p); trainMarks() || drawMarkers(); drawCrosshair(); if (window.__tactDebug) tactDraw(); }
+    if (!p.dead && !bossShowCine()) { drawThreatGlints(); drawStealth(); drawTelegraphs(); drawPings(); drawLockOn(); gearRun('screen', p); trainMarks() || drawMarkers(); drawCrosshair(); if (window.__tactDebug) tactDraw(); }
     if (!bossShowCine()) drawTacticalMap(dt);
   }
   WL.n = 0; // world labels nobody drew this frame (09c-markers)

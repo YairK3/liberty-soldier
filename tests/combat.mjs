@@ -1,5 +1,5 @@
 // node tests/combat.mjs — scripted, fixed-seed combat and recovery fixtures.
-// CAPTURE=1 writes the two preset comparisons and recap to docs/combat.
+// CAPTURE=1 writes the two preset comparisons and the dead screen to docs/combat.
 import assert from 'node:assert/strict';
 import { game } from './harness.mjs';
 const fixture = await game({freeze:true, seed:31808, init:()=>{
@@ -35,6 +35,7 @@ try {
       SAVE.graphics=graphicsPreset(preset);
       SAVE.acc.flash=SAVE.acc.shake=0;
       applyGraphics();
+      window.HURT=[]; COMBAT.damage=(p,src,hp,shield=0)=>{ if(hp>0||shield>0) HURT.push({src,hp}); };
       window.__faction='bugs'; startMission(1); G.state='play'; G.intro=null;
       G.aliens.length=0; G.patrols.length=0; G.t=G.time=20;
       const p=G.player, x=p.x, y=p.y, o={};
@@ -61,7 +62,7 @@ try {
       G.hitMark={kind:'bounce',t:.18};
       p.pack=makePack('shieldpack'); p.pack.sh=5;
       hurtPlayer(20,false,x+120,y-100,'Spitter acid');
-      o.shield=p.recent[0].shield===5 && p.recent[0].hp>0;
+      o.shield=p.pack.sh===0 && HURT.length===2 && HURT[0].hp===0 && HURT[1].hp>0 && HURT[1].src==='Spitter acid';
       updateHUD(1/60); draw(.016);
       o.overlay=SAVE.gfx===preset.toLowerCase() && !SAVE.sound;
       return o;
@@ -79,22 +80,21 @@ try {
     G.termPanel={t:{},input:'U',err:0}; mouse.down=keys.KeyE=true;
     G.lives=1; G.blastSrc='your grenade'; buildAlienGrid(); explode(p.x,p.y,75,490,true); G.blastSrc=null;
     o.cause=p.dead && p.recap.self && p.recap.src==='your grenade' && G.ffDeaths===1;
-    o.recap=p.recap.events.length===3 && p.recap.injuries.includes('Arm injury') && p.recap.lost.length===4;
-    o.exactHP=Math.abs(p.recap.events.reduce((sum,e)=>sum+e.hp,0)-100)<1e-6;
+    o.exactHP=Math.abs(HURT.reduce((sum,e)=>sum+e.hp,0)-100)<1e-6;
     o.controls=!G.termPanel && !keys.KeyE && !mouse.down;
     killPlayer();
     o.once=G.deaths===1 && G.lives===0 && G.pods.length===2 && G.sampleDrops.length===1 && G.sampleDrops[0].r===1;
     updateHUD(1/60); draw(.016);
     return o;
   }));
-  if (process.env.CAPTURE) await page.screenshot({path:'docs/combat/recap.jpg',quality:91});
+  if (process.env.CAPTURE) await page.screenshot({path:'docs/combat/dead.jpg',quality:91});
   check(await page.evaluate(()=>{
     SAVE.graphics=graphicsPreset('Low'); applyGraphics();
     const p=G.player;
     updateHUD(1/60); draw(.016);
-    return {lowRecap:SAVE.gfx==='low' && p.recap.events.length===3 && p.recap.self && !SAVE.sound};
+    return {lowDead:SAVE.gfx==='low' && p.dead && p.recap.self && !SAVE.sound};
   }));
-  if (process.env.CAPTURE) await page.screenshot({path:'docs/combat/recap-low.jpg',quality:91});
+  if (process.env.CAPTURE) await page.screenshot({path:'docs/combat/dead-low.jpg',quality:91});
 
   check(await page.evaluate(()=>{
     const o={},p=G.player, x=p.x, y=p.y, dt=1/60;
@@ -105,7 +105,7 @@ try {
     G.phase="exfil"; G.extractT=G.extractMax=28;
     buildAlienGrid();
     for(let i=0;i<245 && p.dead;i++) updatePlayer(dt);
-    o.reinforce=!p.dead && p.dropT>2.7 && !p.inj && !p.recap && !p.recent.length && !G.lastHit;
+    o.reinforce=!p.dead && p.dropT>2.7 && !p.inj && !p.recap && !G.lastHit;
     o.safe=missionClear(w,p.x,p.y,17) && Math.hypot(p.x-x,p.y-y)>180;
     const before=p.x; keys.KeyD=true; updatePlayer(dt); keys.KeyD=false;
     o.steer=p.x>before;
@@ -124,7 +124,7 @@ try {
     o.recovery=G.pods.length===0 && p.weapons[1]===gun && gun.ammo===31 && p.pack===pack && G.carried.c===4 && G.carried.r===1 && G.sampleDrops.length===0;
     o.continuity=t.progress===.6 && G.extractT<28 && G.extractT>27;
     p.pack=null; hurtPlayer(500);
-    o.final=G.result==='lose' && G.deaths===2 && G.failWhy==='Out of reinforcements';
+    o.final=G.result==='lose' && G.deaths===2 && G.failWhy==='No lives left';
     const beforeBank=SAVE.samples.c; endMission();
     o.salvage=G.salvage===2 && SAVE.samples.c===beforeBank+2;
     return o;
@@ -133,7 +133,7 @@ try {
   check(await page.evaluate(()=>{
     const o={}; window.__faction='tithe'; startMission(4); G.state='play'; G.intro=null;
     const p=G.player;
-    o.reset=!p.recap && !p.recent?.length && !G.sampleDrops.length && !G.pods.length && !G.lastHit && !G.lastCause;
+    o.reset=!p.recap && !G.sampleDrops.length && !G.pods.length && !G.lastHit && !G.lastCause;
     p.dropT=0; G.aliens.length=0;
     const row=spawnAlien('assessor',p.x+120,p.y,true,true);
     row.ang=Math.PI;
@@ -145,7 +145,7 @@ try {
     respawn(); G.shuttle={state:'wait',t:0,x:0,y:0,ramp:1,board:0}; p.x=G.world.extract.x-79;p.y=G.world.extract.y;
     updateHeron(1.1); o.noPodWin=G.shuttle.board===0 && !G.result;
     p.dropT=0; p.inv=0; G.clock=MISSION_LIMIT-.01; updateClock(.05); hurtPlayer(999,false,null,null,'Assessor strike');
-    o.departed=G.departed && G.result==='lose' && p.recap && !p.recap.self && G.failWhy.includes('destroyer');
+    o.departed=G.departed && G.result==='lose' && p.recap && !p.recap.self && G.failWhy==='No lives left';
     startMission(1); G.state='play'; G.player.dropT=0; G.player.x=-340;
     G.carried={c:1,r:0}; G.player.weapons[1]=makeWeapon('rocket'); killPlayer();
     o.edge=G.pods.concat(G.sampleDrops).every(q=>missionClear(G.world,q.x,q.y,17));
@@ -153,11 +153,12 @@ try {
     o.repair=missionClear(G.world,G.pods[0].x,G.pods[0].y,17);
     startMission(1); G.state='play'; G.player.dropT=0;
     const u=G.player;
-    u.weapons[0].ammo=8; mouse.down=true; updatePlayer(.016); mouse.down=false;
+    u.weapons[0].ammo=8; const play=AU.play; let low=0; AU.play=function(n){if(n==='lowmag')low++; return play.apply(AU,arguments);}; mouse.down=true; updatePlayer(.016); mouse.down=false; AU.play=play;
+    o.ammo=u.weapons[0].ammo===7 && low===1;
     G.time+=1; hurtPlayer(3,false,null,null,'a Bailiff bolt');
-    G.time+=10; G.fires.push({x:u.x,y:u.y,r:55,life:9,max:9,src:'Tithe wreck fire'});
+    G.time+=10; HURT.length=0; G.fires.push({x:u.x,y:u.y,r:55,life:9,max:9,src:'Tithe wreck fire'});
     for (let n=0;n<30;n++) {updateAreaEffects(1/60); G.time+=1/60;}
-    o.chip=u.recent.length===1 && u.recent[0].src==='Tithe wreck fire' && u.recent[0].hp>1 && !u.recent[0].self;
+    o.chip=HURT.length>0 && HURT.every(h=>h.src==='Tithe wreck fire') && HURT.reduce((n,h)=>n+h.hp,0)>1;
     G.charge={x:u.x,y:u.y,armed:true};
     const q=COMBAT.landing(u);
     o.sunder=Math.hypot(q.x-u.x,q.y-u.y)>SUNDER_R+u.r;

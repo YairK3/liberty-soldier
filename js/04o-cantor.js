@@ -147,13 +147,13 @@ BOSS_ATK.cantor.push({ id: 'echo', cd: 7, w: (B, p, d) => d > 230 ? 2.6 : 0.8, c
 BOSS_ATK.cantor.push({ id: 'song', cd: 30, w: 3.5, can: (B, p, d) => (B.phase > 1 ? B.n > 0 : B.n >= 2) && d < 600 && cantorFacing(B, p, 1),
   start(B) {
     const a = B.a; B.chantT = CANTOR.songT * (B.phase > 1 ? 0.85 : 1) * (G.diffIdx === 0 ? 1.2 : 1); B.chant = 0.001; B.broke = 0; B.need = B.max * CANTOR.songBreak; B.beat = 0; B.next = 0; B.liftTo = 0.5; a.throat = true;
-    msg('The Cantor is singing · shoot its throat', '#ffb048'); if (!B.songs) spawnGroup(a.x, a.y, 3); B.songs = (B.songs || 0) + 1;
+    if (!B.songs) spawnGroup(a.x, a.y, 3); B.songs = (B.songs || 0) + 1;
   },
   step(B, dt, p) {
     const a = B.a; B.next -= dt; B.chant = Math.min(1, B.chant + dt / B.chantT); heavyTurn(a, p.x - a.x, p.y - a.y, dt, 0.35);
     if (B.next <= 0) { B.next = 1.2; AU.play('cantorsing', B.beat % 3, a.x, a.y); B.beat++; B.wave = 0; cantorDrive(a, p, 1.7); }
     if (B.chant < 1) return false;
-    cantorDrive(a, p, 8); spawnGroup(a.x, a.y, 3 + lvlScale(G.level) * 0.6); msg('Its song is answered', '#ff6a3a'); // nobody stopped it
+    cantorDrive(a, p, 8); spawnGroup(a.x, a.y, 3 + lvlScale(G.level) * 0.6); // nobody stopped it
     B.need = 0; bossZone({ k: 'wave', x: a.x, y: a.y, r0: 60, r1: 620, spd: 400, band: 34, tell: 0.7, keep: true, dmg: CANTOR.ringDmg, src: 'the Cantor\'s song', own: B, col: CANTOR_COL, on: () => { G.shake = Math.max(G.shake, 8); AU.play('screech', 0, a.x, a.y); } });
     cantorOpen(a, 1.6); return true;
   }, stop(B) { B.chant = 0; B.need = 0; B.a.throat = false; } });
@@ -165,7 +165,7 @@ function cantorDrive(a, p, sec) { // the bugs in earshot: faster, harder to hurt
 function cantorSongBroken(a, B) {
   for (const q of G.aliens) if (q.song > 0) q.song = 0;
   AU.play('platecrack', 0, a.x, a.y); addLight(a.x, a.y, 260, '255,190,90', 0.3, 0.8); mkRandom(() => ichor(a.x + Math.cos(a.ang) * a.r, a.y + Math.sin(a.ang) * a.r, Math.cos(a.ang), Math.sin(a.ang), 12, '#ffae3a', 240));
-  if (!bossStagger(B, 4.5, 'Song broken')) { bossStop(B); cantorOpen(a, 2.8); msg('Song broken', '#7dff8a'); }
+  if (!bossStagger(B, 4.5, 'Song broken')) { bossStop(B); cantorOpen(a, 2.8); }
 }
 
 /* ---------- looks ---------- */

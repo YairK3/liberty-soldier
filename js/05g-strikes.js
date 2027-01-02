@@ -44,7 +44,7 @@ function gsBlast(x, y, r, dmg, src, pen) {
 function gsWell(b) {
   const N = GSN.well; GS.wells.push({ x: b.x, y: b.y, t: 0, k: tgtMul(), ph: Math.random() * TAU });
   G.zones.push({ c: b.c, x: b.x, y: b.y, ang: b.ang, life: N.T + 0.1, max: N.T + 0.1 });
-  msg('Undertow open. Stay out of the core!', '#ff8a6a'); AU.play('laserup', 0, b.x, b.y); AU.play('rumble', 0, b.x, b.y);
+  AU.play('laserup', 0, b.x, b.y); AU.play('rumble', 0, b.x, b.y);
 }
 /* how fast the well drags an enemy (0 = not at all) */
 function gsPullSpeed(a) {
@@ -116,7 +116,7 @@ function gsGeyser(x, y, r) { // earth thrown straight up, more than an ordinary 
 /* ---------- Lookout ---------- */
 function gsShip(b) {
   GS.ships.push({ x: b.x, y: b.y, t: 0, k: tgtMul(), a0: b.ang + Math.PI, fireT: GSN.ship.come, px: 0, py: 0, h: 0, shots: 0 });
-  msg('Lookout on station', '#ff8a6a'); AU.play('jet', 1, b.x, b.y);
+  AU.play('jet', 1, b.x, b.y);
 }
 /* where the aircraft is t seconds in, and its heading; it swings in from outside, circles clockwise and swings out again */
 const GS_P = { x: 0, y: 0, h: 0 };
@@ -141,7 +141,7 @@ function gsShipPick(q) {
 function gsGun(P) { const m = PL25.meta['gs-lookout'] && PL25.meta['gs-lookout'].gun || [25, 37, -2], K = V25.on ? 1.35 : 1, c = Math.cos(P.h), s = Math.sin(P.h); return { x: P.x + (m[0] * c - m[1] * s) * K, y: P.y + (m[0] * s + m[1] * c) * K, z: V25.on ? POD25.JET + m[2] * K : 0 }; }
 function gsShipStep(q, dt) {
   const N = GSN.ship; q.t += dt; q.fireT -= dt;
-  if (!q.out && q.t > N.come + N.T) { q.out = true; msg('Lookout leaving', '#9fb6c8'); AU.play('jet', -1, q.x, q.y); }
+  if (!q.out && q.t > N.come + N.T) { q.out = true; AU.play('jet', -1, q.x, q.y); }
   if (q.t > N.come + N.T + 2.2) return false;
   if (q.out || q.fireT > 0) return true;
   const a = gsShipPick(q); if (!a) { q.fireT = 0.15; return true; }
@@ -162,7 +162,7 @@ function gsShellStep(s, dt) {
 /* ---------- Sweepline ---------- */
 function gsBeam(b) {
   GS.beams.length = 0; GS.beams.push({ x: b.x, y: b.y, t: 0, k: tgtMul(), lx: b.x, ly: b.y, tick: 0 });
-  msg('Sweepline live: steer it with your cursor', '#ff8a6a'); AU.play('laserup', 0, b.x, b.y);
+  AU.play('laserup', 0, b.x, b.y);
 }
 function gsCursor() { const m = V25.on ? s2wGround(mouse.sx, mouse.sy, 0) : screenToWorld(mouse.sx, mouse.sy); return m; }
 function gsBeamStep(q, dt) {

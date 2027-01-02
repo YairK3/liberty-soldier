@@ -267,7 +267,7 @@ try {
     check(r.fit && r.saved, 'it fits unlocked parts, refuses locked ones and saves');
     await deploy(page);
     await page.waitForTimeout(400);
-    check(await page.evaluate(() => G.player.weapons[0].def.mag === 21 && G.player.weapons[0].def.noise === 190 && document.querySelectorAll('#wSil .att-tag svg').length === 2), 'the mission starts with the fitted rifle and the HUD shows its parts');
+    check(await page.evaluate(() => G.player.weapons[0].def.mag === 21 && G.player.weapons[0].def.noise === 190 && attHeld().length === 2), 'the mission starts with the fitted rifle and the HUD shows its parts');
     await page.close();
   }
 
@@ -444,7 +444,7 @@ try {
     await lvl(pick.evac);
     await page.evaluate(() => { const E = G.world.evac; G.aliens.length = 0; __g.tp(E.con.x, E.con.y + 12); interact(); const P = G.termPanel; if (P) for (const ch of P.t.code) termArrow(ch); });
     await page.waitForFunction(() => G.world.evac.cols.length > 0, null, { timeout: 30000 }).catch(() => {});
-    check(await page.evaluate(() => G.world.evac.open && G.world.evac.cols.length > 0 && /EVACUATE/.test(document.getElementById('objectives').textContent)), 'typing the shelter code opens it and colonists run out');
+    check(await page.evaluate(() => G.world.evac.open && G.world.evac.cols.length > 0 && /COLONISTS|SHELTER|DOOR/.test(document.getElementById('objectives').textContent)), 'typing the shelter code opens it and colonists run out');
     await page.close();
   }
 
@@ -531,7 +531,7 @@ try {
     const b = await page.evaluate(() => ({ lvl: SAVE.level, main: G.world.main, colo: G.world.colo && G.world.colo.kind, boss: !!(G.world.colo && G.world.colo.boss) }));
     check(b.lvl === 11 && b.main === 'boss' && b.colo === 'worm' && b.boss, 'the Swarm front ends on a Diapason boss world (' + JSON.stringify(b) + ')');
     await deploy(page);
-    const f = await page.evaluate(() => { const o = { n: G.colossi.length, card: /KILL THE DIAPASON/.test(document.getElementById('objectives').innerText) }; coloDown(G.colossi[0], 1, 0); checkObjectives(); o.done = mainDone() && G.phase === 'exfil'; __g.god(); G.result = 'win'; endMission(); o.path = G.warRes && G.warRes.pathDone; o.next = SAVE.level; return o; });
+    const f = await page.evaluate(() => { const o = { n: G.colossi.length, card: /FIND THE BOSS/.test(document.getElementById("objectives").innerText), row: document.getElementById("objectives").innerText }; coloDown(G.colossi[0], 1, 0); checkObjectives(); o.done = mainDone() && G.phase === 'exfil'; __g.god(); G.result = 'win'; endMission(); o.path = G.warRes && G.warRes.pathDone; o.next = SAVE.level; return o; });
     check(f.n === 1 && f.card && f.done && f.path && f.next === 2, 'killing the boss finishes the front and sends you to the other one (' + JSON.stringify(f) + ')');
     await page.close();
   }
@@ -544,13 +544,11 @@ try {
     await deploy(page);
     const r = await page.evaluate(async () => {
       __g.god(); G.hz = null; const p = G.player, o = {};
-      o.card = /NIGHT/.test(document.getElementById('objectives').textContent);
       CM.ready = null; openMenu(); for (const k of CALLIN_BY_ID.flare.code) menuArrow(k); o.ready = CM.ready && CM.ready.id === 'flare'; closeMenu(); CM.ready = null;
       launchFlare(p.x + 100, p.y); await new Promise(res => setTimeout(res, 2500)); o.lit = FLARES.length === 1 && flareLit(p.x + 100, p.y) > 0;
       SAVE.gfx = 'low'; await new Promise(res => setTimeout(res, 800)); SAVE.gfx = 'high';
       return o;
     });
-    check(r.card, 'the HUD shows the time-of-day card');
     check(r.ready, 'the Lantern Flare code readies a beacon');
     check(r.lit, 'a flare climbs, pops and lights the ground; low graphics draws without errors');
     await page.close();
@@ -562,14 +560,13 @@ try {
     await deploy(page);
     const r = await page.evaluate(async () => {
       __g.god(); G.hz = null; const p = G.player, o = {};
-      o.hud = /CODA/.test(document.getElementById('mission').textContent);
       for (let i = 0; i < 10; i++) { const a = spawnAlien(CODA_TYPES[i % 5], p.x + Math.cos(i) * 300, p.y + Math.sin(i) * 300, true, true); if (a) a.emerge = 0; }
       startBreach(p.x + 400, p.y + 100, 10);
       await new Promise(res => setTimeout(res, 2500)); SAVE.gfx = 'low'; await new Promise(res => setTimeout(res, 800)); SAVE.gfx = 'high';
       o.units = G.aliens.some(a => a.d.coda) && G.aliens.every(a => a.d.coda || a.colo); o.spires = G.world.nests.every(n => n.spire);
       return o;
     });
-    check(r.hud && r.units && r.spires, 'a Coda firefight with a rift draws without errors on high and low graphics');
+    check(r.units && r.spires, 'a Coda firefight with a rift draws without errors on high and low graphics');
     await page.evaluate(() => { window.__faction = null; CODA_ON = false; });
     await page.close();
   }

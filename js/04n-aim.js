@@ -191,12 +191,8 @@ function aimAmmo(x, y, R, p, wp) {
   const d = wp.def, bl = R - 22; if (d.w2 && w2Cross(x, y, bl, p, wp) || d.cross && d.cross(x, y, bl, p, wp)) return; // charge, heat or clip ring (04e-weapons2)
   if (!(d.mag > 1 || p.reloadT > 0)) return;
   const a0 = Math.PI * 0.38, span = Math.PI * 0.76, rel = p.reloadT > 0, f = rel ? 1 - p.reloadT / (p.reloadMax || d.reload) : wp.ammo / d.mag;
-  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke();
+  ctx.strokeStyle = !rel && wp.ammo === 0 ? 'rgba(255,60,45,.8)' : 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke(); // all red: empty
   if (f > 0) { ctx.strokeStyle = rel ? '#ffd23c' : f <= 0.25 ? '#ff5a4a' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R, a0, a0 - span * clamp(f, 0, 1), true); ctx.stroke(); }
-  if (!rel && wp.ammo === 0) {
-    const s = wp.mags > 0 ? 'RELOAD [' + controlLabel('KeyR') + ']' : 'NO AMMO';
-    ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(s, x, y + 40 + bl); ctx.fillStyle = '#ff5a4a'; ctx.fillText(s, x, y + 40 + bl);
-  }
 }
 function aimDrawMarks(x, y, R) {
   let kind = null; for (const q in AIM_COL) if (AIM_MARK[q].t > 0) kind = q; // in order of strength
