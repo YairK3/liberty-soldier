@@ -358,13 +358,6 @@ function w2Cross(x, y, bl, p, wp) {
 }
 function w2StageName(w) { const s = w.plan[w.stage], nc = w.plan.filter(q => q === 'clip').length, i = w.plan.slice(0, w.stage + 1).filter(q => q === 'clip').length; return s === 'bolt' ? 'BOLT' : nc > 1 ? 'CLIP ' + i + '/' + nc : 'CLIP'; }
 
-/* ---------- weapon numbers (10-hud weaponStats) ---------- */
-function w2Stats(d) {
-  if (d.w2 === 'charge') return [['Damage', d.dmg + ' · pierces', Math.min(1, Math.sqrt(d.dmg / 450))], ['Fire rate', d.charge + ' s charge', 0.25], ['Ammo', 'None · cools ' + d.cool + ' s', 1], ['Range', Math.round(d.range / 10) + ' m', Math.min(1, d.range / 1000)], ['Armour pen', 'Anti-tank', 1]];
-  if (d.w2 === 'tube') return [['Damage', (d.impact + d.blast.dmg) + ' (direct hit)', 1], ['Fire rate', 'One shot', 0.1], ['Ammo', d.stock + ' tubes per pod', 0.2], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', 'Anti-tank (direct hit)', 1]];
-  if (d.w2 === 'clip') return [['Damage', d.impact + ' + flak ' + d.blast.dmg, Math.min(1, Math.sqrt((d.impact + d.blast.dmg) / 450))], ['Fire rate', shotRate(d) + '/min', Math.min(1, 1 / d.rate / 15)], ['Magazine', d.mag + ' · ' + d.mags + ' clips of ' + d.clip, 0.1], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', PEN_NAME[d.pen], d.pen / 4]];
-  return [['Damage', d.dmg + '→' + d.dmgMax + '/s on one bug', Math.min(1, Math.sqrt(d.dmgMax / 450))], ['Fire rate', 'Continuous', 1], ['Heat', d.heatT + ' s · ' + d.mags + ' spare sinks', 0.35], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', PEN_NAME[d.pen], d.pen / 4]];
-}
 
 /* ---------- icons (merged into ICON and WSIL by 10-hud) ---------- */
 const W2_ICON = {

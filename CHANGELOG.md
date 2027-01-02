@@ -1,5 +1,15 @@
 # Changelog
 
+## 2027-01-02 · Clean menus
+- All menus are rebuilt: one bar with Mission, Loadout, Armory, Ship and Settings, and one Deploy button that works from every screen. Nothing needs more than two steps.
+- Descriptions, tooltips, key hints, story texts, counters and side panels are gone. What is left is pictures, names, prices and the numbers you choose by.
+- The mission screen is the war map itself. Click a planet, press Deploy.
+- Stratagems and boosters are unlocked where you equip them. The ship screen only upgrades the ship.
+- Settings are one list in four tabs, the same in a mission and on the ship.
+- Pause has four buttons. Results show the medal, four numbers and your rank, and are done in two seconds.
+- Removed: the guide, kit check, pinned goal, commendations screen (the samples are still paid), weapon configs, presets and compare table.
+- A first launch asks for the difficulty and goes straight into the training.
+
 ## 2026-12-29 · The missions
 - Each of the 12 missions now has its own name, objective, pace and ending. Only as many nests have to go as the mission says; the rest are optional.
 - New mission 4, The Long Haul: escort a crawling hauler through roadblocks, ambushes and a toll gate, man its gun cart, and light up a dead lighthouse that burns everything around it.

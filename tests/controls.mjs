@@ -240,7 +240,6 @@ try {
     await page.waitForFunction(()=>!PAD_INPUT.last);
   };
   await padTap(9);assert.ok(await run(()=>G.state==='pause'));
-  await run(()=>{window.openSettings||=()=>{const d=document.createElement('dialog');d.onclose=()=>d.remove();document.body.append(d);d.showModal();};});
   assert.equal(await run(()=>document.activeElement.id),'resumeBtn');
   await padTap(13);
   assert.equal(await run(()=>document.activeElement.id),'setBtn');
@@ -249,7 +248,7 @@ try {
   await padTap(9);assert.ok(await run(()=>G.state==='play'));
   await run(()=>delete navigator.getGamepads);
   console.log('Polled simulated gamepad pause, settings navigation, select, cancel and resume passed');
-  await key('Escape'); await run(()=>openControls()); await page.click('#controlReset');
+  await key('Escape'); await run(()=>openSettings('controls')); await page.click('#controlReset');
   assert.ok(await run(()=>SAVE.controls.bind.KeyE==='KeyE'&&SAVE.controls.bind.KeyV==='KeyV'));
   await key('Escape'); await page.click('#resumeBtn');
   assert.ok(await run(()=>G.state==='play'));

@@ -18,6 +18,7 @@ try {
   assert(ready.includes(origin));
   browser=await chromium.launch();
   const page=await browser.newPage({viewport:{width:1280,height:720}});
+  page.setDefaultTimeout(120000); // the first drop bakes a whole planet, slow without a graphics card
   const mistakes=[], assets=new Set();
   page.on('pageerror',e=>mistakes.push(e.message));
   page.on('response',r=>{if(r.status()>=400)mistakes.push([r.status(),r.url()]);else assets.add(r.url());});
@@ -31,8 +32,10 @@ try {
   await page.waitForFunction(()=>!document.getElementById('loading'),null,{timeout:90000});
   // a first launch asks for a difficulty; one click on it drops into the training
   const leave=async()=>{ await page.keyboard.press('Escape'); await page.click('#quitBtn'); if(await page.evaluate(()=>G.state!=='menu')) await page.click('#quitBtn'); };
+  const t0=Date.now();
   await page.click('#diffPick [data-dd="1"]');
   await page.waitForFunction(()=>G.state==='play'&&!!G.tut);
+  console.log('first drop after',Date.now()-t0,'ms');
   assert.equal(await page.evaluate(()=>SAVE.diffSet&&SAVE.difficulty),1);
   await leave();
   await page.waitForFunction(()=>G.state==='menu');

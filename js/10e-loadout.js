@@ -100,7 +100,7 @@ function loInfoHtml(id) {
   const c = CALLIN_BY_ID[id], boost = loIsBoost(id), cost = loCost(id), st = boost ? null : loStats(c);
   return '<h2>' + loName(id) + '</h2>' + (LO_LINE[id] ? '<p>' + LO_LINE[id] + '</p>' : '') +
     (boost ? '' : '<div class="slo-code" role="img" aria-label="Code: ' + [...c.code].map(k => ({ U: 'up', D: 'down', L: 'left', R: 'right' })[k]).join(', ') + '">' + arrowGlyphs(c.code, { size: 30 }) + '</div>' +
-      '<div class="slo-stats"><span aria-label="Cooldown ' + st.cd + ' seconds">' + LO_ICO.cd + st.cd + ' s</span>' + (st.uses ? '<span aria-label="' + st.uses + ' uses">' + LO_ICO.uses + st.uses + '</span>' : '') + '</div>' +
+      '<div class="slo-stats"><span aria-label="Cooldown ' + st.cd + ' seconds">' + LO_ICO.cd + st.cd + 's</span>' + (st.uses ? '<span aria-label="' + st.uses + ' uses">' + LO_ICO.uses + st.uses + '</span>' : '') + '</div>' +
       vehOptHtml(id)) + // a vehicle's weapon choice (13-vehicles)
     (cost ? '<button class="slo-buy' + (TERM.afford(cost) ? '' : ' poor') + '" id="loBuy" data-buy="' + id + '" data-nav data-ring="off" aria-label="Unlock for ' + loPriceLabel(cost) + '"><b>UNLOCK</b>' + loPrice(cost) + '</button>' : '');
 }

@@ -184,18 +184,6 @@ const missionLevel = () => (G.daily ? dailyLevel(dayKey()) : SAVE.level); // the
 function isRookie() { return !SAVE.wins && (SAVE.best || 1) <= 1 && !(SAVE.samples && (SAVE.samples.c || SAVE.samples.r)); }
 /* the menus live in the frame (10d-term.js) */
 function showStart(partial) { TERM.open(partial); }
-const PEN_NAME = ['None', 'Light', 'Medium', 'Heavy', 'Anti-tank'];
-function weaponStats(d) {
-  if (d.w2) return w2Stats(d);
-  const shot = d.blast ? d.blast.dmg + (d.impact || 0) : d.dmg * (d.pellets || 1);
-  return [
-    ['Damage', shot + (d.pellets ? ' (' + d.pellets + '×' + d.dmg + ')' : d.arc ? ' ×' + d.arc.chain + ' bugs' : ''), Math.min(1, Math.sqrt(shot / 450))],
-    ['Fire rate', shotRate(d) + '/min', Math.min(1, 1 / d.rate / 15)],
-    ['Magazine', d.mag + ' · ' + d.mags + ' spare', Math.min(1, d.mag / 100)],
-    ['Range', Math.round(d.range / 10) + ' m', d.range / 1000],
-    ['Armour pen', d.pen == null ? 'Ignores armour' : d.impact ? 'Anti-tank (direct hit)' : PEN_NAME[d.blast ? (d.blast.r < 60 ? 3 : d.blast.r < 100 ? 4 : 5) : d.pen], d.pen == null || d.impact ? 1 : (d.blast ? (d.blast.r < 60 ? 3 : 4) : d.pen) / 4],
-  ];
-}
 function tutDue() { return !SAVE.tutDone && !SAVE.wins && !DEV; } // the tutorial plays by itself on the first drop only
 function deploy() {
   G.briefTab = 'mission'; // the next visit to the menus starts at MISSION

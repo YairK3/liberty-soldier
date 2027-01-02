@@ -765,7 +765,6 @@ try {
       out.codes = ids.every(id => { const c = CALLIN_BY_ID[id]; return c && c.kind === 'pod' && WEAPONS[c.pod] && ICON[c.icon] && WSIL[c.pod] && UNLOCK_COST[id] && CALLINS.every(o => o === c || (!o.code.startsWith(c.code) && !c.code.startsWith(o.code))); });
       out.unique = new Set(CALLINS.map(c => c.code)).size === CALLINS.length;
       out.sounds = ['chargefire', 'tube', 'acannon', 'acclip', 'acbolt', 'sinkout', 'sinkin', 'vent', 'tubedrop', 'chargeready'].every(n => AU.names().includes(n));
-      out.preview = ids.every(id => weaponStats(WEAPONS[id]).length === 5 && weaponPreviewHtml(id, false).includes('wp-stats'));
       // charge: let go early winds down, let go at full fires, overcharge fires by itself, then a cool-down blocks it
       const d = WEAPONS.ccannon, w = makeWeapon('ccannon');
       for (let i = 0; i < 30; i++) chargeStep(w, d, 0.02, true); const mid = w.charge;
@@ -819,7 +818,7 @@ try {
       return out;
     });
     check(r.codes && r.unique, 'the 4 new support weapons have unique codes that are no prefix of any other, icons and costs');
-    check(r.sounds && r.preview, 'they have sounds and loadout previews');
+    check(r.sounds, "they have sounds");
     check(r.early && r.fullHold && r.release, 'charge cannon: an early release winds down, a full release fires');
     check(r.over, 'charge cannon: holding past full fires by itself');
     check(r.coolBlocks && r.trigger && r.cooled, 'charge cannon: trigger path fires a piercing shot, then cools down');
