@@ -358,52 +358,12 @@ function w2Cross(x, y, bl, p, wp) {
 }
 function w2StageName(w) { const s = w.plan[w.stage], nc = w.plan.filter(q => q === 'clip').length, i = w.plan.slice(0, w.stage + 1).filter(q => q === 'clip').length; return s === 'bolt' ? 'BOLT' : nc > 1 ? 'CLIP ' + i + '/' + nc : 'CLIP'; }
 
-/* ---------- loadout previews (10-hud weaponStats / startWeaponDemo) ---------- */
+/* ---------- weapon numbers (10-hud weaponStats) ---------- */
 function w2Stats(d) {
   if (d.w2 === 'charge') return [['Damage', d.dmg + ' · pierces', Math.min(1, Math.sqrt(d.dmg / 450))], ['Fire rate', d.charge + ' s charge', 0.25], ['Ammo', 'None · cools ' + d.cool + ' s', 1], ['Range', Math.round(d.range / 10) + ' m', Math.min(1, d.range / 1000)], ['Armour pen', 'Anti-tank', 1]];
   if (d.w2 === 'tube') return [['Damage', (d.impact + d.blast.dmg) + ' (direct hit)', 1], ['Fire rate', 'One shot', 0.1], ['Ammo', d.stock + ' tubes per pod', 0.2], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', 'Anti-tank (direct hit)', 1]];
   if (d.w2 === 'clip') return [['Damage', d.impact + ' + flak ' + d.blast.dmg, Math.min(1, Math.sqrt((d.impact + d.blast.dmg) / 450))], ['Fire rate', shotRate(d) + '/min', Math.min(1, 1 / d.rate / 15)], ['Magazine', d.mag + ' · ' + d.mags + ' clips of ' + d.clip, 0.1], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', PEN_NAME[d.pen], d.pen / 4]];
   return [['Damage', d.dmg + '→' + d.dmgMax + '/s on one bug', Math.min(1, Math.sqrt(d.dmgMax / 450))], ['Fire rate', 'Continuous', 1], ['Heat', d.heatT + ' s · ' + d.mags + ' spare sinks', 0.35], ['Range', Math.round(d.range / 10) + ' m', d.range / 1000], ['Armour pen', PEN_NAME[d.pen], d.pen / 4]];
-}
-/* each new weapon gets its own little demo loop at the same three dummy bugs */
-function startW2Demo(cv, id, run) {
-  const g = cv.getContext('2d'), d = WEAPONS[id], W = cv.width, H = cv.height, my = H / 2, X0 = 10;
-  const bugs = [[W * 0.62, my - 14], [W * 0.78, my + 12], [W * 0.92, my - 4]].map((q, i) => ({ x: q[0], y: q[1], hx: q[0], r: 10, ang: Math.PI, type: ['skitter', 'spitter', 'hunter'][i], emerge: 0, flash: 0, burn: 0, slow: 0, leg: i, state: 0, kx: 0 }));
-  if (id === 'tube' || id === 'acannon') bugs[1].type = 'brute', bugs[1].r = 18;
-  const hit = (b, k) => { b.flash = 0.08; b.kx = Math.min(12, b.kx + k); };
-  let t = 0, last = 0; const shots = [], fx = [];
-  const loop = now => {
-    if (!cv.isConnected || run !== WP_DEMO) return;
-    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0); last = now; t += dt;
-    g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(0, my - 1, W, 2);
-    for (const b of bugs) { b.flash -= dt; b.burn -= dt; b.kx *= Math.pow(0.02, dt); b.leg += dt * 0.35; b.x = b.hx + b.kx; }
-    withCtx(g, () => { for (const b of bugs) drawAlien(b); });
-    g.globalCompositeOperation = 'lighter';
-    if (id === 'ccannon') { // 1.2 s charge, a bolt through all three, then a short cool-down bar
-      const c = t % 3.2;
-      if (c < 1.2) { const k = c / 1.2; g.strokeStyle = 'rgba(140,230,255,.9)'; g.lineWidth = 2; g.beginPath(); g.arc(X0, my, 12, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke(); g.fillStyle = 'rgba(200,245,255,.9)'; g.beginPath(); g.arc(X0, my, 2 + 5 * k, 0, TAU); g.fill(); }
-      else if (c < 1.55) { const f = 1 - (c - 1.2) / 0.35; g.strokeStyle = 'rgba(90,200,255,' + 0.5 * f + ')'; g.lineWidth = 10 * f + 2; g.beginPath(); g.moveTo(X0, my); g.lineTo(W, my); g.stroke(); g.strokeStyle = 'rgba(240,252,255,' + f + ')'; g.lineWidth = 3 * f + 1; g.stroke(); if (c - dt < 1.2) for (const b of bugs) hit(b, 10); }
-      else { g.fillStyle = 'rgba(255,140,70,.6)'; g.fillRect(X0 - 6, my + 18, 30 * (c - 1.55) / 1.65, 3); }
-    } else if (id === 'beam') { // a beam on the first bug, getting hotter, then a vent
-      const c = t % 3.4, on = c < 2.4, b = bugs[0];
-      if (on) { const k = Math.min(1, c / 1.4), fl = 0.8 + 0.2 * Math.random(); g.strokeStyle = 'rgba(255,90,40,' + 0.4 * fl + ')'; g.lineWidth = 6 + 4 * k; g.beginPath(); g.moveTo(X0, my); g.lineTo(b.x - 8, b.y); g.stroke(); g.strokeStyle = 'rgba(255,' + (170 + 70 * k | 0) + ',' + (90 + 140 * k | 0) + ',' + fl + ')'; g.lineWidth = 2; g.stroke(); if (Math.random() < dt * 10) hit(b, 1); b.burn = 0.2; }
-      else for (let i = 0; i < 2; i++) { g.fillStyle = 'rgba(220,220,230,.25)'; g.beginPath(); g.arc(X0 + 8 + Math.random() * 10, my - 6 - Math.random() * 14, 3 + Math.random() * 3, 0, TAU); g.fill(); }
-      g.fillStyle = c < 2.4 ? 'rgba(255,' + (200 - 150 * c / 2.4 | 0) + ',60,.7)' : 'rgba(255,140,70,.5)'; g.fillRect(X0 - 6, my + 18, 30 * (on ? c / 2.4 : 1 - (c - 2.4)), 3);
-    } else { // tube: one rocket at the brute; autocannon: five flak shells, then a clip goes in
-      const per = id === 'tube' ? 2.2 : 0.32, n = id === 'tube' ? 1 : 5, cyc = id === 'tube' ? 2.2 : 5 * 0.32 + 1.3, c = t % cyc, k = Math.floor(c / per);
-      if (k < n && Math.floor((c - dt) / per) !== k || (c < dt)) { shots.push({ x: X0, y: my, tx: bugs[1].x, ty: bugs[1].y + (Math.random() - 0.5) * 8 }); fx.push({ flash: 1, t: 0.06 }); if (id === 'tube') fx.push({ tube: 1, t: 0.8 }); }
-      if (id === 'acannon' && c > 5 * 0.32) { g.fillStyle = 'rgba(255,210,60,.7)'; g.fillRect(X0 - 6, my + 18, 30 * (c - 1.6) / 1.3, 3); }
-    }
-    for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]; s.x += (id === 'tube' ? 480 : 900) * dt; g.fillStyle = id === 'tube' ? '#ffb070' : '#ffd890'; g.beginPath(); g.arc(s.x, s.y, id === 'tube' ? 3.5 : 2.5, 0, TAU); g.fill(); if (s.x >= s.tx - 14) { fx.push({ boom: 1, x: s.x, y: s.ty, r: id === 'tube' ? 30 : 14, t: 0.35 }); for (const b of bugs) if (Math.abs(b.x - s.x) < (id === 'tube' ? 40 : 22)) hit(b, id === 'tube' ? 10 : 4); shots.splice(i, 1); } }
-    for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t -= dt; if (f.t <= 0) { fx.splice(i, 1); continue; }
-      if (f.flash) { g.fillStyle = 'rgba(255,220,140,.8)'; g.beginPath(); g.arc(X0, my, 6, 0, TAU); g.fill(); }
-      else if (f.boom) { g.fillStyle = 'rgba(255,150,60,' + f.t * 2 + ')'; g.beginPath(); g.arc(f.x, f.y, f.r * (1 - f.t), 0, TAU); g.fill(); }
-      else if (f.tube) { g.globalCompositeOperation = 'source-over'; const q = 0.8 - f.t; g.save(); g.translate(X0 + 4 - q * 30, my + q * 40 - 60 * q * (0.8 - q)); g.rotate(q * 8); g.fillStyle = '#5e6c44'; g.fillRect(-10, -2.5, 20, 5); g.restore(); g.globalCompositeOperation = 'lighter'; }
-    }
-    g.globalCompositeOperation = 'source-over';
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
 }
 
 /* ---------- icons (merged into ICON and WSIL by 10-hud) ---------- */
