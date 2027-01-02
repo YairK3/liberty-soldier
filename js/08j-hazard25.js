@@ -1,6 +1,6 @@
 /* 2.5D hazards: fire whirls and cryo geysers as standing columns of the fx25 particles (08f), with real height, light and shadow.
    The rules stay in 06e-terrain; this only looks. haz25Update from g25Update, haz25Lights from g25Light. While g25On(), 06e draws neither
-   its flat whirls and jets nor their flat lights and particles; the geyser's warning ring stays, it lies on the ground.
+   its flat whirls and jets nor their flat lights and particles; the geyser's danger glow on the ground stays.
 
    A whirl is carried by "orbs": particles whose place is an angle and a height round a moving middle (fx25Update reads q.orb), so the whole
    column leans and follows when it wanders. */

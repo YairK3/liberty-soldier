@@ -400,15 +400,11 @@ function drawObjectives(vis) {
   const w = G.world, p = G.player, t = G.t;
   ctx.textAlign = 'center'; ctx.font = '700 11px "Barlow Condensed", sans-serif';
   if (w.sabotage) drawCircuit(w.sabotage, vis);
-  if (w.gen && vis(w.gen.x, w.gen.y, 160)) v25Put(drawGenerator, w.gen);
+  if (w.gen && vis(w.gen.x, w.gen.y, 160)) { const g = w.gen; if (g.active && !g.done && g.inside) groundGlow(g.x, g.y, 150, '79,195,255', 0.13); v25Put(drawGenerator, g); }
   if (w.cells) for (const c of w.cells) if (!c.carried && !c.delivered && vis(c.x, c.y, 30)) {
     if (V25.on) { v25Put(drawCore25, c); continue; } // 07p-mission25
     if (!paintCell(c.x, c.y, 1)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(c.x + 3, c.y + 7, 10, 5, 0, 0, TAU); ctx.fill();
     drawCell(c.x, c.y, 1); }
-    wLabel(c.dropped ? 'RECOVER CORE' : 'WARDEN CORE', c.x, c.y - 18, '#5affc8');
-  }
-  if (G.alpha && G.alpha.hp > 0 && !G.alpha.boss && vis(G.alpha.x, G.alpha.y, 80)) { // a red ring marks the alpha
-    const a = G.alpha; ctx.strokeStyle = 'rgba(255,60,30,' + (0.45 + 0.25 * Math.sin(t * 4)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y + v25Flat(a.x, a.y), a.r + 12, 0, TAU); ctx.stroke();
   }
   const cl = w.clutch;
   if (cl && vis(cl.x, cl.y, 90)) {
@@ -425,9 +421,9 @@ function drawObjectives(vis) {
       ctx.fillStyle = 'rgba(170,230,80,' + (0.35 + 0.25 * Math.sin(t * 4 + e.ph)) + ')'; ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r * 0.45 * s, e.r * 0.6 * s, e.ph, 0, TAU); ctx.fill();
       if (e.flash > 0) e.flash -= 1 / 60;
     }
-    if (!b25 && !cl.done && !cl.hatched && d2(p.x, p.y, cl.x, cl.y) < 300 * 300) { wLabel('TOLLMEN BROOD FARM', cl.x, cl.y - 62, '#c8ff6a'); }
   }
   const po = w.post;
+  if (po && po.planting && !po.done) groundGlow(po.x, po.y, 50, '159,208,255', 0.14); // stay this close
   if (V25.on && po && vis(po.x, po.y, 60)) v25Put(drawPost25, po); // 07p-mission25
   else if (po && vis(po.x, po.y, 60)) {
     const pp = paintPost(po); if (!pp) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(po.x + 3, po.y + 5, 12, 5, 0, 0, TAU); ctx.fill(); }
@@ -436,9 +432,7 @@ function drawObjectives(vis) {
       ctx.fillStyle = Math.sin(t * 6) > 0 ? '#9fd0ff' : '#2a4a6a'; ctx.beginPath(); ctx.arc(po.x, po.y - 30, 2, 0, TAU); ctx.fill();
     } else { // the case on the ground
       if (!pp) { ctx.fillStyle = '#2c3238'; ctx.fillRect(po.x - 11, po.y - 6, 22, 12); ctx.fillStyle = '#9fd0ff'; ctx.fillRect(po.x - 11, po.y - 1, 22, 2); }
-      if (po.planting) { ctx.strokeStyle = '#9fd0ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(po.x, po.y, 26, -Math.PI / 2, -Math.PI / 2 + po.prog * TAU); ctx.stroke(); }
-      const dd = d2(p.x, p.y, po.x, po.y);
-      if (dd < 120 * 120) { wLabel(po.planting ? 'PLANTING… STAY HIDDEN' : dd < 40 * 40 ? usePrompt() + ' PLANT LISTENING POST' : 'LISTENING POST', po.x, po.y - 16, '#9fd0ff'); }
+      if (!po.planting && d2(p.x, p.y, po.x, po.y) < 40 * 40) wPrompt(po.x, po.y - 16);
     }
   }
   if (w.roost && vis(w.roost.x, w.roost.y - 60, 160)) v25Put(drawRoost, w.roost);
@@ -457,10 +451,7 @@ function drawCell(x, y, s) {
 }
 function drawGenerator(g) {
   if (V25.on && pl25Hook(pl25Relay, g)) return; // 2.5D (07p-mission25)
-  const t = G.t, col = g.done ? '80,220,140' : '79,195,255', radius = g.active && !g.done ? 150 : g.r;
-  ctx.strokeStyle = 'rgba(' + col + ',.35)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 20;
-  ctx.beginPath(); ctx.arc(g.x, g.y, radius, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-  if (g.active && !g.done) { ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(g.x, g.y, radius + 8, -Math.PI / 2, -Math.PI / 2 + g.spin * TAU); ctx.stroke(); }
+  const t = G.t, col = g.done ? '80,220,140' : '79,195,255';
   if (paintGenerator(g)) return;
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(g.x + 5, g.y + 8, 40, 26, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = '#4c463c'; ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + Math.PI / 8; ctx.lineTo(g.x + Math.cos(a) * 34, g.y + Math.sin(a) * 28); } ctx.closePath(); ctx.fill();
@@ -475,7 +466,6 @@ function drawGenerator(g) {
     ctx.fillStyle = '#15191d'; ctx.fillRect(sx - 5, sy - 4, 10, 8);
     if (k < g.cells) { ctx.fillStyle = '#5affc8'; ctx.fillRect(sx - 3, sy - 2, 6, 4); }
   }
-  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) { wLabel(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40, 'rgb(' + col + ')'); }
 }
 /* lights for renderLighting (08-fx): L = light map, E = glow map */
 function objLights(L, E) {
@@ -599,6 +589,4 @@ function drawRoost(ro) {
   ctx.fillStyle = 'rgba(40,20,10,.75)'; // far-off Descants wheeling high above the crown
   for (let k = 0; k < 6; k++) { const a = t * (0.8 + k * 0.07) + k * 1.05 + ro.ph, rr = 70 + (k % 3) * 22, x = cx + Math.cos(a) * rr, y = cy - 30 + Math.sin(a) * rr * 0.45, w = 5 + Math.abs(Math.sin(t * 14 + k)) * 3;
     ctx.beginPath(); ctx.moveTo(x - w, y - 2); ctx.quadraticCurveTo(x - w * 0.4, y - 3, x, y + 1); ctx.quadraticCurveTo(x + w * 0.4, y - 3, x + w, y - 2); ctx.quadraticCurveTo(x, y + 0.5, x - w, y - 2); ctx.fill(); }
-  if (ro.hp < ro.max) bar(ro.x, ro.y - H - 30, 70, ro.hp / ro.max, '#ff8a5a');
-  if (d2(G.player.x, G.player.y, ro.x, ro.y) < 700 * 700) { wLabel('BELFRY', ro.x, ro.y - H - 38, '#ff8a5a'); }
 }

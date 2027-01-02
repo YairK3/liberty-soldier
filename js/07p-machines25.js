@@ -4,7 +4,7 @@
 const MC25_ON = () => P25.on && PL25.ready && paintOn();
 const MC25_ROT = { x: 0, y: 0 };
 function mc25Rot(a, x, y) { const c = Math.cos(a), s = Math.sin(a); MC25_ROT.x = x * c - y * s; MC25_ROT.y = x * s + y * c; return MC25_ROT; } // shared object
-/* world-y shift for a flat light or label that belongs z above the ground at x, y; 0 in the top-down view */
+/* world-y shift for a flat light or key prompt that belongs z above the ground at x, y; 0 in the top-down view */
 function mc25Up(x, y, z) { return V25.on ? v25Lift(groundZ(x, y) + z) : 0; }
 /* muzzle flash of the 2D renderer and of the turrets: along heading a from point m of the part (upright frame) */
 function mc25Flash(a, m, k, len, w) {
@@ -17,8 +17,6 @@ function mc25Laser(mx, my, mz) {
   ctx.strokeStyle = g; ctx.lineWidth = 1.2 / SCALE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
   ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.ellipse(tx, ty, 3.6 / SCALE, 3.6 / SCALE / V25.KY, 0, 0, TAU); ctx.fill();
 }
-function mc25Label(s, x, y) { wLabel(s, x, y, '#bfe8ff'); }
-function mc25Ring(x, y, r) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y + mc25Up(x, y, 0), r, 0, TAU); ctx.stroke(); } // you are here
 
 /* ---------- where the machine you control fires from (g25Muzzle in 08h, pl25ShotZ in 07p-soldier25) ---------- */
 const MC25_M = { x: 0, y: 0, z: 0 };
@@ -45,7 +43,6 @@ function pl25Walker(wk) {
   const dark = wk.doom > 0 || wk.spent > 0, own = mc25Torso(wk), body = dark && own === 'mech-torso' ? 'mech-torsow' : own, hearth = wk.K === HEARTH; if (!pl25Ok(body, 'mech-legs', 'mech-pilot') || hearth && !pl25Ok('veh-hshield')) return false; // new kinds have no wreck sheet
   const P = PL25, t = G.t, dep = wk.deploy > 0 ? 1 - wk.deploy : 1, s = 0.72 + 0.28 * (1 - (1 - dep) * (1 - dep)), mL = P.meta['mech-legs'], mT = P.meta[own];
   const f = wk.mv < 0.25 ? 8 : Math.round((((wk.step % 2) + 2) % 2) * 4) % 8, i = pl25Yaw(wk.torsoA, 32), a = i / 32 * TAU, kick = wk.recC * 1.6 + wk.recR * 2, dx = -Math.cos(a) * kick, dy = -Math.sin(a) * kick;
-  if (wk.pilot && !P.shade) mc25Ring(wk.x, wk.y, 40);
   pl25Begin(wk.x, wk.y, 0); if (!wk.pilot) pl25Fade(wk, wk.x, wk.y, 30, 105);
   P.fl = wk.hitT > 0 ? wk.hitT / 0.12 * 0.45 : 0; pl25Cell('mech-legs', f * 16 + pl25Yaw(wk.legA, 16), 0, 0, 0, null, s);
   P.z = mL.bob[f] * s; P.ga = dark ? (own === 'mech-torso' ? 0.85 : 0.1) : wk.pilot ? 0.9 : 0.5;
@@ -63,12 +60,8 @@ function pl25Walker(wk) {
     }
   }
   pl25End(); if (P.shade) return;
-  if (wk.pilot) { const m = mc25At(wk.x, wk.y, wk.torsoA, mT.muzzle); mc25Laser(m.x, m.y, m.z); return; }
-  if (wk.deploy > 0 || dark) return;
-  const p = G.player; if (p.dead || d2(p.x, p.y, wk.x, wk.y) >= 220 * 220) return; // parked: bars and a prompt when you are close
-  const y = wk.y + mc25Up(wk.x, wk.y, 118); bar(wk.x, y - 8, 44, wk.hp / wk.maxHp, wk.hp < wk.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(wk.x - 22, y - 2, 44, 3); ctx.fillStyle = '#ffd27a'; ctx.fillRect(wk.x - 21, y - 1.5, 42 * clamp(wk.ammo / walkerK(wk).ammo, 0, 1), 2);
-  mc25Label(walkerK(wk).label + (wk.near ? ' ' + usePrompt() + ' BOARD' : ''), wk.x, y - 14);
+  if (wk.pilot) { const m = mc25At(wk.x, wk.y, wk.torsoA, mT.muzzle); mc25Laser(m.x, m.y, m.z); }
+  else if (wk.near) wPrompt(wk.x, wk.y + mc25Up(wk.x, wk.y, 118), 0);
 }
 
 /* ---------- rover (drawRover): body with three steering frames, driver, roof gun on its ring ---------- */
@@ -76,7 +69,6 @@ function pl25Rover(c) {
   if (c.K === SKIFF) return pl25Skiff(c);
   const roof = mc25Roof(c), body = c.hp < c.maxHp * 0.3 ? 'mech-roverw' : 'mech-rover'; if (!pl25Ok(body, roof, 'mech-driver')) return false;
   const P = PL25, dep = c.deploy > 0 ? 1 - c.deploy : 1, s = 0.8 + 0.2 * (1 - (1 - dep) * (1 - dep)), i = pl25Yaw(c.a, 32), a = i / 32 * TAU, g = pl25Yaw(c.gunA, 32), ga = g / 32 * TAU, mR = P.meta['mech-rover'], mG = P.meta[roof];
-  if (c.driver && !P.shade) mc25Ring(c.x, c.y, 44);
   pl25Begin(c.x, c.y, 0); if (!c.driver) pl25Fade(c, c.x, c.y, 30, 48); const fl = P.fl = c.hitT > 0 ? c.hitT / 0.12 * 0.45 : 0;
   P.ga = c.driver ? 0.9 : 0.12; pl25Cell(body, (c.steer < -0.21 ? 0 : c.steer > 0.21 ? 2 : 1) * 32 + i, 0, 0, 0, null, s); if (!P.shade) pl25Wheels(c, i, c.steer < -0.21 ? 0 : c.steer > 0.21 ? 2 : 1, s);
   P.fl = 0; P.ga = 0.85; if (c.driver) pl25Cell('mech-driver', i, 0, 0, 0, armourTrim(), s);
@@ -86,15 +78,13 @@ function pl25Rover(c) {
     ctx.translate(gx, gy * V25.KY); if (c.heat > 0.05 && mG.hot) mc25Heat(ga, mG.hot, c.heat, 2.8, s); if (c.rec > 0.5 && !g25On()) mc25Flash(ga, mG.muzzle, c.rec, 11, 2.4);
   }
   pl25End(); if (P.shade) return;
-  if (c.driver) { const b = mc25Rot(c.a, mG.at[0], 0), m = mc25At(c.x + b.x, c.y + b.y, c.gunA, mG.muzzle); mc25Laser(m.x, m.y, m.z); return; }
-  const p = G.player; if (c.deploy > 0 || p.dead || d2(p.x, p.y, c.x, c.y) >= 220 * 220) return;
-  const y = c.y + mc25Up(c.x, c.y, 62); bar(c.x, y - 6, 40, c.hp / c.maxHp, c.hp < c.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff'); mc25Label(roverK(c).label + (c.near ? ' ' + usePrompt() + ' DRIVE' : ''), c.x, y - 12);
+  if (c.driver) { const b = mc25Rot(c.a, mG.at[0], 0), m = mc25At(c.x + b.x, c.y + b.y, c.gunA, mG.muzzle); mc25Laser(m.x, m.y, m.z); }
+  else if (c.near) wPrompt(c.x, c.y + mc25Up(c.x, c.y, 62), 1);
 }
 /* Kite Skiff (05g-vehicles): three baked banks, the rider over it, floating on skiffZ */
 function pl25Skiff(c) {
   if (!pl25Ok('veh-skiff', 'veh-rider')) return false;
   const P = PL25, dep = c.deploy > 0 ? 1 - c.deploy : 1, s = 0.8 + 0.2 * dep, y32 = pl25Yaw(c.a, 32), a = y32 / 32 * TAU, i = skiffLean(c) * 32 + y32, z = skiffZ(c), M = P.meta['veh-skiff'], low = c.hp < c.maxHp * 0.3;
-  if (c.driver && !P.shade) mc25Ring(c.x, c.y, 40);
   pl25Begin(c.x, c.y, z); if (!c.driver) pl25Fade(c, c.x, c.y, 26, 40);
   P.fl = c.hitT > 0 ? c.hitT / 0.12 * 0.45 : 0; P.ga = c.driver ? (low && Math.sin(G.t * 22) > 0.4 ? 0.25 : 0.95) : 0.15; pl25Cell('veh-skiff', i, 0, 0, 0, null, s);
   if (c.driver) { P.fl = 0; P.ga = 0.85; pl25Cell('veh-rider', i, 0, 0, 0, armourTrim(), s); }
@@ -103,9 +93,8 @@ function pl25Skiff(c) {
     if (c.rec > 0.5 && !g25On()) mc25Flash(a, [M.muzzle[0], M.muzzle[1] * (c.side || 1), M.muzzle[2]], c.rec, 10, 2);
   }
   pl25End(); if (P.shade) return;
-  if (c.driver) { skiffSight(c, mc25Up(c.x, c.y, 13 + z)); return; }
-  const p = G.player; if (c.deploy > 0 || p.dead || d2(p.x, p.y, c.x, c.y) >= 220 * 220) return;
-  const y = c.y + mc25Up(c.x, c.y, 46); bar(c.x, y - 6, 36, c.hp / c.maxHp, low ? '#ff5a3c' : '#4fc3ff'); mc25Label(SKIFF.label + (c.near ? ' ' + usePrompt() + ' RIDE' : ''), c.x, y - 12);
+  if (c.driver) skiffSight(c, mc25Up(c.x, c.y, 13 + z));
+  else if (c.near) wPrompt(c.x, c.y + mc25Up(c.x, c.y, 46), 1);
 }
 /* a hot barrel glows between two points of the gun */
 function mc25Heat(a, m, heat, w, k) {
@@ -117,24 +106,16 @@ function mc25Heat(a, m, heat, w, k) {
 const MC25_TUR = { sentry: ['tur-sentry', 0], mortar: ['tur-mortar', 1], rsentry: ['tur-rsentry', 2] };
 function pl25Turret(t) {
   const T = MC25_TUR[t.type] || MC25_TUR.sentry, n = T[0]; if (!pl25Ok('tur-base', n)) return false;
-  const P = PL25, D = TURRET_DEF[t.type], M = P.meta[n], p = G.player, per = TURRET_PER[t.type] * (hasModule('robotics', 3) ? 0.77 : 1), dur = Math.min(0.07, per * 0.6), kick = clamp((t.fireT - per + dur) / dur, 0, 1);
-  if (!P.shade && (t.ringT > 0 || (!p.dead && d2(p.x, p.y, t.x, t.y) < 60 * 60))) { // range: for a few seconds after landing, and while you stand next to it
-    const al = t.ringT > 0 ? Math.min(1, t.ringT) : 0.7, y = t.y + mc25Up(t.x, t.y, 0);
-    ctx.setLineDash([8, 10]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(120,255,110,' + 0.35 * al + ')'; ctx.beginPath(); ctx.arc(t.x, y, D.range, 0, TAU); ctx.stroke();
-    if (D.minR) { ctx.strokeStyle = 'rgba(255,120,80,' + 0.3 * al + ')'; ctx.beginPath(); ctx.arc(t.x, y, D.minR, 0, TAU); ctx.stroke(); } ctx.setLineDash([]);
-  }
-  const i = pl25Yaw(t.ang, 32), a = i / 32 * TAU, ca = Math.cos(a), sa = Math.sin(a), mor = t.type === 'mortar', rc = kick * M.recoil * (t.type === 'sentry' ? 0.6 : 1), h = mor ? rc * M.dir[0] : rc, on = t.type === 'sentry' || Math.sin(G.t * 4) > 0;
+  const P = PL25, M = P.meta[n], low = turretLow(t), per = TURRET_PER[t.type] * (hasModule('robotics', 3) ? 0.77 : 1), dur = Math.min(0.07, per * 0.6), kick = clamp((t.fireT - per + dur) / dur, 0, 1);
+  const i = pl25Yaw(t.ang, 32), a = i / 32 * TAU, ca = Math.cos(a), sa = Math.sin(a), mor = t.type === 'mortar', rc = kick * M.recoil * (t.type === 'sentry' ? 0.6 : 1), h = mor ? rc * M.dir[0] : rc, on = low ? !turretDim(t) : t.type === 'sentry' || Math.sin(G.t * 4) > 0;
   pl25Begin(t.x, t.y, 0); pl25Fade(t, t.x, t.y, 20, 48); pl25Cell('tur-base', T[1], 0, 0, 0); P.ga = on ? 0.9 : 0.2; pl25Cell(n, i, -ca * h, -sa * h, mor ? -rc * M.dir[2] : 0);
   if (!P.shade) {
-    pl25Lamp(a, M.lamp, mor ? '120,255,90' : t.type === 'rsentry' ? '255,170,90' : '255,70,60', 5, on ? 0.6 : 0.12);
+    pl25Lamp(a, M.lamp, low ? '255,70,50' : mor ? '120,255,90' : t.type === 'rsentry' ? '255,170,90' : '255,70,60', low ? 11 : 5, on ? low ? 1 : 0.6 : 0.12); // nearly out of time or rounds: flashes red
     if (mor) { if (kick > 0.4) { const q = pl25At(a, M.muzzle[0]); ctx.fillStyle = 'rgba(200,200,190,' + kick * 0.5 + ')'; ctx.beginPath(); ctx.arc(q.x, q.y - 6, 6 + (1 - kick) * 8, 0, TAU); ctx.fill(); } }
     else if (t.type === 'rsentry') { if (kick > 0.3) for (const m of M.exhaust) pl25Lamp(a, m, '255,170,80', 14, kick * 0.9); }
     else mc25Flash(a, M.muzzle[t.ammo & 1], kick, 12, 2.6);
   }
-  pl25End(); if (P.shade) return;
-  const low = (t.life < 5 || t.ammo <= Math.ceil(t.maxAmmo * 0.1)) && Math.sin(G.t * 14) > 0, y = t.y + mc25Up(t.x, t.y, 74); // ammo over time left; blinks near the end
-  bar(t.x, y - 6, 34, t.ammo / t.maxAmmo, low ? '#ff5a3c' : mor ? '#7dff5a' : t.type === 'rsentry' ? '#ff9a3a' : '#4fc3ff');
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(t.x - 18, y, 36, 3); ctx.fillStyle = low ? '#ff9a7a' : '#aab4c0'; ctx.fillRect(t.x - 17, y + 0.5, 34 * clamp(t.life / t.maxLife, 0, 1), 2);
+  pl25End();
 }
 
 /* ---------- gun emplacements (drawGunNest): nest, saddle, gunner, gun; the gunner is drawn here, not by drawPlayer ---------- */
@@ -150,10 +131,9 @@ function pl25Nest(e) {
   pl25Begin(e.x, e.y, 0); if (!e.man) pl25Fade(e, e.x, e.y, 30, 44); pl25Cell(at ? 'tur-atbase' : 'tur-hmgbase', pl25Yaw(e.base, 16), 0, 0, 0); if (!back) pl25Cell(at ? 'tur-atseat' : 'tur-hmgseat', i, 0, 0, 0, null, ks); pl25End();
   if (back) { draw(); pl25Begin(e.x, e.y, 0); if (!e.man) pl25Fade(e, e.x, e.y, 30, 44); pl25Cell(at ? 'tur-atseat' : 'tur-hmgseat', i, 0, 0, 0, null, ks); pl25End(); }
   if (man) pl25Gunner(p, e, a, i, back); if (!back) draw();
-  if (P.shade) return; const y = e.y + mc25Up(e.x, e.y, 74);
+  if (P.shade) return;
   if (man) { const m = mc25At(e.x, e.y, e.gun, M.muzzle[0]); mc25Laser(m.x, m.y, m.z); }
-  if (e.near) wLabel((at ? 'CANNON ' : 'HMG ') + usePrompt() + ' MAN IT', e.x, y - 8, '#c8ffb8');
-  if (e.hp < e.maxHp) empBar(e.x, y - 2, e.hp / e.maxHp, 34);
+  if (e.near) wPrompt(e.x, e.y + mc25Up(e.x, e.y, 74), 2);
 }
 /* the soldier at the gun: feet planted, both hands out on the grips; cape and pack hang behind him */
 function pl25Gunner(p, e, a, i, back) {
@@ -171,7 +151,7 @@ function mc25WallAt(e, b) { const L = e.d.len, u = b < 5 ? L / 5 * (b + 0.5) - L
 function pl25WallQ(e) { // from drawEmplace
   if (e.d.kind !== 'wall' || !MC25_ON() || !pl25Ok('tur-wall', 'tur-wpost')) return false;
   for (let b = 0; b < 7; b++) V25Q.add(v25Key(e.y + mc25WallAt(e, b).y, 0), pl25WallPart, e, b);
-  if (e.hp < e.maxHp) V25Q.add(v25Key(Math.max(e.y1, e.y2) + 8, 0), pl25WallBar, e); return true;
+  return true;
 }
 function pl25WallPart(e, b) {
   const P = PL25, k = 1 - clamp(e.deploy / 0.7, 0, 1), s = 0.8 + 0.2 * k, dmg = 1 - e.hp / e.maxHp, q = mc25WallAt(e, b), x = q.x, y = q.y, low = e.hp < e.maxHp * 0.3, i = pl25Yaw(e.ang, 32);
@@ -180,17 +160,15 @@ function pl25WallPart(e, b) {
   else { const on = !low || Math.sin(G.t * 10) > 0; P.ga = on ? 0.9 : 0; pl25Cell('tur-wpost', (low ? 32 : 0) + i, 0, 0, 0, null, s); if (on) pl25Lamp(0, P.meta['tur-wpost'].lamp, low ? '255,74,50' : '125,255,106', 7, 0.7); }
   pl25End();
 }
-function pl25WallBar(e) { empBar(e.x, Math.min(e.y1, e.y2) + mc25Up(e.x, e.y, 54), e.hp / e.maxHp, 40); }
 
 /* ---------- Stormrod pylon and the emitter under a shield dome (flat calls in the old code: queued here) ---------- */
 const STORM25_Z = 77.4; // the ball its arcs leave from
 function pl25TowerQ(t) { if (!V25.on || !MC25_ON() || !pl25Ok('tur-stormrod')) return false; V25Q.add(v25Key(t.y, 0), pl25Tower, t); return true; } // from drawArsGround
 function pl25Tower(t) {
   const P = PL25, D = TOWER_DEF[t.kind], p = G.player, up = t.deploy > 0 ? 1 - t.deploy / 0.8 : 1, s = 0.4 + 0.6 * up, lit = t.zapT > 0;
-  if (!P.shade && !p.dead && d2(p.x, p.y, t.x, t.y) < (D.selfR + 70) ** 2) { ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,90,60,' + (0.45 + 0.25 * Math.sin(G.t * 10)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(t.x, t.y + mc25Up(t.x, t.y, 0), D.selfR, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } // too close: it zaps you
+  if (!P.shade && !p.dead && d2(p.x, p.y, t.x, t.y) < (D.selfR + 70) ** 2) dangerSpot(t.x, t.y, D.selfR, 0); // too close: it zaps you
   pl25Begin(t.x, t.y, 0); pl25Fade(t, t.x, t.y, 18, 85); P.ga = lit ? 1 : 0.6; pl25Cell('tur-stormrod', lit ? 1 : 0, 0, 0, 0, null, s);
-  pl25Lamp(0, [0, 0, STORM25_Z * s], '150,225,255', lit ? 30 : 18, lit ? 1 : 0.35 + 0.25 * Math.sin(G.t * 8)); pl25End(); if (P.shade) return;
-  const f = t.life / t.maxLife, y = t.y + mc25Up(t.x, t.y, 98); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(t.x - 14, y, 28, 3); ctx.fillStyle = f < 0.15 ? '#ff6a4a' : '#9fe8ff'; ctx.fillRect(t.x - 14, y, 28 * f, 3);
+  pl25Lamp(0, [0, 0, STORM25_Z * s], '150,225,255', lit ? 30 : 18, lit ? 1 : t.warned && Math.sin(G.t * 14) > 0 ? 0.05 : 0.35 + 0.25 * Math.sin(G.t * 8)); pl25End();
 }
 function pl25EmitterQ(s) { if (!V25.on || !MC25_ON() || !pl25Ok('tur-emitter')) return false; V25Q.add(v25Key(s.y, 0), pl25Emitter, s); return true; } // from paintEmitters
 function pl25Emitter(s) { const k = 0.8 + 0.2 * Math.sin(G.t * 6); pl25Begin(s.x, s.y, 0); PL25.ga = k; pl25Cell('tur-emitter', 0, 0, 0, 0); pl25Lamp(0, PL25.meta['tur-emitter'].lamp, '120,220,255', 12, 0.6 * k); pl25End(); }

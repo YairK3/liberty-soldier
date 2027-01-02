@@ -221,13 +221,6 @@ function w2KeepPod(pod) { // pickUpWeapon: a tube pod keeps its other tubes
   if (!(pod.stock > 0)) return false;
   pod.stock--; pod.weap = makeWeapon(pod.weap.id); return true;
 }
-function w2PodTxt(wp, pod) {
-  const d = wp.def;
-  if (d.w2 === 'tube') return 'GAVEL ×' + (1 + (pod && pod.stock || 0));
-  if (d.w2 === 'charge') return d.short + (wp.cool > 0 ? ' ' + Math.ceil(wp.cool) + 's' : '');
-  if (d.w2 === 'clip') return d.short + ' ' + (wp.ammo + wp.mags * d.clip);
-  return d.short + ' ' + (wp.mags + 1) + ' SINKS';
-}
 function drawW2Pod(pod) { // the rack of spare tubes next to the pod
   if (!pod.stock) return;
   for (let k = 0; k < pod.stock; k++) {
@@ -277,15 +270,11 @@ function drawW2Fx() {
   if (V25.on) ctx.translate(0, -gun);
   if (p && !p.dead && p.dropT <= 0 && !p.mech && !p.car) {
     const w = curWeapon();
-    if (w && w.def.w2 === 'charge' && (w.charge > 0 || w.cool > 0)) { // the charge ring round the soldier, and the orb at the muzzle
+    if (w && w.def.w2 === 'charge' && w.charge > 0) { // the orb at the muzzle grows with the charge
       const ov = w.over > 0, col = ov ? '255,' + (90 + 80 * Math.random() | 0) + ',70' : '140,230,255';
-      if (w.charge > 0) {
-        ctx.strokeStyle = 'rgba(' + col + ',.85)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, 27, -Math.PI / 2, -Math.PI / 2 + TAU * w.charge); ctx.stroke();
-        ctx.strokeStyle = 'rgba(' + col + ',.2)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(p.x, p.y, 27, 0, TAU); ctx.stroke();
-        const mx = p.x + Math.cos(p.ang) * 38, my = p.y + gun + Math.sin(p.ang) * 38, r = 2 + 6 * w.charge + (ov ? Math.random() * 3 : 0);
-        ctx.fillStyle = 'rgba(' + col + ',.5)'; ctx.beginPath(); ctx.arc(mx, my, r * 1.8, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(240,252,255,.95)'; ctx.beginPath(); ctx.arc(mx, my, r * 0.7, 0, TAU); ctx.fill();
-      } else { ctx.strokeStyle = 'rgba(255,140,70,.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 27, -Math.PI / 2, -Math.PI / 2 + TAU * (w.cool / (w.coolMax || w.def.cool))); ctx.stroke(); }
+      const mx = p.x + Math.cos(p.ang) * 38, my = p.y + gun + Math.sin(p.ang) * 38, r = 2 + 6 * w.charge + (ov ? Math.random() * 3 : 0);
+      ctx.fillStyle = 'rgba(' + col + ',.5)'; ctx.beginPath(); ctx.arc(mx, my, r * 1.8, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(240,252,255,.95)'; ctx.beginPath(); ctx.arc(mx, my, r * 0.7, 0, TAU); ctx.fill();
     }
   }
   if (V25.on) ctx.translate(0, -gz);
@@ -323,40 +312,28 @@ function drawW2Gun(p, w, bx, long, gh) {
     ctx.fillStyle = '#ffb08a'; ctx.fillRect(ex, my - 1.5, 1.6, 3);
   }
 }
-/* the crosshair ring: charge / cool-down, heat, or the autocannon's clip marks. Returns true when it drew. */
+/* the thin arc at the crosshair: charge or cool-down, heat, or the autocannon's rounds. Returns true when it drew. */
 function w2Cross(x, y, bl, p, wp) {
   const d = wp.def; if (d.w2 === 'tube') return false;
   const R = 22 + bl, a0 = Math.PI * 0.38, span = Math.PI * 0.76;
   const arc = (f, col) => { ctx.lineCap = 'butt'; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, a0 - span, a0); ctx.stroke(); if (f > 0) { ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R, a0, a0 - span * clamp(f, 0, 1), true); ctx.stroke(); } };
-  const label = (t, col) => { ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(t, x, y + 40 + bl); ctx.fillStyle = col; ctx.fillText(t, x, y + 40 + bl); };
   if (d.w2 === 'charge') {
-    if (wp.cool > 0) { arc(1 - wp.cool / (wp.coolMax || d.cool), '#ff8a4a'); label('COOLING ' + Math.ceil(wp.cool) + 's', '#ff8a4a'); }
-    else if (wp.charge > 0) { // a full ring round the crosshair while charging
-      const ov = wp.over > 0, col = ov ? (Math.sin(G.t * 40) > 0 ? '#ff5a4a' : '#ffd0c0') : '#9ff0ff';
-      ctx.lineCap = 'butt'; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * wp.charge); ctx.stroke();
-      if (wp.charge >= 1) label(ov ? 'OVERCHARGE' : 'RELEASE', col);
-    }
+    if (wp.cool > 0) arc(1 - wp.cool / (wp.coolMax || d.cool), '#ff8a4a');
+    else if (wp.charge > 0) arc(wp.charge, wp.over > 0 ? '#ff5a4a' : wp.charge >= 1 ? '#ffffff' : '#9ff0ff');
     return true;
   }
   if (d.w2 === 'beam') {
-    const h = wp.heat || 0, hot = wp.vent > 0 || p.reloadT > 0;
+    const h = wp.heat || 0;
     arc(p.reloadT > 0 ? 1 - p.reloadT / (p.reloadMax || d.reload) : h, p.reloadT > 0 ? '#ffd23c' : h > 0.75 ? '#ff5a4a' : h > 0.45 ? '#ffb04a' : 'rgba(255,255,255,.75)');
-    if (hot) label(p.reloadT > 0 ? 'NEW HEAT SINK' : 'VENTING ' + Math.ceil(wp.vent) + 's', '#ff8a4a'); else if (h > 0.75) label('HOT', '#ff5a4a');
     return true;
   }
   if (d.w2 === 'clip') {
     const rel = p.reloadT > 0, f = rel ? 1 - p.reloadT / (p.reloadMax || d.reload) : wp.ammo / d.mag;
-    arc(f, rel ? '#ffd23c' : f <= 0.3 ? '#ff5a4a' : 'rgba(255,255,255,.75)');
-    if (!rel) { const t = a0 - span * 0.5; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + Math.cos(t) * (R - 4), y + Math.sin(t) * (R - 4)); ctx.lineTo(x + Math.cos(t) * (R + 4), y + Math.sin(t) * (R + 4)); ctx.stroke(); } // the clip line
-    if (rel && wp.plan) label(w2StageName(wp), '#ffd23c');
-    else if (wp.needBolt && wp.ammo > 0) label('BOLT [R]', '#ffd23c');
-    else if (wp.ammo === 0) label(wp.mags > 0 ? 'RELOAD [R]' : 'NO AMMO', '#ff5a4a');
+    arc(f, rel || wp.needBolt ? '#ffd23c' : f <= 0.3 ? '#ff5a4a' : 'rgba(255,255,255,.75)');
     return true;
   }
   return false;
 }
-function w2StageName(w) { const s = w.plan[w.stage], nc = w.plan.filter(q => q === 'clip').length, i = w.plan.slice(0, w.stage + 1).filter(q => q === 'clip').length; return s === 'bolt' ? 'BOLT' : nc > 1 ? 'CLIP ' + i + '/' + nc : 'CLIP'; }
 
 /* ---------- loadout previews (10-hud weaponStats / startWeaponDemo) ---------- */
 function w2Stats(d) {

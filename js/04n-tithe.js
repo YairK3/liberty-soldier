@@ -3,7 +3,7 @@
      shoots from cover, from high ground, or walks behind a Surety. When he drops out of sight one or two of them fire at the spot where he was last seen.
    - Shears wait behind the line until it is in place, then all go in together from both sides, and pull back for the next wave.
    - Two Assessors take a corner each, so each sees the other's back; when he gets behind one, the Shears go for him at once.
-   - Levies shell the place where he hides and walk away from a rush. A Lien that sees him tells every squad near it (a red light at his feet).
+   - Levies shell the place where he hides and walk away from a rush. A Lien that sees him tells every squad near it (its red light pulses).
    - Hurt light units hide behind a heavy; a broken squad falls back to a fabricator, or to the next squad. Smoke makes everybody spread out and wait.
    Per unit c.u: k = its number, side, mode (TM), x, y = where it goes, until. Per squad s.mem: turn = the team that moves, swapT, wave, waveT. */
 const TM = { none: 0, move: 1, wall: 2, hide: 3, smoke: 4 }; // move = running to its next place, wall = walks behind a Surety, hide = hurt, behind a heavy
@@ -194,9 +194,9 @@ function titheTick(dt) {
       for (const s of TACT.squads) if (t - s.seen > 0.35 && d2(s.x, s.y, a.x, a.y) < 640 * 640) { s.seen = t; s.px = p.x; s.py = p.y; T.spotT = t; T.by = a; }
     }
   }
-  if (TACT.t - T.spotT < 0.5 && T.spotT >= 0) { // you can see that you are marked: a red light on you, a tone from the drone. Shoot it down and they lose you
-    const p = G.player; T.beepT -= dt;
-    if (T.beepT <= 0) { T.beepT = 0.9; AU.play('lockon', 0, T.by.x, T.by.y); addLight(p.x, p.y, 95, '255,60,40', 0.6, 0.7); addLight(T.by.x, T.by.y, 60, '255,60,40', 0.6, 0.7); if (T.told !== G.world) { T.told = G.world; msg('A Lien is marking you · shoot it down', '#ff9a8a'); } }
+  if (TACT.t - T.spotT < 0.5 && T.spotT >= 0) { // the drone that has you pulses red and sounds a tone. Shoot it down and they lose you
+    T.beepT -= dt;
+    if (T.beepT <= 0) { T.beepT = 0.9; AU.play('lockon', 0, T.by.x, T.by.y); addLight(T.by.x, T.by.y, 95, '255,60,40', 0.6, 0.9); if (T.told !== G.world) { T.told = G.world; msg('A Lien is marking you · shoot it down', '#ff9a8a'); } }
   }
 }
 

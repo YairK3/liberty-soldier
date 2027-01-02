@@ -83,7 +83,7 @@ function genArena(w, level) {
 /* ---------- runtime ---------- */
 function arenaStart(w) {
   const A = w.arena; if (!A) return;
-  A.clouds = []; A.rings = []; A.lab = []; A.hint = 0; A.t = 0;
+  A.clouds = []; A.hint = 0; A.t = 0;
   for (const q of A.stones.concat(A.items)) if (q.down) { indexRock(w, q); q.down = false; }
   A.downN = 0;
   for (const q of A.stones) { q.hits = 0; q.hitT = 0; q.fallT = 0; }
@@ -113,7 +113,6 @@ function updateArena(dt) {
   const w = G.world, A = w && w.arena; if (!A || !A.clouds) return;
   const p = G.player, B = arenaBoss(), alive = !p.dead && p.dropT <= 0, hi = fxOn();
   A.t += dt;
-  for (let i = A.rings.length - 1; i >= 0; i--) { const r = A.rings[i]; r.t += dt; if (r.t > r.T) A.rings.splice(i, 1); }
   for (const q of A.items) {
     q.flash = Math.max(0, q.flash - dt);
     if (q.cd > 0) { q.cd -= dt; if (q.cd <= 0) { q.cd = 0; if (B && B.awake && q.k === 'thumper') { msg('Thumper charged', '#7fe8ff'); AU.play('ready'); } } }
@@ -157,7 +156,7 @@ function arenaFell(A, q, x, y) { // a stone goes over, away from (x, y)
 function thumperStep(A, q, B, p, dt, hi) {
   q.on -= dt; q.beat -= dt;
   if (q.beat <= 0) { // the ram comes down
-    q.beat = 0.8; q.t0 = G.t; A.rings.push({ x: q.x, y: q.y, t: 0, T: 1.5, r1: 430 });
+    q.beat = 0.8; q.t0 = G.t;
     AU.play('mechstep', 0, q.x, q.y); const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < 500) G.shake = Math.max(G.shake, 3 * (1 - d / 500));
     for (let i = 0; i < (hi ? 8 : 4); i++) { const a = Math.random() * TAU, s = rand(60, 130), o = part(q.x + Math.cos(a) * 22, q.y + Math.sin(a) * 22, Math.cos(a) * s, Math.sin(a) * s, rand(0.6, 1), rand(8, 13), 'rgba(' + hexRgb(G.world.pal.ground) + ',.35)', 0.92, 20); o.kind = 3; o.ang = a; }
   }
@@ -166,7 +165,6 @@ function thumperStep(A, q, B, p, dt, hi) {
 }
 function thumperBurst(A, q, B) {
   q.on = 0; q.uses++; q.dead = q.uses >= ARENA.THUMP_USES; q.cd = q.dead ? 0 : ARENA.THUMP_CD;
-  A.rings.push({ x: q.x, y: q.y, t: 0, T: 0.9, r1: 330, hot: true });
   const tx = B.kind === 'worm' ? B.ex : B.x, ty = B.kind === 'worm' ? B.ey : B.y;
   for (let i = 0; i < 4; i++) { const pts = [q.x, q.y], x1 = tx + rand(-50, 50), y1 = ty + rand(-50, 50); for (let k = 1; k < 7; k++) pts.push(lerp(q.x, x1, k / 7) + rand(-16, 16), lerp(q.y, y1, k / 7) + rand(-16, 16)); pts.push(x1, y1); G.arcs.push({ pts, t: 0.14 }); }
   addLight(q.x, q.y, 420, '120,230,255', 0.45, 1); burst(q.x, q.y, 18, '#9ff0ff', 240, 0.6, 3); coloDirt(q.x, q.y, 14, 240);
@@ -181,7 +179,7 @@ function tankHurt(q, dmg) {
 }
 function tankBurst(q) {
   const w = G.world, A = w.arena, B = arenaBoss(); q.dead = true; q.down = true; q.hp = 0; q.t0 = G.t; A.downN++; arenaUnsolid(w, q);
-  A.clouds.push({ x: q.x, y: q.y, R: ARENA.CLOUD_R, t: 0, T: ARENA.CLOUD_T }); A.rings.push({ x: q.x, y: q.y, t: 0, T: 0.7, r1: ARENA.CLOUD_R * 1.25, cold: true });
+  A.clouds.push({ x: q.x, y: q.y, R: ARENA.CLOUD_R, t: 0, T: ARENA.CLOUD_T });
   for (let i = 0; i < (fxOn() ? 34 : 14); i++) { const a = Math.random() * TAU, s = rand(60, 330), o = part(q.x, q.y, Math.cos(a) * s, Math.sin(a) * s, rand(1.2, 2.2), rand(16, 30), 'rgba(206,238,250,.5)', 0.93, 34); o.kind = 3; o.ang = a; }
   burst(q.x, q.y, 16, '#dff6ff', 260, 0.7, 3); addLight(q.x, q.y, 380, '170,225,255', 0.4, 0.9); AU.play('boom', 0, q.x, q.y); AU.play('vent', 0, q.x, q.y); G.shake = Math.max(G.shake, 6);
   stunArea(q.x, q.y, ARENA.CLOUD_R, 3, 2, 0);

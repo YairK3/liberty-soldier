@@ -20,7 +20,6 @@ function suretyShieldHit(a, dmg, pen, x, y, vx, vy, quiet) {
   if (!quiet) {
     a.suFl = 0.1; sparkHit(x, y, vx, vy, k < 0.4 ? 3 : 7, k < 0.4 ? 'c' : 'a');
     if (G.t - (a.suSnd || -1) > 0.05) { a.suSnd = G.t; AU.play(k < 0.4 ? 'ping' : 'wallhit', 0, x, y); if (k >= 0.4) AU.play('metalhit', 0, x, y); }
-    if (k < 0.4) COMBAT.event(a, 'bounce');
   }
   if (a.suH <= 0) suretyBreak(a);
   else if (suretyStage(a) !== s0) { AU.play('fracture', 0, x, y); suretyChips(a, 8); }
@@ -35,7 +34,7 @@ function suretyBreak(a) {
   if (a.suB) return; a.suB = true; a.suH = 0; a.stun = Math.max(a.stun || 0, SURETY.DAZE); a.state = 0; a.stT = 0; a.atkT = 0.3; a.front = 1; a.vx *= 0.2; a.vy *= 0.2; a.navT = 0;
   const x = a.x + Math.cos(a.ang) * SURETY.X, y = a.y + Math.sin(a.ang) * SURETY.X; suretyChips(a, 34);
   for (let i = 0; i < 16; i++) { const an = a.ang + rand(-1.3, 1.3), sp = rand(160, 460), q = part(x, y, Math.cos(an) * sp, Math.sin(an) * sp, rand(0.2, 0.5), rand(1, 1.8), i % 2 ? '#ffd890' : '#ff6a40', 0.88); q.kind = 5; }
-  addLight(x, y, 170, '255,150,70', 0.28, 1); COMBAT.event(a, 'shield'); AU.play('shieldbreak', 0, x, y); AU.play('fracture', 0, x, y); AU.play('crash', 0.9, x, y);
+  addLight(x, y, 170, '255,150,70', 0.28, 1); AU.play('shieldbreak', 0, x, y); AU.play('fracture', 0, x, y); AU.play('crash', 0.9, x, y);
   if (d2(x, y, G.player.x, G.player.y) < 500 * 500) G.shake = Math.max(G.shake, 6);
 }
 /* a shot of the soldier's side against every raised shield (updateBullets). It only stops what flies at its face. */
@@ -122,5 +121,5 @@ special('surety', { name: 'Surety', r: 18, hp: 300, speed: 58, dmg: 20, atk: 1.6
       if (lx > S.X - 6 && lx < need && Math.abs(ly) < S.HALF + 3) { p.x += c * (need - lx) * 0.5; p.y += s * (need - lx) * 0.5; pushOut(p, p.r); }
     }
   },
-  draw: a => surety2D(a), corpse: d => suretyWreck(d), pick25: a => suretyPick(a), ground: vis => suretyGround(vis), lights: (L, E, vis) => suretyLights(L, E, vis), marks: () => suretyMarks(),
+  draw: a => surety2D(a), corpse: d => suretyWreck(d), pick25: a => suretyPick(a), ground: vis => suretyGround(vis), lights: (L, E, vis) => suretyLights(L, E, vis),
 });

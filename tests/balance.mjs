@@ -64,20 +64,7 @@ try {
     checkField(s.stims===1 && s.weapons[1].mags===4 && !s.pack.charges,'pack preserves bonus');
   });
   console.log('Supply quotes, partial and empty inventories, upgrades, departure and boarding access passed');
-  await page.evaluate(()=>{
-    const p=stageField();
-    const a=spawnAlien('skitter',p.x+130,p.y,false);
-    a.emerge=0;a.patrol={wx:a.x+200,wy:a.y+80,members:[a]};a.offX=a.offY=0;
-    pingAt(a.x,a.y,a);
-    const tag=PING.tags[0];checkField(!reconTrack(tag),'normal tag');
-    p.sneak=true;
-    checkField(reconTrack(tag).count===1 && reconTrack(tag).x>a.x,'recon heading');
-    a.inspectT=2;checkField(!reconTrack(tag),'unreliable route hidden');
-    a.inspectT=0;
-  });
-  await capture('recon');
   const mix=await page.evaluate(()=>{
-    pingStep(11);checkField(!PING.tags.length,'recon expiration');
     const out=[];
     for(const f of ['bugs','tithe']){
       const p=stageField(1,f), pat={members:[],wx:p.x,wy:p.y};
@@ -120,7 +107,7 @@ try {
     checkField(!G.codaRifts.length&&!G.machDrops.length&&!G.machRockets.length&&!PING.tags.length&&!G.alpha,'faction cleanup');
     return out;
   });
-  console.log('Patrol recon, same-map distance and bolts, Coda and cleanup',mix);
+  console.log('Same-map distance and bolts, Coda and cleanup',mix);
   await page.evaluate(()=>{
     const p=stageField(5),a=G.alpha;
     checkField(a&&G.world.main==='alpha','Cantor seed');

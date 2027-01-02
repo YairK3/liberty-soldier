@@ -198,7 +198,7 @@ function aimPoint(maxD) {
 }
 
 const HITDIR = [];
-for (let i = 0; i < 4; i++) HITDIR.push({ ang: 0, t: 0, max: 1, age: 0, amt: 0, x: 0, y: 0 }); // filled by aimHurt (04n-aim)
+for (let i = 0; i < 4; i++) HITDIR.push({ ang: 0, t: 0, max: 1, amt: 0, x: 0, y: 0 }); // filled by aimHurt (04n-aim)
 function hurtPlayer(dmg, quiet, sx, sy, cause) {
   const p = G.player;
   if (p.dead || p.inv > 0 || p.dropT > 0 || G.state !== 'play' || G.result || bossShowSafe()) return; // safe during a boss's entrance and death (09c)
@@ -216,7 +216,7 @@ function hurtPlayer(dmg, quiet, sx, sy, cause) {
   if (k && k.id === 'shieldpack' && k.sh > 0) { // the shield bubble soaks damage first
     const ab = Math.min(k.sh, dmg); k.sh -= ab; dmg -= ab; k.shT = k.def.delay; k.hitT = 0.15;
     COMBAT.damage(p, src, 0, ab);
-    if (k.sh <= 0) { k.burst = true; p.shieldLostT = G.time + 1.25; msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
+    if (k.sh <= 0) { k.burst = true; msg('Shield down!', '#4fc3ff'); AU.play('shieldbreak'); }
     if (dmg <= 0) { if (!quiet) { AU.play('shieldhit'); blaHit(p, ab, sx, sy, src, true); } return; }
   }
   const hpBefore = p.hp;
@@ -574,10 +574,10 @@ function newUnit(type, d, x, y, hp, atkT, aggro, ang, leg, side) {
   return {
     type, d, x, y, vx: 0, vy: 0, r: d.r, hp, max: hp, atkT, aggro,
     ang, wanderT: 0, wx: x, wy: y, state: 0, stT: 0, chx: 0, chy: 0, flash: 0, emerge: 0.5, leg, side,
-    gait: undefined, losT: 0, alertT: 0, sus: 0, lookT: 0, lookA: undefined, lastX: undefined, lastY: undefined, inspectT: 0, flT: 0, los: undefined, spotted: undefined, unseen: 0,
+    gait: undefined, losT: 0, sus: 0, lookT: 0, lookA: undefined, lastX: undefined, lastY: undefined, inspectT: 0, flT: 0, los: undefined, spotted: undefined, unseen: 0,
     nav: undefined, h25x: undefined, h25y: undefined, guard: undefined, patrol: undefined, rally: undefined, push: undefined, prey: undefined, lure: undefined, offX: 0, offY: 0, home: undefined, hr: 0,
     jolt: 0, jx: 0, jy: 0, stun: 0, stag: 0, stagCd: 0, slow: 0, burn: 0, hitT0: 0, hitSum: 0, plateDamage: 0, bite: 0, lunge: 0, hitDone: undefined, calling: 0, callMax: 0,
-    cue: undefined, cueUntil: 0, heardHeavy: undefined, stalk: undefined, reveal: 0, shield: undefined, front: undefined, big: undefined, alpha: undefined, boss: undefined, throat: undefined, song: 0, wide: undefined, open: undefined, marks: undefined,
+    heardHeavy: undefined, stalk: undefined, reveal: 0, shield: undefined, front: undefined, big: undefined, alpha: undefined, boss: undefined, throat: undefined, song: 0, wide: undefined, open: undefined, marks: undefined,
     h: 0, orb: undefined, orbR: 0, under: undefined, z: 0, lz0: undefined, lz1: 0, az: 0, vz: 0, top: 0, imp: 0, asp: 0, air: undefined, gr: undefined, fell: 0, colo: undefined, tut: undefined, rangeDummy: undefined,
     mlosT: 0, mlos: undefined, burstN: 0, fireT: 0, stepT: 0, tx: 0, ty: 0, beepT: 0, aimX: 0, aimY: 0, atkT2: undefined, dropIn: undefined, landed: undefined, ucA: undefined,
     ox1: undefined, oy1: undefined, hs: undefined, airT: undefined, slid: undefined, gen: undefined, dnB: undefined, dn0: undefined, dnT: undefined, blT: undefined, blK: undefined, blX: undefined, blY: undefined, blF: undefined, blCd: undefined, beamA: undefined, beamL: undefined, mvBump: undefined, // 04n and 09c
@@ -669,7 +669,6 @@ function spotted(a) {
   STL.detector = a;
   const alert = b => {
     b.aggro = b.spotted = true;
-    b.alertT = 0.8;
     b.lastX = a.lastX; b.lastY = a.lastY;
     b.inspectT = b.losT = 0;
     b.unseen = b.sus = 0;
@@ -829,9 +828,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (a.under) dmg *= 0.5; // a tunnelling Undertone: only blasts reach it, at half
   if (a.d.sp && a.d.sp.hurt) { dmg = a.d.sp.hurt(a, dmg, kx, ky, quiet, pen); if (typeof dmg !== 'number') return dmg; } // 04n-specials
   if (a.shp > 0) {
-    const hit = codaShieldHit(a, dmg, kx, ky, quiet, pen);
-    if (a.shp <= 0) COMBAT.event(a, 'shield');
-    return hit;
+    return codaShieldHit(a, dmg, kx, ky, quiet, pen);
   }
   let kind = 'hit', plateHit = false;
   if (pen != null) {
@@ -851,12 +848,12 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
       a.aggro = true; if (!quiet) hitDeflect(a, kx, ky);
       const kl = Math.hypot(kx, ky) || 1, ra = Math.atan2(-ky, -kx) + rand(-1, 1);
       for (let i = 0; i < 4; i++) part(a.x - kx / kl * a.r * 0.8, a.y - ky / kl * a.r * 0.8, Math.cos(ra + rand(-0.4, 0.4)) * rand(150, 300), Math.sin(ra + rand(-0.4, 0.4)) * rand(150, 300), 0.25, 1.8, '#fff2b0', 0.85);
-      if (!quiet) { COMBAT.event(a, 'bounce'); AU.play('ping', 0, a.x, a.y); if (fx2On()) { const kl = Math.hypot(kx, ky) || 1; sparkHit(a.x - kx / kl * a.r * 0.7, a.y - ky / kl * a.r * 0.7, kx, ky, 2, 'c'); } } // a ricochet flash where the shot glanced off
+      if (!quiet) { AU.play('ping', 0, a.x, a.y); if (fx2On()) { const kl = Math.hypot(kx, ky) || 1; sparkHit(a.x - kx / kl * a.r * 0.7, a.y - ky / kl * a.r * 0.7, kx, ky, 2, 'c'); } } // a ricochet flash where the shot glanced off
       return 'bounce';
     }
     if (pen === arm) { dmg *= 0.5; kind = 'half'; }
   }
-  const weak = kind === 'crit';
+  const weak = kind === 'crit'; // before an ambush can turn the hit into one (awKill below)
   if (G.range?.lane === 5 && weak && G.attB && !G.ally) G.range.weak = true;
   if (!a.aggro && !quiet && !G.ally && !a.tut && pen != null) { dmg *= STEALTH.ambush; kind = 'crit'; } // caught unaware (04i-stealth)
   if (a.song > 0) dmg *= CANTOR.songSoak; // driven by the Cantor's song (04o)
@@ -866,9 +863,7 @@ function damageAlien(a, dmg, kx, ky, quiet, pen) {
   if (!quiet) {
     const staggering = a.stag > 0;
     hitReact(a, dmg, kx, ky, kind, pen == null && dmg < 15);
-    if (kind === 'crit') COMBAT.event(a, weak ? 'weak' : 'ambush');
-    else if (kind === 'half') COMBAT.event(a, 'half');
-    if (a.hp > 0 && !staggering && a.stag > 0) { COMBAT.event(a, 'stagger'); AU.play('stagger', 0, a.x, a.y); }
+    if (a.hp > 0 && !staggering && a.stag > 0) AU.play('stagger', 0, a.x, a.y);
   }
   const kb = a.type === 'brute' || a.type === 'charger' || a.type === 'titan' || a.d.hvy ? 0.02 : a.type === 'spewer' ? 0.06 : 0.12;
   hitKnock(a, dmg, kx, ky, kb, HITAT.a === a); HITAT.a = null;
@@ -942,7 +937,7 @@ function updateAliens(dt) {
     const dist = Math.hypot(dx, dy) || 1;
     const committed = a.state || a.bite > 0 || a.lunge > 0;
     let wantX = 0, wantY = 0, spd = a.d.speed * G.diff.speed;
-    a.losT = (a.losT || 0) - dt; a.alertT = Math.max(0, (a.alertT || 0) - dt);
+    a.losT = (a.losT || 0) - dt;
     if (pAlive && !G.tut) updateAwareness(a, dt, p, dx, dy, dist, sight, noise, ground);
     if (a.aggro && dist > 1600 && !a.calling) a.aggro = a.spotted = false;
     if (a.alpha && a.state && !a.aggro) { // A lost contact cannot resume an old charge on reacquisition.

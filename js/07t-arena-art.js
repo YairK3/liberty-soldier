@@ -4,7 +4,7 @@
    seal and paving with the worm's furrows, the Tithe weighbridge and its junk) go into the ground tiles of both views: arenaGround, called
    by t25Decals (2.5D) and bakeTileRest (top-down). Cells: men 0-2 standing, 3-6 fallen by heading; thump 0 asleep, 1-6 the stroke,
    7 burnt out; scrap 0-2 stacked, 3-5 spilled; tank full, leaking, burst; rack stocked, empty. */
-const ARART = { at: null, want: false, miss: null, top: 1e7 };
+const ARART = { at: null, want: false, miss: null };
 const ARART_SET = { worm: ['men', 'stub', 'thump', 'rack'], foundry: ['scrap', 'heap', 'tank', 'rack'] }, ARART_FLAT = { worm: ['seal', 'pave', 'fur'], foundry: ['plate', 'junk'] };
 const ARART_GLOW = { men: 1, stub: 1, thump: 1, rack: 1, tank: 1 }; // sheets with a glow layer
 function arenaFiles(w) {
@@ -89,7 +89,7 @@ function pl25Arena(q) {
   const nm = arName(q), n = 'ar-' + nm, i = arCell(q, nm); if (!pl25Ok(n)) return false; const fall = arFall(q), tip = fall > 0 && fall < 1;
   pl25Begin(q.x, q.y); if (AR_H[nm] > 60 && !q.down) pl25Fade(q, q.x, q.y, q.r, AR_H[nm]);
   if (nm === 'thump') PL25.ga = q.on > 0 ? 0.7 + 0.5 * Math.max(0, 1 - (G.t - q.t0) * 3) : q.cd > 0 ? 0.1 : 0.55 + 0.25 * Math.sin(G.t * 2.4 + q.ph);
-  if (nm === 'men' || nm === 'stub') PL25.ga = 0.35 + 0.15 * Math.sin(G.t * 1.3 + q.ph); if (nm === 'tank') PL25.ga = 0.7;
+  if (nm === 'men' || nm === 'stub') PL25.ga = 0.35 + 0.15 * Math.sin(G.t * 1.3 + q.ph); if (nm === 'tank') PL25.ga = arTankHot(q) ? 0.85 + 0.35 * Math.sin(G.t * 12) : 0.7;
   if (q.flash > 0) PL25.fl = q.flash * 5; if (tip) { PL25.nh = false; PL25.ga = 0; if (!PL25.shade) arTopple(q); }
   pl25Cell(n, i); pl25End();
 }
@@ -104,33 +104,18 @@ function drawArena(vis) {
   if (ARART.miss === G.world && arReady(...ARART_FLAT[A.kind].map(n => 'ar-' + n))) { ARART.miss = null; gtStaleAll(); } // tiles baked before the art was in
   if (!vis(A.x, A.y, A.R + 200)) return;
   const at = q => q.y + v25Lift(groundZ(q.x, q.y));
-  for (const c of A.clouds) if (vis(c.x, c.y, c.R)) { const k = Math.min(1, 0.35 + c.t * 2.2), a = Math.min(1, (c.T - c.t) / 1.5), R = c.R * k, y = at(c); ctx.globalAlpha = 0.5 * a; ctx.drawImage(softSprite('rgba(214,240,252,1)'), c.x - R, y - R, R * 2, R * 2); ctx.globalAlpha = 0.55 * a; ctx.strokeStyle = '#cfeeff'; ctx.lineWidth = 2; ctx.setLineDash([10, 12]); ctx.beginPath(); ctx.arc(c.x, y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
-  for (const r of A.rings) if (vis(r.x, r.y, r.r1)) { // the ground jumps: a dark trough behind a bright crest
-    const k = r.t / r.T, R = 26 + (r.r1 - 26) * (1 - (1 - k) * (1 - k)), a = (1 - k) * (1 - k), col = r.cold ? '205,240,255' : r.hot ? '150,240,255' : '127,232,255', y = at(r);
-    ctx.strokeStyle = 'rgba(0,0,0,' + 0.34 * a + ')'; ctx.lineWidth = 16 * (1 - k * 0.5); ctx.beginPath(); ctx.arc(r.x, y, Math.max(1, R - 11), 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(' + col + ',' + (r.hot || r.cold ? 0.85 : 0.6) * a + ')'; ctx.lineWidth = (r.hot ? 9 : 5) * (1 - k * 0.6); ctx.beginPath(); ctx.arc(r.x, y, R, 0, TAU); ctx.stroke();
-  }
+  for (const c of A.clouds) if (vis(c.x, c.y, c.R)) { const k = Math.min(1, 0.35 + c.t * 2.2), a = Math.min(1, (c.T - c.t) / 1.5), R = c.R * k, y = at(c); ctx.globalAlpha = 0.5 * a; ctx.drawImage(softSprite('rgba(214,240,252,1)'), c.x - R, y - R, R * 2, R * 2); ctx.globalAlpha = 1; }
   for (const L of [A.lows, A.stones, A.items]) for (const q of L) if (vis(q.x, q.y, 170)) v25Put(drawArenaThing, q);
   const p = G.player, B = arenaBoss();
-  for (const q of A.items) { const dd = d2(p.x, p.y, q.x, q.y);
-    if (q.on > 0) { const y = at(q); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(q.x, y, 44, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#7fe8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, y, 44, -Math.PI / 2, -Math.PI / 2 + TAU * q.on / ARENA.THUMP_ON); ctx.stroke(); }
-    if (!p.dead && !(p.dropT > 0) && dd < (q.k === 'tank' ? 260 : 130) ** 2) V25.on ? V25Q.add(ARART.top + q.y, drawArenaLabel, q, dd) : A.lab.push(q, dd); }
-  if (!V25.on) { for (let i = 0; i < A.lab.length; i += 2) drawArenaLabel(A.lab[i], A.lab[i + 1]); A.lab.length = 0; }
+  if (!p.dead && !(p.dropT > 0)) for (const q of A.items) if (q.k !== 'tank' && arenaReady(q) && d2(p.x, p.y, q.x, q.y) < (q.r + 34) ** 2) wPrompt(q.x, at(q) - (q.k === 'thumper' ? 60 : 34), 3);
   if (B && B.brittle > 0 && !V25.on) { ctx.globalAlpha = 0.45; ctx.drawImage(softSprite('rgba(190,235,255,1)'), B.x - 120, B.y - 120, 240, 240); ctx.globalAlpha = 1; }
 }
-function drawArenaLabel(q, dd) {
-  const near = dd < (q.r + 34) ** 2, B = arenaBoss(); let t = '', col = ARENA_COL[q.k];
-  if (q.k === 'thumper') t = q.dead ? 'BURNT OUT' : q.on > 0 ? 'POUNDING ' + Math.ceil(q.on) + ' s' : q.cd > 0 ? 'CHARGING ' + Math.ceil(q.cd) + ' s' : near ? usePrompt() + ' START THUMPER' : 'WARDEN THUMPER';
-  else if (q.k === 'rack') t = q.cd > 0 ? 'RESTOCKING ' + Math.ceil(q.cd) + ' s' : near ? usePrompt() + ' RESUPPLY' : 'SUPPLY RACK';
-  else { if (q.dead) return; const hot = B && B.awake && arenaNear(B, q, ARENA.REACH); t = hot ? 'SHOOT THE TANK' : 'COOLANT TANK'; if (hot) col = '#ffffff'; }
-  if (q.dead || q.cd > 0) col = '#9fb6c8'; const h = q.k === 'thumper' ? 122 : q.k === 'tank' ? 96 : 66;
-  V25.on ? pl25Label(t, q.x, q.y, h, col, 12) : pobLabel(t, q.x, q.y - h * 0.21 - q.r - 10, col, 12);
-}
+function arTankHot(q) { const B = arenaBoss(); return !q.dead && !!B && B.awake && arenaNear(B, q, ARENA.REACH); } // the giant stands beside it: burst it now
 function arenaLights(L, E) {
   const A = G.world.arena; if (!A || !A.clouds) return; const up = z => V25.on ? v25Lift(z) : -z * 0.21;
   for (const q of A.items) { const y = q.y;
     if (q.k === 'thumper') { if (q.dead || q.cd > 0) continue; const hit = q.on > 0 ? Math.max(0, 1 - (G.t - q.t0) * 2.6) : 0, a = q.on > 0 ? 0.55 + 0.45 * hit : 0.26 + 0.08 * Math.sin(G.t * 2.4 + q.ph); L(q.x, y, q.on > 0 ? 210 + 90 * hit : 110, '110,225,255', a); if (!V25.on) E(q.x, y + up(92), 26 + 14 * hit, '110,225,255', a * 0.6); }
-    else if (q.k === 'tank') { if (!q.dead) { L(q.x, y + 12, 95, '150,215,255', 0.34); if (!V25.on) E(q.x, y + 16, 15, '150,215,255', 0.35); } }
+    else if (q.k === 'tank') { if (!q.dead) { const h = arTankHot(q) ? 0.6 + 0.4 * Math.sin(G.t * 12) : 0; L(q.x, y + 12, 95 + 70 * h, '150,215,255', 0.34 + 0.6 * h); if (!V25.on || h) E(q.x, y + 16, 15 + 22 * h, '150,215,255', 0.35 + 0.5 * h); } }
     else L(q.x, y, 80, q.cd > 0 ? '255,90,70' : '190,255,150', 0.3); }
   if (A.kind === 'worm') { L(A.x, A.y, 210, '90,190,215', 0.16); for (const q of A.stones) if (!q.down) L(q.x, q.y + 26, 70, '90,190,215', 0.2); }
   for (const c of A.clouds) L(c.x, c.y, c.R * 1.3, '190,230,255', 0.4 * Math.min(1, (c.T - c.t) / 1.5));

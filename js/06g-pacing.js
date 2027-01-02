@@ -24,23 +24,23 @@ const PACE = { on: false, w: null, id: 'calm', P: null, st: 'rest', t: 0, heat: 
 /* n + lv * level = how many (times G.diff.group), rest = seconds, waves = per peak, gap between them, tell = seconds of warning, nest = how fast nests send guards, call = size of the breach a caller brings.
    from: 'behind' 'ahead' 'any' 'giant' 'side'. how: 'walk' | 'lie' (waits for him) | 'drop' (breach or Collector) | 'search' (goes where he was last seen) */
 const PACES = {
-  calm:    { n: 2.6, lv: 0.1, rest: [80, 105], first: 60, waves: 1, tell: 4, nest: 0.9, call: 0.9, from: 'ahead', how: 'walk', mix: ['skitter', 'skitter', 'skitter', 'spitter'], label: 'SMALL PACK',
+  calm:    { n: 2.6, lv: 0.1, rest: [80, 105], first: 60, waves: 1, tell: 4, nest: 0.9, call: 0.9, from: 'ahead', how: 'walk', mix: ['skitter', 'skitter', 'skitter', 'spitter'],
     say: 'Varga: "Small pack ahead. Take your time and pick them off."' },
-  hunted:  { n: 3.4, lv: 0.15, rest: [26, 40], first: 35, waves: 1, tell: 3, nest: 0.7, call: 0.75, from: 'behind', how: 'walk', mix: ['hunter', 'hunter', 'skitter'], label: 'ON YOUR TRAIL',
+  hunted:  { n: 3.4, lv: 0.15, rest: [26, 40], first: 35, waves: 1, tell: 3, nest: 0.7, call: 0.75, from: 'behind', how: 'walk', mix: ['hunter', 'hunter', 'skitter'],
     say: 'Varga: "They have your scent. Keep looking behind you."' },
-  swarm:   { n: 16, lv: 0.35, rest: [100, 130], first: 55, waves: 2, gap: 9, tell: 9, nest: 0.65, call: 0.7, from: 'any', how: 'drop', th: ['swarm', 'blades', 'choir'], mix: ['skitter'], label: 'SWARM', loud: true,
+  swarm:   { n: 16, lv: 0.35, rest: [100, 130], first: 55, waves: 2, gap: 9, tell: 9, nest: 0.65, call: 0.7, from: 'any', how: 'drop', th: ['swarm', 'blades', 'choir'], mix: ['skitter'], loud: true,
     say: 'Varga: "Hear that? The whole colony is moving. Find a good spot, now!"' },
-  ambush:  { n: 5.4, lv: 0.2, rest: [62, 92], first: 45, waves: 1, tell: 3.5, nest: 0.75, call: 0.8, from: 'ahead', how: 'lie', mix: ['hunter', 'spitter', 'skitter', 'hunter', 'skitter', 'spitter'], label: 'SOMETHING LIES AHEAD', soft: true,
+  ambush:  { n: 5.4, lv: 0.2, rest: [62, 92], first: 45, waves: 1, tell: 3.5, nest: 0.75, call: 0.8, from: 'ahead', how: 'lie', mix: ['hunter', 'spitter', 'skitter', 'hunter', 'skitter', 'spitter'], soft: true,
     say: 'Varga: "Too quiet. If I wanted to jump you, I\'d do it up ahead."' },
-  hunt:    { n: 4, lv: 0.15, rest: [50, 70], first: 45, waves: 1, tell: 4, nest: 0.75, call: 0.75, from: 'giant', how: 'walk', mix: ['skitter', 'hunter', 'skitter', 'spitter', 'hunter'], label: 'FROM THE CANTOR',
+  hunt:    { n: 4, lv: 0.15, rest: [50, 70], first: 45, waves: 1, tell: 4, nest: 0.75, call: 0.75, from: 'giant', how: 'walk', mix: ['skitter', 'hunter', 'skitter', 'spitter', 'hunter'],
     say: 'Varga: "These come straight from the big one. Follow their tracks back."' },
-  stealth: { n: 4, lv: 0.15, rest: [40, 55], first: 5, waves: 1, tell: 9, nest: 0.7, call: 0.75, from: 'any', how: 'search', mix: ['spitter', 'hunter', 'skitter', 'spitter'], label: 'SEARCH PARTY',
+  stealth: { n: 4, lv: 0.15, rest: [40, 55], first: 5, waves: 1, tell: 9, nest: 0.7, call: 0.75, from: 'any', how: 'search', mix: ['spitter', 'hunter', 'skitter', 'spitter'],
     say: 'Varga: "Somebody raised the alarm. Shut them up, or get out of there."' },
-  siege:   { n: 3.2, lv: 0.12, rest: [44, 60], first: 45, waves: 2, gap: 12, tell: 4, nest: 0.7, call: 0.7, from: 'side', how: 'walk', mix: ['skitter', 'spitter', 'skitter', 'hunter'], heavy: 3, label: 'PUSH',
+  siege:   { n: 3.2, lv: 0.12, rest: [44, 60], first: 45, waves: 2, gap: 12, tell: 4, nest: 0.7, call: 0.7, from: 'side', how: 'walk', mix: ['skitter', 'spitter', 'skitter', 'hunter'], heavy: 3,
     say: 'Varga: "They push one side at a time. When it goes quiet, watch the other one."' },
-  war:     { n: 4.4, lv: 0.1, rest: [58, 80], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'any', how: 'drop', drops: 2, th: ['pack', 'squad', 'wardens'], mix: ['hunter', 'spitter'], label: 'LANDING', loud: true,
+  war:     { n: 4.4, lv: 0.1, rest: [58, 80], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'any', how: 'drop', drops: 2, th: ['pack', 'squad', 'wardens'], mix: ['hunter', 'spitter'], loud: true,
     say: 'Varga: "Multiple landings round you! Pick one side and break through it."' },
-  boss:    { n: 2.2, lv: 0.08, rest: [70, 95], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'giant', how: 'walk', mix: ['brute', 'skitter', 'skitter', 'hunter'], label: 'ESCORT',
+  boss:    { n: 2.2, lv: 0.08, rest: [70, 95], first: 40, waves: 1, tell: 4, nest: 0.7, call: 0.7, from: 'giant', how: 'walk', mix: ['brute', 'skitter', 'skitter', 'hunter'],
     say: 'Varga: "Its escort knows you\'re here. It will be bigger. Much bigger."' },
 };
 
@@ -176,7 +176,7 @@ function pacePlan() { // where this peak comes from, decided before the warning 
 }
 function paceWarn() {
   const S = PACE, P = S.P, col = P.soft ? '#ffd23c' : P.loud ? '#ff5a3c' : '#ff9a3a';
-  for (const a of S.dirs) S.tells.push({ a, t: P.tell + 2.5, at: P.loud || P.how === 'search' ? P.tell : 0, label: P.label, col, loud: !!P.loud });
+  for (const a of S.dirs) S.tells.push({ a, t: P.tell + 2.5, col });
   AU.play(P.loud ? 'alarm' : P.soft ? 'pingmark' : 'beep', 1);
   if (P.loud) { G.shake = Math.max(G.shake, 5); AU.play('rumble', 0, G.player.x, G.player.y); msg((S.id === 'swarm' ? 'The ground is humming: a swarm from the ' : 'Landings from the ') + S.dirs.map(paceSide).join(' and the '), col); }
   else if (P.how === 'search') msg('Alarm raised: silence them or a search party comes', col);
@@ -204,7 +204,7 @@ function paceSend(k) {
   }
   const L = evtWave(p.x, p.y, n, { types: mix, dir, arc: 0.4, aggro: G.detected, far: Math.max(580, paceView() + 60) }); S.out.push(...L);
   if (!G.detected) for (const a of L) a.rally = { x: p.x, y: p.y }; // each its own copy: they come to look, not to kill
-  if (k && L.length) S.tells.push({ a: dir, t: 2.5, at: 0, label: P.label, col: '#ff9a3a' });
+  if (k && L.length) S.tells.push({ a: dir, t: 2.5, col: '#ff9a3a' });
   return L.length > 0;
 }
 /* the ambush: they lie still until one of them notices him; then all of them are on him. He takes another way: they come looking; he sneaks off: they give up. */
@@ -213,7 +213,7 @@ function paceLie(dt) {
   let hot = false, live = false, gone = true;
   for (const a of L) { if (a.hp <= 0) { hot = hot || !a.aggroOff && a.aggro; continue; } live = true; a.wx = a.x; a.wy = a.y; a.wanderT = 1; a.lieT -= dt; if (a.aggro) hot = true; if (a.lieT > 0) gone = false; }
   if (hot && live) {
-    let n = 0; for (const a of L) if (a.hp > 0) { if (!a.aggro) { a.aggro = a.spotted = true; a.lastX = p.x; a.lastY = p.y; a.alertT = 0.8; a.unseen = 0; } n++; }
+    let n = 0; for (const a of L) if (a.hp > 0) { if (!a.aggro) { a.aggro = a.spotted = true; a.lastX = p.x; a.lastY = p.y; a.unseen = 0; } n++; }
     if (n > 1) { msg('Ambush!', '#ff5a3c'); AU.play('alarm'); } L.length = 0;
   } else if (!live) L.length = 0;
   else if (gone) { if (!paceHidden()) for (const a of L) if (a.hp > 0) a.rally = { x: p.x, y: p.y }; L.length = 0; } // he took another way: they get up and come looking
@@ -238,23 +238,8 @@ function paceRewards(w, p, alive) {
   if (alive && PACE.tick === 0.3 && G.phase === 'obj') for (const n of w.nests) if (n.kin && !n.kinSeen && !n.dead && d2(n.x, n.y, p.x, p.y) < 700 * 700) { n.kinSeen = true; if (PACE.noteT <= 0) { PACE.noteT = 30; msg(paceNestName(n) + ' ahead: ' + NEST_KIN[n.kin].note, '#ffb27a'); } }
 }
 
-/* ---------- the warning: chevrons on the ground round the soldier, running in from where they come ---------- */
-function paceMarks() {
-  const p = G.player; if (!PACE.on || !PACE.tells.length || p.dead || G.result != null) return;
-  const X = (x, y) => w2sx(x), Y = (x, y) => w2sy(y, groundZ(x, y)), z = Math.max(0.8, SCALE), R = Math.min(250, Math.min(VW, VH) * 0.36 / SCALE);
-  for (const q of PACE.tells) {
-    const ca = Math.cos(q.a), sa = Math.sin(q.a), rgb = hexRgb(q.col), fade = Math.min(1, q.t / 1.2), pt = (r, o) => { const x = p.x + ca * r - sa * o, y = p.y + sa * r + ca * o; return [X(x, y), Y(x, y)]; };
-    ctx.save(); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
-    for (let i = 0; i < 3; i++) {
-      const f = (G.t * (q.loud ? 1.5 : 0.9) + i / 3) % 1, r = R - f * 70, al = Math.sin(f * Math.PI) * fade * (q.loud ? 1 : 0.85), h = q.loud ? 30 : 20, a = pt(r + h * 0.6, -h), b = pt(r, 0), c = pt(r + h * 0.6, h);
-      for (const [col, lw] of [['rgba(12,10,8,' + 0.65 * al + ')', q.loud ? 9 : 7], ['rgba(' + rgb + ',' + al + ')', q.loud ? 5 : 3.5]]) { ctx.strokeStyle = col; ctx.lineWidth = lw * z; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); }
-    }
-    const l = pt(R + 38, 0), left = q.at ? q.t - 2.5 : 0;
-    ctx.globalAlpha = fade; deckLabel(q.label + (left > 0.2 ? ' · ' + Math.ceil(left) + ' s' : ''), clamp(l[0], 80, VW - 80), clamp(l[1], 100, VH - 90), q.col); ctx.restore();
-  }
-}
-mxAdd({ id: 'pacing', kind: 'core', room: w => Math.min(11, Math.round(w.nests.length * 2.2)), start: paceStart, update: paceUpdate, marks: paceMarks,
-  mini(w, c, k, pulse) { // the bearing on the minimap too
+mxAdd({ id: 'pacing', kind: 'core', room: w => Math.min(11, Math.round(w.nests.length * 2.2)), start: paceStart, update: paceUpdate,
+  mini(w, c, k, pulse) { // the warning: where a wave comes from
     if (PACE.w !== w || !PACE.tells.length) return; const p = G.player;
     for (const q of PACE.tells) { c.save(); c.translate(p.x * k, p.y * k); c.rotate(q.a); c.fillStyle = q.col; c.globalAlpha = 0.6 + 0.4 * Math.sin(G.t * 9); c.beginPath(); c.moveTo(20, 0); c.lineTo(28, -5); c.lineTo(28, 5); c.closePath(); c.fill(); c.restore(); }
   } });

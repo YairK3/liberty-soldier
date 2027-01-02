@@ -108,7 +108,7 @@ function cvDraw(w, vis) {
     for (const s of [-1, 1]) { const b = D['b' + s] || (D['b' + s] = Object.assign(cvSide(D, 0, s * 78), { s })); cvShadow(cvBayArt(D, s), b); v25Put(cvDrawBay, b); }
   }
   for (const q of C.stops) {
-    if (q.k === 'block' && !q.done && C.T) { const b = cvBlockAt(C, q); if (vis(b.x, b.y, 120)) { b.q = q; cvShadow(cvBlockArt(b, mach), b); v25Put(cvDrawBlock, b); } }
+    if (q.k === 'block' && !q.done && C.T) { const b = cvBlockAt(C, q); if (vis(b.x, b.y, 120)) { b.q = q; if (q.armed) dangerSpot(b.x, b.y, 105, 1 - q.armed / 3.5); cvShadow(cvBlockArt(b, mach), b); v25Put(cvDrawBlock, b); } }
     if (q.k === 'gate' && vis(q.x, q.y, 260)) { q.py.forEach((c, i) => { c.i = i; c.q = q; cvShadow(cvBake('pyl', 0, cvPylonParts, { r: 26, h: 76, K: 4 }), c); v25Put(cvDrawPylon, c); }); q.con.q = q; v25Put(cvDrawCon, q.con); }
     if (q.stash && vis(q.stash.x, q.stash.y, 90)) { const s = q.tr || (q.tr = { x: q.stash.x + 26, y: q.stash.y - 30, ang: 0.5 }); cvShadow(cvBake('truck', s.ang, cvWreckParts, { r: 48, h: 30, K: 4 }), s); v25Put(cvDrawTruck, s); if (!q.here && !q.done || q.part && !q.part.carried) v25Put(cvDrawWheel, q.part || q.stash); }
     if (q.mines && !q.sprung && vis(q.x, q.y, 90)) for (const m of q.mines) { m.off = q.sweep; cvShadow(cvBake('mine', 0, cvMineParts, { r: 12, h: 8, K: 4 }), m, 0.4); v25Put(cvDrawMine, m); }
@@ -139,7 +139,7 @@ function cvDrawHauler(C) {
   if (V25.on && !G.player.dead) { const p = G.player, dy = C.y - p.y; C.fa = lerp(C.fa || 1, dy > 26 && dy < 90 && Math.abs(p.x - C.x) < 60 + 30 * Math.abs(e.ca) ? 0.62 : 1, 0.1); ctx.globalAlpha = C.fa; }
   dkPut(e.im); ctx.globalAlpha = 1;
   // tread links running along the sides that show
-  for (const s of [-1, 1]) if (s * e.ca > 0.05) for (const [x0, x1] of [[-72, -12], [16, 70]]) { const a = cvPt(e, x0, s * 35, 1), b = cvPt(e, x1, s * 35, 1); ctx.strokeStyle = 'rgba(150,154,156,.6)'; ctx.lineWidth = 2.2; ctx.setLineDash([2, 3]); ctx.lineDashOffset = (e.ca > 0 ? 1 : 1) * (C.roll % 5); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]); }
+  for (const s of [-1, 1]) if (s * e.ca > 0.05) for (const [x0, x1] of [[-72, -12], [16, 70]]) { const a = cvPt(e, x0, s * 35, 1), b = cvPt(e, x1, s * 35, 1); ctx.strokeStyle = 'rgba(150,154,156,.6)'; ctx.lineWidth = 2.2; const n = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / n, uy = (b[1] - a[1]) / n; ctx.beginPath(); for (let i = -(C.roll % 5); i < n; i += 5) { const f = Math.max(0, i), g = Math.min(n, i + 2); if (g > f) { ctx.moveTo(a[0] + ux * f, a[1] + uy * f); ctx.lineTo(a[0] + ux * g, a[1] + uy * g); } } ctx.stroke(); }
   const g = C.st === 'done' ? 0.5 : 0.55 + 0.25 * Math.sin(t * 2.4) + (C.st === 'dock' ? C.dockT * 0.12 : 0); if (!burn) for (const x of [-40, -22, -4]) { const p = cvPt(e, x, 0, 50); dkLamp(p[0], p[1] + 6 * DK.LZ, 21, '70,214,255', g); }
   if (e.ca * 0 + e.sa * DK.LZ > -0.5 || true) for (const s of [-1, 1]) { const p = cvPt(e, 75, s * 13, 26); if (e.sa > -0.35) dkLamp(p[0], p[1], C.st === 'idle' ? 9 : 17, '255,238,196', C.st === 'idle' ? 0.35 : 0.9); }
   const m = cvPt(e, -67, 12, 63), bad = burn || C.why && C.st === 'roll', on = Math.sin(t * (bad ? 10 : 4)) > 0; ctx.fillStyle = on ? '#ffe0b0' : '#5a3010'; ctx.beginPath(); ctx.arc(m[0], m[1], 2, 0, TAU); ctx.fill(); if (on && C.st !== 'idle') dkLamp(m[0], m[1], bad ? 24 : 15, bad ? '255,60,36' : '255,170,60', 1);
@@ -162,7 +162,7 @@ function cvDrawTower(T) {
   const l = dkP(0, 0, 164), on = C.st === 'done' ? 1 : C.st === 'dock' ? clamp((C.dockT - 3.8) / 1.4, 0, 1) * (0.6 + 0.4 * Math.random()) : 0; for (let i = 0; i < 6; i++) { const w = dkP(0, 20, 34 + i * 17), lit = C.st === 'done' || C.st === 'dock' && C.dockT > 0.7 + i * 0.6; ctx.fillStyle = lit ? '#d8f6ff' : '#15191c'; ctx.fillRect(-2.4, w[1] - 3, 4.8, 6 * DK.LZ + 2); if (lit) dkLamp(0, w[1], 13, '150,230,255', 0.8); }
   if (on) { ctx.fillStyle = 'rgba(236,252,255,' + on + ')'; ctx.fillRect(-9, l[1] - 7 * DK.LZ, 18, 14 * DK.LZ); dkLamp(l[0], l[1], 46 + 6 * Math.sin(G.t * 9), '190,240,255', on); } else dkLamp(l[0], l[1], 14, '255,90,50', 0.4 + 0.4 * Math.sin(G.t * 2.2)); ctx.restore();
 }
-function cvRing(T, r, k) { ctx.save(); ctx.translate(T.x, T.y + v25Lift(groundZ(T.x, T.y))); ctx.globalCompositeOperation = 'lighter'; for (const [w, a, c] of [[110, 0.07, '60,150,220'], [74, 0.08, '80,180,240'], [44, 0.11, '110,205,255'], [20, 0.18, '150,226,255'], [5, 0.75, '235,252,255']]) { ctx.strokeStyle = 'rgba(' + c + ',' + a * clamp(k * 1.6, 0, 1) + ')'; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, Math.max(1, r - w / 3), 0, TAU); ctx.stroke(); } ctx.restore(); }
+function cvRing(T, r, k) { ctx.save(); ctx.translate(T.x, T.y + v25Lift(groundZ(T.x, T.y))); ctx.globalCompositeOperation = 'lighter'; for (const [w, a, c] of [[110, 0.07, '60,150,220'], [74, 0.08, '80,180,240'], [44, 0.11, '110,205,255'], [20, 0.18, '150,226,255']]) { ctx.strokeStyle = 'rgba(' + c + ',' + a * clamp(k * 1.6, 0, 1) + ')'; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, Math.max(1, r - w / 3), 0, TAU); ctx.stroke(); } ctx.restore(); }
 
 /* over the units: the gate's beams, the wheel on his back, the light going up and sweeping round */
 function cvAir(w, vis) {
@@ -204,25 +204,5 @@ function cvLights(w, L, E) {
     if (C.st === 'done') for (const o of [0, Math.PI]) { const a = t * 0.55 + o; for (const r of [170, 330, 500]) L(T.x + Math.cos(a) * r, T.y + Math.sin(a) * r, 80 + r * 0.24, '170,230,255', 0.4); }
   }
 }
-/* labels in screen space: name and state, the one key that helps here, what is coming */
-function cvMarks(w) {
-  const C = w.convoy, p = G.player, t = G.t; if (!C.T) return; const at = (o, h) => [w2sx(o.x), V25.on ? w2sy(o.y, groundZ(o.x, o.y) + h) : w2sy(o.y, 0) - h * DK.LZ * SCALE]; ctx.save();
-  if (C.st === 'done') { ctx.restore(); return; }
-  const u = cvUse(C, p), J = C.job;
-  if (cvNear(C, p, 620)) {
-    const [x, y0] = at(C, V25.on ? 96 : 110), y = clamp(y0, 130, VH - 120), hot = C.burn > 0, txt = C.st === 'idle' ? 'HAULER' : C.st === 'dock' ? 'DOCKED' : hot ? 'ON FIRE ' + Math.ceil(C.burn) : { far: 'WAITING FOR YOU', block: 'ROADBLOCK', part: (cvNext(C) || C).fit > 0 ? 'FITTING THE WHEEL ' + Math.ceil(cvNext(C).fit) : 'TRACK BROKEN', ambush: 'UNDER ATTACK', gate: 'TOLL GATE', leak: 'FUEL LEAK' }[C.why] || (C.hp < C.max * 0.35 ? 'NEEDS REPAIR' : 'HAULER');
-    if (txt !== 'HAULER') /* the marker already names it (objPoints) */ dkText(txt, x, y, hot ? 23 : 18, hot || C.why ? (Math.sin(t * 8) > 0 ? '#ff7a4a' : '#ffd0b0') : '#ffe2a0'); if (C.st === 'roll') dkBar(x, y + 7, 92, hot ? C.burn / C.burnMax : C.hp / C.max, hot || C.hp < C.max * 0.35 ? '#ff4a2a' : '#ffb21e');
-  }
-  for (const q of C.stops) {
-    if (q.done || C.st !== 'roll') continue;
-    if (q.k === 'block' && (q.seen || q.here)) { const b = cvBlockAt(C, q); if (cvNear(b, p, 520)) { const [x, y] = at(b, 58); if (q.armed) dkText(Math.max(0, q.armed).toFixed(1), x, y, 26, '#ff5a3c', 900); else if (!(u && u.q === q)) dkText('BLOW IT UP', x, y, 16, '#ffb070'); if (q.armed) { const [gx, gy] = at(b, 0); ctx.strokeStyle = 'rgba(255,90,50,.8)'; ctx.lineWidth = 2.5; ctx.beginPath(); groundArc(ctx, gx, gy, 105 * SCALE, 0, TAU); ctx.stroke(); } } }
-    if (q.k === 'ambush' && q.foes && !q.sprung && cvNear(q, p, 620)) { const [x, y] = at(q, 26); dkText('MINES · ' + q.left + ' ENEMIES IN WAIT', x, y, 15, '#ffb070'); }
-    if (q.k === 'gate' && q.seen && cvNear(q.con, p, 620) && !(u && u.q === q)) { const [x, y] = at(q.con, 60); dkText('GATE CONSOLE', x, y, 15, '#ffb070'); }
-    if (q.part && !q.part.carried && cvNear(q.part, p, 520)) { const [x, y] = at(q.part, 34); dkText('SPARE WHEEL', x, y, 16, '#ffd23c'); }
-  }
-  if (J) { const [x, y] = at(p, 66), f = J.k === 'fix' ? C.hp / C.max : J.t / J.T; dkText(CV_JOB[J.k][1], x, y - 5, 15, '#ffd23c'); dkBar(x, y, 88, f, '#ffd23c'); }
-  else if (u) { const [x, y] = at(p, 66); dkText(usePrompt() + ' ' + u.label, x, y - 4, 18, '#ffd23c'); }
-  else if (C.cart && C.cart.near && C.st === 'roll') { const [x, y] = at(C.cart, 62); dkText(usePrompt() + ' MAN THE GUN', x, y, 16, '#ffd23c'); }
-  if (C.st === 'roll' && C.why === 'far' && !p.dead && p.dropT <= 0) { const [x, y] = at(p, 86); if (Math.sin(t * 5) > -0.4) dkText('TOO FAR FROM THE HAULER', x, y, 15, '#ffb070'); }
-  ctx.restore();
-}
+/* the one key that helps here */
+function cvMarks(w) { const C = w.convoy, u = C.T && C.st !== 'done' && cvUse(C, G.player); if (u) dkPrompt(u.o, u.k === 'cut' ? 20 : u.k === 'charge' ? 58 : u.k === 'code' ? 60 : 50, u.o === C ? 0.6 : 0); }

@@ -189,7 +189,7 @@ function glowDisc(x, y, r, rgb, a) {
 }
 /* the same at the height of the ground there (maps with cliffs) */
 function groundLight(x, y, r, rgb, a) { lightDisc(x, y + v25Flat(x, y), r, rgb, a); }
-function groundGlow(x, y, r, rgb, a) { glowDisc(x, y + v25Flat(x, y), r, rgb, a); }
+function groundBloom(x, y, r, rgb, a) { glowDisc(x, y + v25Flat(x, y), r, rgb, a); }
 function renderLighting(w, sx, sy, vis, dt) {
   if (!FX.light) fxResize();
   const lg = FX.lctx, gg = FX.gctx, p = G.player, cx = G.cam.x, cy = G.cam.y;
@@ -204,7 +204,7 @@ function renderLighting(w, sx, sy, vis, dt) {
   gg.clearRect(0, 0, FX.glow.width, FX.glow.height);
   setT(lg, FX.lk); setT(gg, FX.gk);
   lg.globalCompositeOperation = 'lighter'; gg.globalCompositeOperation = 'lighter';
-  const L = V25.on && w.h25 ? groundLight : lightDisc, E = glowDisc, EG = V25.on && w.h25 ? groundGlow : glowDisc; // L, EG: a pool on the ground at (x, y); lightDisc and E: where it is on screen
+  const L = V25.on && w.h25 ? groundLight : lightDisc, E = glowDisc, EG = V25.on && w.h25 ? groundBloom : glowDisc; // L, EG: a pool on the ground at (x, y); lightDisc and E: where it is on screen
   if (LIT25.on) l25Begin();
   const t = G.t;
 
@@ -228,7 +228,7 @@ function renderLighting(w, sx, sy, vis, dt) {
         castShadows(gg, w, p.x, p.y, 470 * AL, 1, null, vis, false, Math.cos(p.ang), Math.sin(p.ang), Math.cos(0.62), true); }
       gg.globalCompositeOperation = 'lighter'; }
     if (!(typeof SOL2 !== 'undefined' && SOL2.t === G.t) && PL25.solT !== G.t && !(V25.on && (p.mech || p.car))) E(p.x + Math.cos(p.ang) * 6, p.y + Math.sin(p.ang) * 6, 14, '120,240,255', 0.8); // helmet visor (the painted soldier has its own visor glow)
-    if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12 + (V25.on ? v25Lift(v25Z(p) + 33) : 0), 26, catRgb(G.menu.ready), 1); // beacon in hand
+    if (G.menu.ready) E(p.x + Math.cos(p.ang - 1) * 12, p.y + Math.sin(p.ang - 1) * 12 + (V25.on ? v25Lift(v25Z(p) + 33) : 0), 8, catRgb(G.menu.ready), 0.8); // beacon in hand: its lamp, no halo
     const ld = aimLaser(); if (V25.on) ld.y += v25Lift(groundZ(p.x, p.y) + V25.AIM_Z); lightDisc(ld.x, ld.y, 26, '255,60,40', 0.5); E(ld.x, ld.y, 8, '255,70,50', 0.9); // laser dot
   }
   // event lights (muzzle flashes, explosions)
@@ -353,13 +353,14 @@ function renderLighting(w, sx, sy, vis, dt) {
   if (!V25.on) for (const sm of w.samples) if (!sm.taken) E(sm.x, sm.y, 12, sm.rare ? '255,150,50' : '120,255,140', 0.8);
   if (!V25.on) for (const c of w.caches) if (!c.open) E(c.x + 6, c.y - 4, 10, '224,200,74', 0.7);
   if (w.tower && !w.tower.dead && !(V25.on && brood25Light('tower', w.tower, L))) { L(w.tower.x + 12, w.tower.y - 44, 160, '255,130,40', 0.6); E(w.tower.x + 12, w.tower.y - 44, 22, '255,150,60', 1); }
-  for (const a of G.aliens) if (a.calling > 0) L(a.x, a.y, 120, '255,130,40', 0.6);
+  for (const a of G.aliens) if (a.calling > 0) L(a.x, a.y, 140, '255,130,40', 0.6 + 0.35 * Math.sin(G.t * 16)); // calling for help: it flashes
   for (const a of G.aliens) if (a.burn > 0) L(a.x, a.y, 90, '255,140,50', 0.45);
   for (const pu of G.puddles) L(pu.x, pu.y, pu.r * 2.2, '255,160,30', 0.4 * Math.min(1, pu.life));
   if (!P25.on) for (const l of G.lobs) { const f = l.t / l.flight; E(lerp(l.sx, l.tx, f), lerp(l.sy, l.ty, f) - Math.sin(f * Math.PI) * 140, 16, '255,180,40', 1); }
   for (const a of G.aliens) if (a.type === 'titan' && a.state >= 1) { const ca = Math.cos(a.beamA), sa = Math.sin(a.beamA);
     for (let k = 0; k <= (a.state === 2 ? 3 : 0); k++) { const x = a.x + ca * (a.r + k * 120), y = a.y + sa * (a.r + k * 120); L(x, y, 150, '255,170,40', 0.8); EG(x, y, 40, '255,200,80', 0.9); } }
   if (!V25.on) for (const m of G.mines) if (m.arm <= 0 && Math.sin(m.blink * 4) > 0.3) E(m.x, m.y, 8, '255,60,40', 0.9);
+  for (const q of PING.tags) L(q.a.x, q.a.y, 70, '90,255,210', 0.4); // a tagged enemy's glow reads at night too
   for (const tu of G.turrets) { L(tu.x, tu.y, 80, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.35); if (!(V25.on && PL25.ready)) E(tu.x, tu.y, 10, tu.type === 'mortar' ? '120,255,90' : '255,70,60', 0.9); }
   if (!V25.on) for (const pod of G.pods) if (!pod.landed) { const h = pod.fall * POD_H, px = pod.x - Math.sin(POD_TILT) * h; L(px, pod.y - h, 80 + (1 - pod.fall) * 160, '255,170,80', 0.9); E(px, pod.y - h, 40, '255,190,110', 0.9); }
   else if (pod.kind === 'weapon' || pod.kind === 'pack') L(pod.x, pod.y, 70, '90,190,255', 0.35);
@@ -492,19 +493,12 @@ function drawCrater(d) {
   ctx.drawImage(img, -d.r, -d.r, d.r * 2, d.r * 2); ctx.restore(); ctx.globalAlpha = 1;
 }
 
-/* the stratagem light column, from the beacon to the top of the screen */
+/* a thin soft column of light from (x, y) up to the top of the screen: where a beacon stands */
 function drawBeam(x, y, rgb, a) {
-  const top = viewTopY(60);
-  if (y < top) return;
-  const H = y - top, pulse = 1 + 0.15 * Math.sin(G.t * 6 * TAU), k = 1 / SCALE;
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 3; i++) {
-    const w = i === 0 ? 40 * k * pulse : i === 1 ? 10 * k * pulse : 2.5 * k, col = i === 2 ? '255,255,255' : rgb, al = (i === 0 ? 0.15 : i === 1 ? 0.8 : 0.95) * a;
-    const gr = ctx.createLinearGradient(x, y, x, top);
-    gr.addColorStop(0, 'rgba(' + col + ',' + al + ')'); gr.addColorStop(0.6, 'rgba(' + col + ',' + al * 0.55 + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)');
-    ctx.fillStyle = gr; ctx.fillRect(x - w / 2, top, w, H);
-  }
-  ctx.globalCompositeOperation = 'source-over';
+  const top = viewTopY(60), w = 6 / SCALE, go = ctx.globalCompositeOperation, ga = ctx.globalAlpha; if (y < top) return;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * 0.85 * a;
+  ctx.drawImage(lightSprite(rgb), 0, 0, 128, 64, x - w, top, w * 2, y - top); // the upper half of a round glow, drawn out
+  ctx.globalAlpha = ga; ctx.globalCompositeOperation = go;
 }
 
 /* drop pods: a dark capsule falling at an angle with a fiery trail; shadow grows and sharpens */
@@ -520,8 +514,8 @@ function podBody(x, y, s) {
   ctx.fillStyle = '#ffcf8a'; ctx.beginPath(); ctx.arc(18, 0, 3, 0, TAU); ctx.fill();
   ctx.restore();
 }
-function drawPod(x, y, fall, tint) {
-  if (is25d()) return fallPod(x, y, fall, tint); // 09b-falls
+function drawPod(x, y, fall) {
+  if (is25d()) return fallPod(x, y, fall); // 09b-falls
   fall = clamp(fall, 0, 1);
   const k = 1 - fall, h = fall * POD_H, px = x - Math.sin(POD_TILT) * h, py = y - h;
   const sw = 10 + k * 22, shh = 8 + k * 16;
@@ -529,7 +523,6 @@ function drawPod(x, y, fall, tint) {
   if (k > 0.7) { ctx.globalAlpha = (k - 0.7) / 0.3 * 0.45; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(x + 3, y + 4, 15, 11, 0, 0, TAU); ctx.fill(); }
   ctx.globalAlpha = 1;
   if (fall <= 0) return;
-  ctx.strokeStyle = 'rgba(' + tint + ',' + (0.4 + 0.4 * Math.sin(G.t * 20)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 24, 0, TAU); ctx.stroke();
   const tx = -Math.sin(POD_TILT), ty = -1, L = 140 + fall * 180;
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   const gr = ctx.createLinearGradient(px, py, px + tx * L, py + ty * L);

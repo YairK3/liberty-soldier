@@ -1,7 +1,7 @@
 /* What lies beyond the edge of the map in the 2.5D view (docs/aaa/liquid25.md). Only runs while V25.on with the relief ground ready.
 
-   The mission area ends at the amber line (x or y = 0 or W / H; edge25Line). The ground goes on for EVERYTHING the soldier can reach
-   (380 units past the line) and then breaks off:
+   The mission area ends at x or y = 0 or W / H; nothing marks it. The ground goes on for EVERYTHING the soldier can reach
+   (380 units past it) and then breaks off:
 
      0 .. 390 units outside      solid ground, the same materials as inside. Free for landmarks (class `edge`)
      390 .. ~535                 the rim: ragged, so the ground ends somewhere in here. edge25Solid(x, y, margin) says whether a spot is still on it
@@ -10,9 +10,9 @@
    "Units outside" is edge25Dist(w, x, y), a rounded box, so corners behave the same. A landmark that rises from below (a mesa, a berg) may stand
    beyond the rim too: put its foot at z = edge25H(w, x, y) and draw it after the ground; it will not be hidden by anything here.
 
-   Three pieces: the rim and the cliff are part of the ground tiles (EDGE25_GLSL is spliced into the ground shader of 07o-terrain25, so they get the
-   planet's own rock, snow, light and shadows; the tile is transparent past them), the landscape below is drawn first, before the tiles
-   (edge25Under: one shader on up to four rectangles, only where there is no ground), and the line on top (edge25Line).
+   Two pieces: the rim and the cliff are part of the ground tiles (EDGE25_GLSL is spliced into the ground shader of 07o-terrain25, so they get the
+   planet's own rock, snow, light and shadows; the tile is transparent past them), and the landscape below is drawn first, before the tiles
+   (edge25Under: one shader on up to four rectangles, only where there is no ground).
    The landscape: t25/edge-<planet>.webp (tools/bake/edge25.py; RGB = ground, alpha 0 = sea or river, which the shader draws moving). It slides
    slower than the ground when the camera moves (`far`), its sea slower still, clouds between: that gives the depth, since the camera has no perspective. */
 const EDGE25 = { D: 330, IN: 384, OUT: 560, off: false };
@@ -128,23 +128,9 @@ function edge25Under(w, L, T, R, B) { // drawGround, before the tiles
   for (let y = Math.floor((T - oy) / H) * H + oy; y < B; y += H) for (let x = Math.floor((L - ox) / S) * S + ox; x < R; x += S) ctx.drawImage(im, x, y, S, H);
 }
 
-/* ---------- the border line ---------- */
-function edge25Path(g, w, L, T, R, B) { // the sides in view, following the ground; dashes stay put along them
-  const st = 24, side = (ax, ay, bx, by, len) => { const hor = ay === by, a = Math.max(0, Math.floor(((hor ? L : T) - 40) / st)), b = Math.min(Math.ceil(len / st), Math.ceil(((hor ? R : B) + 40 + (hor ? 0 : 90)) / st)); let on = false;
-    for (let i = a; i <= b; i++) { const t = Math.min(len, i * st), x = hor ? t : ax, y = hor ? ay : t, Y = y - t25At(w, x, y) * T25R.K; if (on) g.lineTo(x, Y); else { g.moveTo(x, Y); on = true; } } };
-  g.beginPath(); if (T < 30 && B > -130) side(0, 0, w.W, 0, w.W); if (B > w.H - 30 && T < w.H + 30) side(0, w.H, w.W, w.H, w.W); if (L < 30 && R > -30) side(0, 0, 0, w.H, w.H); if (R > w.W - 30 && L < w.W + 30) side(w.W, 0, w.W, w.H, w.H);
-}
-function edge25Line(w, L, T, R, B) { // in place of drawOutside; false = draw the old one
-  if (!edge25On() || GT.w !== w || !t25Ready(w)) return false; if (L > 60 && T > 60 && R < w.W - 60 && B < w.H - 150) return true;
-  const oob = G.oob ? 1 : 0, pu = 0.5 + 0.5 * Math.sin(G.t * (oob ? 7 : 2.4)), c = oob ? '255,84,48' : '255,186,58'; ctx.save(); ctx.lineJoin = 'round';
-  edge25Path(ctx, w, L, T, R, B); ctx.strokeStyle = 'rgba(' + c + ',' + (0.10 + 0.05 * pu).toFixed(3) + ')'; ctx.lineWidth = 20; ctx.stroke(); // a soft band, then the marching dashes on a dark bed
-  ctx.setLineDash([30, 18]); ctx.lineDashOffset = -G.t * 14; ctx.strokeStyle = 'rgba(10,6,4,.6)'; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = 'rgba(' + c + ',' + (0.78 + 0.2 * pu).toFixed(3) + ')'; ctx.lineWidth = 3.4; ctx.stroke(); ctx.restore(); return true;
-}
-function edge25Glow(g, w) { // glow map (t25Glow): the lava lake, and the line so it reads at night
-  if (!edge25On()) return; if (EDGE25.n && w.pal.deco === 'ash' && ctx.gl && pimg(edge25Sheet(w))) edge25Mesh(g, w, true);
-  const p = G.cam, hw = VW / 2 / SCALE + 20, hh = VH / 2 / SCALE / V25.KY + 20, L = p.x - hw, R = p.x + hw, T = p.y - hh, B = p.y + hh; if (L > 60 && T > 60 && R < w.W - 60 && B < w.H - 150) return;
-  g.save(); g.globalCompositeOperation = 'lighter'; edge25Path(g, w, L, T, R, B); g.setLineDash([30, 18]); g.lineDashOffset = -G.t * 14; g.lineWidth = 3.4; g.strokeStyle = 'rgba(' + (G.oob ? '255,84,48' : '255,170,50') + ',' + (0.12 + 0.4 * DN.dark).toFixed(3) + ')'; g.stroke(); g.restore();
-}
+/* the border itself has no line (Yair, 2027-01-02): the land out there and the out-of-bounds warning say it */
+const edge25Own = w => edge25On() && GT.w === w && t25Ready(w); // true = drawOutside has nothing to darken
+function edge25Glow(g, w) { if (edge25On() && EDGE25.n && w.pal.deco === 'ash' && ctx.gl && pimg(edge25Sheet(w))) edge25Mesh(g, w, true); } // glow map (t25Glow): the lava lake
 /* near the border the camera steps back and leans out a little, so what lies beyond comes into the picture (dirZoom, 09b). Fills EDGE25.cam: zoom factor, lean x, lean up the screen */
 function edge25Cam(w, p) {
   const c = EDGE25.cam || (EDGE25.cam = { z: 1, ox: 0, ov: 0 }); c.z = 1; c.ox = c.ov = 0; if (!edge25On() || !w || !p || p.dead || !EDGE25_BODY[w.pal.deco]) return c;

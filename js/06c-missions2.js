@@ -86,7 +86,7 @@ function m2Start(w) {
   const E = w.evac;
   if (E) {
     E.code = ''; for (let k = 0; k < 5; k++) E.code += 'UDLR'[(Math.random() * 4) | 0];
-    Object.assign(E, { head: 'SHELTER DOORS', label: '', unlocked: false, open: false, doorT: 0, left: EVAC_TOTAL, hold: false, holdAt: null, runT: 0, whistles: 0, cutG: 0, cut: null, cutSaid: false, waitMsg: false, taught: false, callT: 0, waiting: false, hot: false, queue: 0, spawnT: 0, relT: 0, group: 0,
+    Object.assign(E, { head: 'SHELTER DOORS', label: '', unlocked: false, open: false, doorT: 0, left: EVAC_TOTAL, hold: false, holdAt: null, runT: 0, whistles: 0, cutG: 0, cut: null, cutSaid: false, waitMsg: false, taught: false, waiting: false, hot: false, queue: 0, spawnT: 0, relT: 0, group: 0,
       saved: 0, dead: 0, need: evacNeed(G.diffIdx), done: false, failed: false, cols: [], half: false, seen: false,
       lift: { st: 'down', t: 0, waitT: 0 } });
   }
@@ -312,7 +312,6 @@ function evacWhistle() { // from interact() when nothing else is in reach
   E.whistles++;
   if (!E.hold) { E.hold = true; E.runT = 0; E.holdAt = missionSpot(G.world, g.x, g.y, 24); msg('Group down: heads low until you call', '#9ad8ff'); AU.play('pingmark', 1); }
   else { E.hold = false; E.runT = EVAC.RUN_T; msg('Group running for the pad', '#7dff8a'); AU.play('pingtag', 0); }
-  E.callT = 1.1;
   return true;
 }
 function evacRound(b) { // an enemy round: civilians standing in the way take it (from the foeBullet hook, 06h)
@@ -341,7 +340,7 @@ function updateEvac(dt, alive) {
   }
   E.doorT = Math.min(1, E.doorT + dt / 1.4);
   let out = 0; for (const c of E.cols) if (c.st === 'run') out++;
-  E.runT = Math.max(0, E.runT - dt); E.callT = Math.max(0, (E.callT || 0) - dt);
+  E.runT = Math.max(0, E.runT - dt);
   if (!out) { E.hold = false; E.runT = 0; }
   else if (E.hold && !alive) { E.hold = false; E.runT = EVAC.RUN_T; } // the soldier is down: they make a break for it instead of lying there
   if (out && !E.taught && alive && evacGroup()) { E.taught = true; storyLine('Varga: "They listen to you. ' + usePrompt() + ' beside them: down, and again: run."'); }
@@ -525,7 +524,7 @@ function m2Cards(card, pips) {
   if (w.main === 'demo') {
     const H = w.heart, C = G.charge;
     if (H.dead) return card('o ok', 'BREAK THE BROOD HEART', '✔');
-    let h = card('o', 'BREAK THE BROOD HEART', '', C ? (C.armed ? 'Clear the striped ring' : C.reach ? 'Arm the charge · E' : 'Miss · E to arm and retry') : 'Call the Sunder Charge · <span class="code">' + arrowsHtml(SUNDER.code) + '</span>');
+    let h = card('o', 'BREAK THE BROOD HEART', '', C ? (C.armed ? 'Get out of the red' : C.reach ? 'Arm the charge · E' : 'Miss · E to arm and retry') : 'Call the Sunder Charge · <span class="code">' + arrowsHtml(SUNDER.code) + '</span>');
     if (C && C.armed) {
       const safe = Math.hypot(G.player.x - C.x, G.player.y - C.y) - SUNDER_R - G.player.r;
       h += card('o sub act', 'SUNDER CHARGE', Math.ceil(Math.max(0, C.t)) + ' s', safe >= 0 ? 'Outside blast radius' : 'Run ' + Math.ceil(-safe / 10) + ' m farther out', C.t / SUNDER_T);
@@ -569,7 +568,6 @@ function m2Points(out) {
 function drawMissions2(vis) {
   const w = G.world, E = w.evac, H = w.heart;
   if (E) {
-    if (E.open || G.phase === 'obj') drawEvacRoute(E);
     if (vis(E.pad.x, E.pad.y, 140)) drawLiftPad(E);
     if (vis(E.x, E.y, 120)) v25Put(drawShelter, E);
     if (V25.on && vis(E.con.x, E.con.y, 60)) v25Put(drawConsole25, E.con); // 07p-mission25
@@ -577,17 +575,6 @@ function drawMissions2(vis) {
   }
   if (H && vis(H.x, H.y, 120)) v25Put(drawHeart, H);
   const C = G.charge; if (C && vis(C.x, C.y, 60)) v25Put(drawCharge, C);
-}
-function drawEvacRoute(E) { // painted chevrons along the evac route
-  const t = G.t;
-  ctx.fillStyle = 'rgba(255,214,90,.5)';
-  for (let i = 0; i < E.path.length - 1; i++) {
-    const a = E.path[i], b = E.path[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
-    for (let s = ((t * 30) % 46) + 10; s < l - 40; s += 46) {
-      const x = a.x + ux * s, y = a.y + uy * s;
-      ctx.beginPath(); ctx.moveTo(x + ux * 7, y + uy * 7); ctx.lineTo(x - ux * 5 - uy * 7, y - uy * 5 + ux * 7); ctx.lineTo(x - ux * 2, y - uy * 2); ctx.lineTo(x - ux * 5 + uy * 7, y - uy * 5 - ux * 7); ctx.closePath(); ctx.fill();
-    }
-  }
 }
 function drawShelter(E) {
   if (V25.on && pl25Hook(pl25Shelter, E)) return; // 2.5D (07p-mission25)
@@ -603,7 +590,6 @@ function drawShelter(E) {
   ctx.strokeStyle = 'rgba(30,30,28,.5)'; ctx.lineWidth = 1; for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(-30, k * 14); ctx.lineTo(18, k * 14); ctx.stroke(); }
   ctx.fillStyle = '#3a3c3e'; ctx.beginPath(); ctx.arc(-14, -4, 8, 0, TAU); ctx.fill(); ctx.fillStyle = '#585a5c'; ctx.fillRect(-18, -5, 8, 2); // air vent
   ctx.strokeStyle = '#2a2a28'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-28, 18); ctx.lineTo(-38, 30); ctx.stroke(); ctx.fillStyle = Math.sin(t * 4) > 0 ? '#ff5a3c' : '#5a2a1e'; ctx.beginPath(); ctx.arc(-38, 30, 2.5, 0, TAU); ctx.fill(); // antenna
-  ctx.fillStyle = 'rgba(240,236,220,.75)'; ctx.font = '800 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.save(); ctx.rotate(Math.PI / 2); ctx.fillText('S-7', 0, 8); ctx.restore();
   // the blast doors on the route side, with hazard stripes
   const op = E.doorT || 0;
   ctx.fillStyle = '#16181a'; ctx.fillRect(38, -20, 10, 40);
@@ -613,13 +599,11 @@ function drawShelter(E) {
   ctx.fillStyle = E.open ? '#5aff8a' : '#ff5a3c'; ctx.beginPath(); ctx.arc(44, -25, 3, 0, TAU); ctx.fill();
   ctx.restore();
   // console
-  const c = E.con, near = d2(p.x, p.y, c.x, c.y) < 46 * 46;
+  const c = E.con;
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(c.x - 7, c.y - 3, 18, 14);
   ctx.fillStyle = '#3a4048'; ctx.fillRect(c.x - 9, c.y - 8, 18, 16); ctx.strokeStyle = '#1a1e22'; ctx.lineWidth = 1.5; ctx.strokeRect(c.x - 9, c.y - 8, 18, 16);
   ctx.fillStyle = E.open ? '#5aff8a' : E.unlocked ? '#9ad8ff' : (Math.sin(t * 5) > 0 ? '#ffd23c' : '#8a6a1a'); ctx.fillRect(c.x - 6, c.y - 5, 12, 6);
-  ctx.textAlign = 'center'; ctx.font = '700 12px "Barlow Condensed", sans-serif';
-  if (!E.open && !G.termPanel && d2(p.x, p.y, E.x, E.y) < 300 * 300) { wLabel(near ? usePrompt() + ' OPEN THE SHELTER' : 'SHELTER CONSOLE', c.x, c.y - 16, '#ffd23c'); }
-  if (E.open && E.left > 0 && d2(p.x, p.y, E.x, E.y) < 400 * 400) { wLabel(E.left + ' INSIDE', E.x, E.y - 52, '#9ad8ff'); }
+  if (!E.open && !E.unlocked && !G.termPanel && d2(p.x, p.y, c.x, c.y) < 46 * 46) wPrompt(c.x, c.y - 16);
 }
 function drawLiftPad(E) {
   if (V25.on && pl25Hook(pl25LiftPad, E)) return; // 2.5D (07p-mission25)
@@ -628,13 +612,12 @@ function drawLiftPad(E) {
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(P.x + 4, P.y + 5, 62, 0, TAU); ctx.fill();
   ctx.fillStyle = '#4a4c4e'; ctx.beginPath(); ctx.arc(P.x, P.y, 60, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#e0c040'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(P.x, P.y, 50, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = 'rgba(224,192,64,.5)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(P.x, P.y, 34, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, on = ((t * 4) | 0) % 8 === k; ctx.fillStyle = on ? '#fff2a0' : '#7a6a2a'; ctx.beginPath(); ctx.arc(P.x + Math.cos(a) * 57, P.y + Math.sin(a) * 57, 2.6, 0, TAU); ctx.fill(); }
   for (const c of E.cols) if (c.st === 'board') drawColonist(c); // waiting by the ramp
   // the lifter: a stubby shuttle; flies off with each load and comes back
   let h = 0, dx = 0;
   if (lf.st === 'up') { h = lf.t * lf.t * 60; dx = lf.t * lf.t * 40; }
-  else if (lf.st === 'away' || lf.st === 'gone') return label();
+  else if (lf.st === 'away' || lf.st === 'gone') return;
   else if (lf.st === 'back') { const k = Math.max(0, 2.2 - lf.t); h = k * k * 60; dx = -k * k * 40; }
   const ca = Math.cos(E.ang), sa = Math.sin(E.ang), x = P.x + 8 * ca + dx * -sa, y = P.y + 8 * sa + dx * ca;
   ctx.fillStyle = 'rgba(0,0,0,' + Math.max(0.1, 0.35 - h / 600) + ')'; ctx.beginPath(); ctx.ellipse(x + 6 + h * 0.3, y + 8 + h * 0.2, 40, 24, E.ang, 0, TAU); ctx.fill();
@@ -649,8 +632,6 @@ function drawLiftPad(E) {
   if (lf.st === 'down') { ctx.fillStyle = '#6a7074'; ctx.fillRect(-48, -7, 13, 14); ctx.strokeStyle = '#2e3234'; ctx.strokeRect(-48, -7, 13, 14); } // the ramp, toward the route
   ctx.fillStyle = Math.sin(t * 6) > 0 ? '#ff4a3a' : '#5aff8a'; ctx.beginPath(); ctx.arc(-34, -10, 1.8, 0, TAU); ctx.arc(-34, 10, 1.8, 0, TAU); ctx.fill();
   ctx.restore();
-  label();
-  function label() { if (d2(G.player.x, G.player.y, P.x, P.y) < 450 * 450 && E.open) { wLabel('LIFTER PAD', P.x, P.y - 70, '#9ad8ff'); } }
 }
 function drawColonist(c) {
   if (V25.on && pl25Hook(pl25Colonist, c)) return; // 2.5D (07p-mission25)
@@ -678,8 +659,6 @@ function drawColonist(c) {
   ctx.fillStyle = fl ? '#fff' : c.skin; ctx.beginPath(); ctx.arc(1.5, 0, 3.6, 0, TAU); ctx.fill();
   ctx.fillStyle = c.hood ? c.suit : '#2a1e14'; ctx.beginPath(); ctx.arc(0.5, 0, 3.7, Math.PI * 0.5, Math.PI * 1.5); ctx.fill(); // hood or hair
   ctx.restore();
-  if (!board && c.hp < colMax() * 0.7) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 8, y - 15, 16, 3); ctx.fillStyle = c.hp > colMax() * 0.4 ? '#9ad8ff' : '#ff6a4a'; ctx.fillRect(x - 8, y - 15, 16 * clamp(c.hp / colMax(), 0, 1), 3); }
-  if (cower) { ctx.fillStyle = '#fff2a0'; ctx.textAlign = 'center'; ctx.font = '800 12px "Barlow Condensed", sans-serif'; ctx.fillText('!', x, y - 17); }
 }
 function drawHeart(H) {
   if (V25.on && brood25Hook(brood25Heart, H)) return; // 2.5D (07r-brood25)
@@ -705,7 +684,6 @@ function drawHeart(H) {
   ctx.strokeStyle = 'rgba(255,' + (120 + beat * 100 | 0) + ',90,' + (0.45 + beat * 0.5) + ')'; ctx.lineWidth = 2.2; // glowing seams pulse with each beat
   for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + H.ph * 0.5 + 0.6; ctx.beginPath(); ctx.moveTo(H.x + Math.cos(a) * 6, H.y + Math.sin(a) * 6); ctx.quadraticCurveTo(H.x + Math.cos(a + 0.4) * H.r * 0.5, H.y + Math.sin(a + 0.4) * H.r * 0.5, H.x + Math.cos(a) * H.r * 0.9 * s, H.y + Math.sin(a) * H.r * 0.8 * s); ctx.stroke(); }
   ctx.fillStyle = 'rgba(255,200,150,' + (0.5 + beat * 0.5) + ')'; ctx.beginPath(); ctx.arc(H.x - 3, H.y - 4, 6 + beat * 3, 0, TAU); ctx.fill();
-  if (d2(G.player.x, G.player.y, H.x, H.y) < 600 * 600) { wLabel('BROOD HEART', H.x, H.y - H.r - 26, '#ff9a6a'); }
 }
 function drawCharge(C) {
   if (V25.on && pl25Hook(pl25Charge, C)) return; // 2.5D (07p-mission25)
@@ -717,60 +695,22 @@ function drawCharge(C) {
   const g = ctx.createRadialGradient(C.x - 5, C.y - 5, 2, C.x, C.y, 15); g.addColorStop(0, '#9aa2a8'); g.addColorStop(1, '#3e454a');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(C.x, C.y, 15, 0, TAU); ctx.fill();
   ctx.fillStyle = '#1a1c1e'; ctx.fillRect(C.x - 9, C.y + 2, 18, 8); }
-  ctx.fillStyle = C.armed ? '#ff4a2a' : '#ffb21e'; ctx.font = '800 9px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(C.armed ? '0:' + String(Math.max(0, Math.ceil(C.t))).padStart(2, '0') : 'SAFE', C.x, C.y + 9);
+  ctx.fillStyle = C.armed ? '#ff4a2a' : '#ffb21e'; ctx.fillRect(C.x - 8, C.y + 3, 16 * (C.armed ? clamp(C.t / SUNDER_T, 0, 1) : 1), 6); // its display: full, then running out
   ctx.fillStyle = blink ? (C.armed ? '#ff2a1a' : '#ffb21e') : '#3a1a10'; ctx.beginPath(); ctx.arc(C.x, C.y - 5, 4, 0, TAU); ctx.fill();
-  if (!C.armed && !G.termPanel && d2(p.x, p.y, C.x, C.y) < 220 * 220) { wLabel(d2(p.x, p.y, C.x, C.y) < 48 * 48 ? usePrompt() + ' ARM THE CHARGE' : 'SUNDER CHARGE', C.x, C.y - 32, '#ffb21e'); }
+  if (!C.armed && !C.unlocked && !G.termPanel && d2(p.x, p.y, C.x, C.y) < 48 * 48) wPrompt(C.x, C.y - 32);
 }
-/* screen-space warnings after lighting (from drawTelegraphs): the armed charge's blast zone and countdown, and the throw preview */
+/* screen space, after the lighting (from drawTelegraphs): the armed charge's blast, the whistle's key and the aim of a rifleman who has picked a civilian */
 function m2Marks() {
-  const z = SCALE, sx = x => w2sx(x), sy = (x, y) => w2sy(y, groundZ(x, y)), t = G.t;
   if (G.world.evac) evacMarks();
-  const C = G.charge, H = G.world.heart;
-  if (C && C.armed) {
-    const x = sx(C.x), y = sy(C.x, C.y), R = (SUNDER_R + G.player.r) * z, urg = 1 - C.t / SUNDER_T, pulse = 0.5 + 0.5 * Math.sin(t * (6 + urg * 18));
-    ctx.fillStyle = 'rgba(255,40,20,' + (0.06 + 0.08 * pulse * (0.4 + urg)) + ')'; ctx.beginPath(); groundArc(ctx, x, y, R, 0, TAU); ctx.fill();
-    ctx.lineWidth = Math.max(4, 7 * z / 1.4);
-    for (let k = 0; k < 48; k++) { ctx.strokeStyle = (k + ((t * 6) | 0)) % 2 ? 'rgba(255,200,40,.85)' : 'rgba(20,10,8,.8)'; ctx.beginPath(); groundArc(ctx, x, y, R, k / 48 * TAU, (k + 1) / 48 * TAU); ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(255,60,30,' + (0.4 + 0.5 * pulse) + ')'; ctx.lineWidth = 2; ctx.beginPath(); groundArc(ctx, x, y, R * (1 - ((t * 0.8) % 1) * 0.9), 0, TAU); ctx.stroke(); // a ring shrinking onto the charge
-    const fs = Math.round(Math.max(30, 46 * z / 1.4));
-    ctx.textAlign = 'center'; ctx.font = '900 ' + fs + 'px "Barlow Condensed", sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.75)';
-    const txt = Math.max(0, C.t).toFixed(1); ctx.strokeText(txt, x, y - 40 * z); ctx.fillStyle = C.t < 3 ? '#ff4a2a' : '#ffd23c'; ctx.fillText(txt, x, y - 40 * z);
-    const p = G.player;
-    if (!p.dead && d2(p.x, p.y, C.x, C.y) < (SUNDER_R + p.r) ** 2) { ctx.font = '800 ' + Math.round(fs * 0.5) + 'px "Barlow Condensed", sans-serif'; ctx.strokeText('GET CLEAR!', sx(p.x), sy(p.x, p.y) - 40 * z); ctx.fillStyle = '#ff5a3c'; ctx.fillText('GET CLEAR!', sx(p.x), sy(p.x, p.y) - 40 * z); }
-  }
-  if (CM.ready && CM.ready.id === 'sunder' && H && !H.dead) { // throw preview: does the blast reach the heart from here?
-    const a = beaconTarget(CM.ready), ok = !a.reason && sunderTarget(a.x, a.y).reach;
-    ctx.strokeStyle = ok ? 'rgba(120,255,140,.8)' : 'rgba(255,170,60,.8)'; ctx.lineWidth = 2; ctx.setLineDash([12, 8]);
-    ctx.beginPath(); groundArc(ctx, sx(a.x), sy(a.x, a.y), SUNDER_R * z, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = ok ? '#7dff8a' : '#ffb21e'; ctx.textAlign = 'center'; ctx.font = '700 14px "Barlow Condensed", sans-serif'; if (!a.reason) deckLabel(ok ? 'REACHES THE HEART' : 'TOO FAR FROM THE HEART', clamp(sx(a.x), 100, VW - 100), clamp(sy(a.x, a.y) - 52, 72, VH - 40), ok ? '#7dff8a' : '#ffb21e');
-  }
+  const C = G.charge; if (C && C.armed) dangerSpot(C.x, C.y, SUNDER_R + G.player.r, 1 - C.t / SUNDER_T, true);
 }
-/* an enemy that has picked a civilian wears a red wedge, pointing at whom it is after: that one first */
-function evacHunter(a) {
-  if (a.stalk && !stalkerSeen(a)) return;
-  const x = w2sx(a.x), y = w2sy(a.y, groundZ(a.x, a.y)) - (a.r * (V25.on ? 3.1 : 1.9) + 8 + Math.sin(G.t * 9) * 1.5) * SCALE, s = 7 * Math.max(1, SCALE * 0.7);
-  if (x < 0 || y < 0 || x > VW || y > VH) return;
-  ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x, y - s * 0.55); ctx.lineTo(x + s, y - s); ctx.lineTo(x, y + s * 0.8); ctx.closePath();
-  ctx.fillStyle = '#ff4a34'; ctx.strokeStyle = 'rgba(10,4,2,.8)'; ctx.lineWidth = 2; ctx.stroke(); ctx.fill();
-}
-/* over the group: what E does now, HOLD / RUN as you call it, and the aim line of a rifleman who has picked a civilian */
 function evacMarks() {
-  const E = G.world.evac, g = evacGroup();
   for (const a of G.aliens) {
-    if (!a.prey || a.hp <= 0 || a.prey.st !== 'run') continue;
-    if (!(a.preyT > 0)) { evacHunter(a); continue; }
-    const c = a.prey, x0 = w2sx(a.x), y0 = w2sy(a.y, groundZ(a.x, a.y) + V25.AIM_Z), x1 = w2sx(c.x), y1 = w2sy(c.y, groundZ(c.x, c.y) + (V25.on ? 12 : 0)), k = 1 - a.preyT / 0.95;
-    ctx.strokeStyle = 'rgba(255,60,40,' + (0.25 + 0.55 * k) + ')'; ctx.lineWidth = 1 + 1.5 * k; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,90,60,.9)'; ctx.lineWidth = 2; ctx.beginPath(); groundArc(ctx, x1, w2sy(c.y, groundZ(c.x, c.y)), (26 - 12 * k) * SCALE, 0, TAU); ctx.stroke();
+    if (!a.prey || a.hp <= 0 || a.prey.st !== 'run' || !(a.preyT > 0)) continue;
+    const c = a.prey; ctx.strokeStyle = 'rgba(255,60,40,' + (0.15 + 0.25 * (1 - a.preyT / 0.95)) + ')'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(w2sx(a.x), w2sy(a.y, groundZ(a.x, a.y) + V25.AIM_Z)); ctx.lineTo(w2sx(c.x), w2sy(c.y, groundZ(c.x, c.y) + (V25.on ? 12 : 0))); ctx.stroke();
   }
-  if (!g) return;
-  const z = groundZ(g.x, g.y), x = w2sx(g.x), y = w2sy(g.y, z);
-  if (E.hold) { ctx.strokeStyle = 'rgba(154,216,255,.55)'; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -G.t * 14; ctx.beginPath(); groundArc(ctx, w2sx(E.holdAt.x), w2sy(E.holdAt.y, z), 44 * SCALE, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
-  if (E.callT > 0) { // the call itself: one ring out from the soldier
-    const p = G.player, k = 1 - E.callT / 1.1; ctx.strokeStyle = (E.hold ? 'rgba(154,216,255,' : 'rgba(125,255,138,') + 0.8 * (1 - k) + ')'; ctx.lineWidth = 3 * (1 - k) + 0.5;
-    ctx.beginPath(); groundArc(ctx, w2sx(p.x), w2sy(p.y, groundZ(p.x, p.y)), (20 + 220 * k) * SCALE, 0, TAU); ctx.stroke();
-  }
-  if (!G.termPanel && !carrying()) deckLabel(E.callT > 0 ? (E.hold ? 'HOLD!' : 'RUN!') : E.runT > 0 ? 'RUNNING' : usePrompt() + (E.hold ? ' RUN' : ' HOLD'), x, y - (V25.on ? 62 : 40) * SCALE, E.hold ? '#7dff8a' : '#9ad8ff');
+  const g = evacGroup(); if (g && !G.termPanel) wPrompt(g.x, g.y + (V25.on ? v25Lift(groundZ(g.x, g.y) + 76) : -40), 7); // last in line: interact() whistles only when nothing else is in reach
 }
 function m2Lights(L, E) {
   const w = G.world, t = G.t, Ev = w.evac, H = w.heart, C = G.charge;
@@ -779,6 +719,7 @@ function m2Lights(L, E) {
     L(Ev.x, Ev.y, 120, '200,220,255', 0.25);
     for (const c of Ev.cols) if (c.st === 'run') L(c.x, c.y, 40, '255,240,210', 0.25);
   }
+  if (H && !H.dead && CM.ready && CM.ready.id === 'sunder') { const q = beaconTarget(CM.ready); if (!q.reason && sunderTarget(q.x, q.y).reach) { L(H.x, H.y, 260, '255,150,110', 0.8); E(H.x, H.y + v25Lift(40), 60, '255,130,90', 0.6); } } // it flares up while a throw from here would reach it
   if (H && !H.dead && !(V25.on && brood25Light('heart', H, L))) { const beat = Math.pow(Math.max(0, Math.sin(t * 3.2 + H.ph)), 6); L(H.x, H.y, 200, '255,90,110', 0.35 + beat * 0.3); E(H.x, H.y, 26, '255,120,120', 0.4 + beat * 0.5); }
   if (C) { const k = C.armed ? (Math.sin(t * 16) > 0 ? 1 : 0.3) : 0.5; L(C.x, C.y, C.armed ? 260 : 120, C.armed ? '255,60,30' : '255,170,60', 0.5 * k); E(C.x, V25.on ? C.y + v25Lift(50) : C.y - 5, 8, C.armed ? '255,50,30' : '255,180,60', k); }
 }

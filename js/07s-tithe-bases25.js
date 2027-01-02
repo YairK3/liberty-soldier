@@ -6,7 +6,7 @@
    Off (V25.on false) nothing here loads or draws: every hook returns false and the old art stays.
    Hooks: tb25Fab (drawFab), tb25FabDown, tb25Tick, tb25FabLights in 04f; paintGlowTithe (07g) skips fabricators drawn here; tb25Site
    (drawOutposts), tb25Kill, tb25Fire (outMortar), tb25Pod and tb25Head (drawOutAir), tb25Lights (outLights), tb25Push (fortCollide) in 06e;
-   tb25Deck, tb25Gate and tb25Words (drawCircuit) in 12-mission; tb25Ground (site25Ground, 07r): floors and the walls' shadows go into the ground tiles.
+   tb25Deck and tb25Gate (drawCircuit) in 12-mission; tb25Ground (site25Ground, 07r): floors and the walls' shadows go into the ground tiles.
    Damage: every building smokes from two thirds of its health, burns from one third, and blows up into its own wreck. A fabricator's health
    is its share of living vents. */
 const TB25 = { set: ['tb-fab', 'tb-vent', 'tb-wall', 'tb-tower', 'tb-gate', 'tb-yard', 'tb-base', 'tb-wreck', 'tb-flak', 'tb-tube', 'tb-lamp', 'tb-con', 'tb-pad'], grid: ['tb-deck', 'tb-fence', 'tb-fpost'],
@@ -74,10 +74,9 @@ function tb25Fab(n) { // drawFab: true = done
   if (!tb25On()) return false; const w = G.world;
   tb25Miss(w);
   if (!t25Ready(w)) { if (!n.pad25) { n.pad25 = true; n.padP = 1; n.creepCv = document.createElement('canvas'); n.creepCv.width = n.creepCv.height = 1; } tb25Live(o => tb25Slab(ctx, 'tb-pad', 0, o.x, o.y, 1), n.x, n.y, n); }
-  v25Put(drawFab25, n); const p = G.player, close = d2(p.x, p.y, n.x, n.y) < 460 * 460;
+  v25Put(drawFab25, n);
   for (const h of n.holes) {
     v25Put(drawVent25, h); if (h.flash > 0) h.flash -= 1 / 60;
-    if (h.hp < h.max && !h.dead) V25Q.add(SI25.top, drawVentBar25, h); else if (close && !h.dead && h.y < n.y - 30) V25Q.add(SI25.top, drawVentMark25, h);
   }
   return true;
 }
@@ -97,10 +96,6 @@ function drawVent25(h) {
   const P = PL25, op = h.open > 0 ? h.open * 4 : 0, st = h.dead ? 3 : op > 0.75 ? 2 : op > 0.25 ? 1 : 0;
   pl25Begin(h.x, h.y); pl25Fade(h, h.x, h.y, 18, 40); P.fl = h.flash > 0 ? Math.min(0.5, h.flash * 4) : 0; P.ga = h.dead ? 0.35 + 0.2 * Math.sin(G.t * 6 + h.ang) : st ? 1 : 0.55 + 0.2 * Math.sin(G.t * 3 + h.ang);
   pl25Cell('tb-vent', st * 16 + pl25Yaw(h.ang, 16)); if (st === 1 || st === 2) pl25Lamp(h.ang, [10, 0, 18], '255,90,50', 34, 0.4); pl25End();
-}
-function drawVentBar25(h) { bar(h.x, tb25G(h.x, h.y, 64), 34, h.hp / h.max, '#d59cff'); }
-function drawVentMark25(h) { // a living hatch on the far side, hidden by the building
-  const y = tb25G(h.x, h.y, 84) + Math.sin(G.t * 4) * 2; ctx.globalAlpha = 0.6; ctx.fillStyle = '#d59cff'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(h.x - 6, y - 8); ctx.lineTo(h.x + 6, y - 8); ctx.lineTo(h.x, y); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.globalAlpha = 1;
 }
 function tb25FabDown(n) { // the last vent is sealed: charges walk through the building, then it falls in
   if (!tb25On()) return false; n.down25 = G.t; const at = (t, f) => TB25.later.push({ t, f });
@@ -158,21 +153,19 @@ function drawToss25(o) {
 }
 
 /* ---------- enemy sites (drawOutposts): true = this one is done ---------- */
-function tb25Site(q, dd, vis) {
+function tb25Site(q, vis) {
   if (q.fac !== 'tithe' || !tb25On()) return false; const w = G.world, fort = q.k === 'fort', rel = t25Ready(w);
   tb25Miss(w);
   if (q === w.outposts[0]) for (const o of TB25.toss) v25Put(drawToss25, o);
-  if (q.k === 'aa' && !q.dead && q.found && dd < (AA_R + 500) ** 2) site25Ring(q.x, q.y, AA_R, 'rgba(255,80,60,' + (0.3 + 0.12 * Math.sin(G.t * 2)) + ')', 3);
-  if (q.k === 'watch' && !q.dead && !q.off && vis(q.x, q.y, WATCH_R + 20)) { tb25Live(drawWatchCone, q.x, q.y, q); V25Q.add(SI25.top - 1, drawWatchBeam25, q); }
+  if (q.k === 'watch' && !q.dead && !q.off && vis(q.x, q.y, WATCH_R + 20)) V25Q.add(SI25.top, drawWatchBeam25, q);
   if (!vis(q.x, q.y, fort ? q.R + 120 : 150)) return true;
   if (fort) {
     if (!rel) tb25Live(o => tb25FortFloor(o, ctx), q.x, q.y, q);
     for (const p of tb25Parts(q)) if (vis(p.x, p.y, 70)) V25Q.add(v25Key(p.y + p.key), drawFortPart25, p);
-    v25Put(drawSiteCrate25, q); if (dd < 360 * 360 && !G.termPanel) V25Q.add(SI25.top, drawTitheLabel25, q); return true;
+    v25Put(drawSiteCrate25, q); return true;
   }
   v25Put(q.k === 'aa' ? drawFlak25 : q.k === 'mortar' ? drawPit25 : drawPylon25, q);
-  if (q.k === 'watch') { if (!q.con25) q.con25 = { x: q.con.x, y: q.con.y, q }; v25Put(drawTbConsole25, q.con25); if (!q.dead && !q.off && q.meter > 0.02) V25Q.add(SI25.top, drawWatchMeter25, q); }
-  if (!q.dead && dd < 330 * 330 && !G.termPanel && (!q.off || dd < 200 * 200)) V25Q.add(SI25.top, drawTitheLabel25, q);
+  if (q.k === 'watch') { if (!q.con25) q.con25 = { x: q.con.x, y: q.con.y, q }; v25Put(drawTbConsole25, q.con25); }
   return true;
 }
 function drawFortPart25(p) {
@@ -183,7 +176,7 @@ function drawFortPart25(p) {
 }
 const tb25Flash = q => q.flash > 0 ? Math.min(0.55, q.flash * 4) : 0;
 function drawFlak25(q) {
-  const P = PL25, t = G.t, fire = !q.dead && q.fireT > 0; if (P.shade) site25Hit(q);
+  const P = PL25, t = G.t, fire = !q.dead && q.fireT > 0;
   pl25Begin(q.x, q.y); pl25Fade(q, q.x, q.y, 36, 76); P.fl = tb25Flash(q);
   if (q.dead) { P.ga = 0.4 + 0.2 * Math.sin(t * 3 + q.ph); pl25Cell('tb-wreck', 0); pl25End(); return; }
   P.ga = Math.sin(t * 4 + q.ph) > 0 ? 0.9 : 0.4; pl25Cell('tb-base', 0); const st = Math.floor(t * 9) & 1, a = q.rot; // the pairs kick in turn
@@ -194,38 +187,30 @@ function drawFlak25(q) {
   if (!P.shade) q.t25st = fire ? st : -1;
 }
 function drawPit25(q) {
-  const P = PL25, t = G.t, k = q.kick || 0; if (P.shade) site25Hit(q);
+  const P = PL25, t = G.t, k = q.kick || 0;
   pl25Begin(q.x, q.y); pl25Fade(q, q.x, q.y, 38, 36); P.fl = tb25Flash(q);
   if (q.dead) { P.ga = 0.4 + 0.2 * Math.sin(t * 3 + q.ph); pl25Cell('tb-wreck', 1); pl25End(); return; }
   P.ga = Math.sin(t * 3 + q.ph) > 0 ? 0.8 : 0.3; pl25Cell('tb-base', 1); const r = k * k * 7, c = Math.cos(q.aim), s = Math.sin(q.aim), d = P.meta['tb-tube'].dir; // recoil runs back down the barrel
   P.ga = 0.6; pl25Turn('tb-tube', q.aim, 32, -c * d[0] * r, -s * d[0] * r, -d[2] * r); P.fl = 0; if (k > 0.5) pl25Lamp(q.aim, P.meta['tb-tube'].muzzle, '255,190,110', 40 * k, k - 0.3); pl25End();
 }
 function drawPylon25(q) {
-  const P = PL25, t = G.t, live = !q.dead && !q.off, L = P.meta['tb-lamp']; if (P.shade) site25Hit(q);
+  const P = PL25, t = G.t, live = !q.dead && !q.off, L = P.meta['tb-lamp'];
   pl25Begin(q.x, q.y); pl25Fade(q, q.x, q.y, 20, 118); P.fl = tb25Flash(q);
   if (q.dead) { P.ga = 0.4 + 0.2 * Math.sin(t * 3 + q.ph); pl25Cell('tb-wreck', 2); pl25End(); return; }
   P.ga = live ? (Math.sin(t * 6 + q.ph) > 0 ? 0.9 : 0.35) : 0; pl25Cell('tb-base', 2);
   if (!live) pl25Cell('tb-lamp', L.n + pl25Yaw(q.sweep, L.off));
-  else { P.ga = 1; pl25Turn('tb-lamp', q.sweep, L.n); P.fl = 0; const face = 0.35 + 0.65 * Math.max(0, Math.sin(q.sweep)); pl25Lamp(q.sweep, L.lamp, q.lock > 0 ? '255,80,60' : '255,232,170', 34, 0.8 * face); }
+  else { P.ga = 1; pl25Turn('tb-lamp', q.sweep, L.n); P.fl = 0; const face = 0.35 + 0.65 * Math.max(0, Math.sin(q.sweep)); pl25Lamp(q.sweep, L.lamp, watchRgb(q), 34, 0.8 * face); }
   P.fl = 0; pl25End();
 }
 function drawWatchBeam25(q) { // the light itself, from the lamp down to the ground it sweeps
-  const m = pl25At(q.sweep, PL25.meta['tb-lamp'].lamp), al = q.lock > 0, X = q.x + m.wx, Y = tb25G(q.x, q.y, 0) + m.wy + v25Lift(126), D = WATCH_R * 0.62, col = al ? '255,80,60' : '255,232,170', gy = tb25G(q.x, q.y, 0);
+  const m = pl25At(q.sweep, PL25.meta['tb-lamp'].lamp), X = q.x + m.wx, Y = tb25G(q.x, q.y, 0) + m.wy + v25Lift(126), D = WATCH_R * 0.62, col = watchRgb(q), gy = tb25G(q.x, q.y, 0);
   const cx = q.x + Math.cos(q.sweep) * D, cy = gy + Math.sin(q.sweep) * D, g = ctx.createRadialGradient(X, Y, 4, X, Y, Math.hypot(cx - X, cy - Y) || 1), go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter';
   const s = (0.35 + 0.65 * DN.dark) * (0.8 + 0.4 * (q.meter || 0)); g.addColorStop(0, 'rgba(' + col + ',' + 0.5 * s + ')'); g.addColorStop(0.35, 'rgba(' + col + ',' + 0.16 * s + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g;
   const e = i => { const a = q.sweep - WATCH_HALF + i / 8 * WATCH_HALF * 2; ctx.lineTo(q.x + Math.cos(a) * D, gy + Math.sin(a) * D); }; ctx.beginPath(); ctx.moveTo(X, Y); for (let i = 0; i <= 8; i++) e(i); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = go;
 }
 function drawTbConsole25(c) {
-  const P = PL25, q = c.q, live = !q.dead && !q.off, near = d2(G.player.x, G.player.y, c.x, c.y) < 44 * 44; if (P.shade && live && near) pods25Ring(c.x, c.y, 20, 'rgba(255,240,160,.7)', 2);
+  const P = PL25, q = c.q, near = d2(G.player.x, G.player.y, c.x, c.y) < 44 * 44;
   pl25Begin(c.x, c.y); P.ga = near ? 1 : 0.6 + 0.3 * Math.sin(G.t * 5); pl25Cell('tb-con', q.dead ? 2 : q.off ? 1 : 0); pl25End();
-}
-function drawWatchMeter25(q) { // the spotting meter: an eye that fills
-  const f = clamp(q.meter, 0, 1), y = tb25G(q.x, q.y, 192); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(q.x, y, 15, 9, 0, 0, TAU); ctx.fill();
-  ctx.save(); ctx.beginPath(); ctx.ellipse(q.x, y, 15, 9, 0, 0, TAU); ctx.clip(); ctx.fillStyle = f > 0.7 ? '#ff4a3a' : '#ffd84a'; ctx.fillRect(q.x - 15, y - 9, 30 * f, 18); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(q.x, y, 15, 9, 0, 0, TAU); ctx.stroke();
-}
-function drawTitheLabel25(q) {
-  const [txt, col] = outText(q, d2(G.player.x, G.player.y, q.x, q.y)), fort = q.k === 'fort', y = tb25G(q.x, q.y, fort ? 48 : q.k === 'aa' ? 112 : q.k === 'mortar' ? 82 : 152);
-  wLabel(txt, q.x, y, col, !fort && q.hp < q.max && !q.off ? q.hp / q.max : undefined);
 }
 pl25Shadows('drawFab25', 'drawVent25', 'drawFlak25', 'drawPit25', 'drawPylon25', 'drawTbConsole25', 'drawToss25', 'drawFence25', 'drawFencePost25', 'drawSiteCrate25');
 
@@ -260,7 +245,7 @@ function tb25Lights(q, L) { // outLights
   if (q.dead) { tb25L(L, q.x, q.y, 10, 100, '255,120,60', 0.3 + 0.1 * Math.sin(t * 9 + q.ph)); return true; }
   if (q.k === 'aa') { tb25L(L, q.x, q.y, 20, 150, '255,80,60', 0.4); if (q.fireT > 0) lightDisc(q.x, tb25G(q.x, q.y, 80), 210, '255,200,120', 0.18 * Math.abs(Math.sin(t * 25))); }
   else if (q.k === 'mortar') tb25L(L, q.x, q.y, 20, 120, '255,200,130', 0.35 + q.kick * 0.5);
-  else { if (!q.off) { const col = q.lock > 0 ? '255,80,60' : '255,236,170'; for (const d of [120, 260, 400]) lightDisc(q.x + Math.cos(q.sweep) * d, tb25G(q.x, q.y, 0) + Math.sin(q.sweep) * d, 70 + d * 0.35, col, (0.4 - d / 1600) * (0.35 + 0.65 * DN.dark)); } tb25L(L, q.con.x, q.con.y, 16, 50, q.off ? '90,255,140' : '255,216,90', 0.4); }
+  else { if (!q.off) { const col = watchRgb(q); for (const d of [120, 260, 400]) lightDisc(q.x + Math.cos(q.sweep) * d, tb25G(q.x, q.y, 0) + Math.sin(q.sweep) * d, 70 + d * 0.35, col, (0.4 - d / 1600) * (0.35 + 0.65 * DN.dark)); } tb25L(L, q.con.x, q.con.y, 16, 50, q.off ? '90,255,140' : '255,216,90', 0.4); }
   return true;
 }
 
@@ -273,8 +258,5 @@ function tb25Gate(g) { // true = drawn
   if (!g.posts25) g.posts25 = [-1, 1].map(s => ({ x: g.x - s * 84 * g.sa, y: g.y + s * 84 * g.ca, g }));
   for (const b of g.blocks) v25Put(drawFence25, b); for (const p of g.posts25) v25Put(drawFencePost25, p); return true;
 }
-/* deck and gate words go over everything, or the uplink standing there would hide them */
-function tb25Words(o, text, x, y, col, hp) { if (!V25.on) return false; const l = o.lab25 || (o.lab25 = {}); l.text = text; l.x = x; l.y = y; l.col = col; l.hp = hp; V25Q.add(SI25.top, drawWords25, l); return true; }
-function drawWords25(l) { wLabel(l.text, l.x, l.y, l.col, l.hp < 1 ? l.hp : undefined); }
 function drawFence25(b) { const g = b.gate, P = PL25; pl25Begin(b.x, b.y); pl25Fade(b, b.x, b.y, 12, g.broken ? 6 : 44); P.fl = g.fl25 || 0; P.ga = 0.7; pl25Cell('tb-fence', (g.broken ? 2 : g.hp < g.max * 0.5 ? 1 : 0) * 32 + pl25Yaw(g.a, 32)); P.fl = 0; pl25End(); }
 function drawFencePost25(p) { const g = p.g, on = !g.broken && Math.sin(G.t * 4 + p.x) > -0.3; pl25Begin(p.x, p.y); pl25Fade(p, p.x, p.y, 8, 56); PL25.ga = on ? 0.9 : 0.2; pl25Cell('tb-fpost', g.broken ? 1 : 0); if (on) pl25Lamp(0, [0, 0, 60], '255,130,60', 13, 0.7); pl25End(); }

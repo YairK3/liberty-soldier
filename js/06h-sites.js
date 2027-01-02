@@ -258,13 +258,13 @@ function siteOutpost(s, dt, alive, p, dd) {
   if (siteWork(s, dt, 105, SITE_FIX_T, alive)) {
     const D = TURRET_DEF[s.v];
     s.kit = { carried: false, dropped: false, cool: 0, x: s.x, y: s.y, mxName: 'Sentry', sheet: 'tur-' + s.v };
-    s.keep = { type: s.v, x: s.x, y: s.y, ang: s.ang, ammo: Math.round(D.ammo * 1.6), maxAmmo: Math.round(D.ammo * 1.6), life: 1500, maxLife: 1500, fireT: 0.6, target: null, retarget: 0, losT: 0, ringT: 3, warned: false };
+    s.keep = { type: s.v, x: s.x, y: s.y, ang: s.ang, ammo: Math.round(D.ammo * 1.6), maxAmmo: Math.round(D.ammo * 1.6), life: 1500, maxLife: 1500, fireT: 0.6, target: null, retarget: 0, losT: 0, warned: false };
     siteClear(s, 'Sentry repaired. ' + usePrompt() + ' beside it to carry it along');
   }
   if (s.done && !s.spent) { // where the kit is not in his hands, the sentry stands
     if (s.tur && !G.turrets.includes(s.tur)) { s.spent = true; s.tur = null; }
     else if (s.kit.carried) { s.kit.x = p.x; s.kit.y = p.y; }
-    else if (!s.tur && s.keep) { s.tur = s.keep; Object.assign(s.tur, { x: s.kit.x, y: s.kit.y, ringT: 3, fireT: 0.7, target: null, ang: s.kit.dropped ? p.ang : s.ang }); G.turrets.push(s.tur); s.keep = null; if (s.kit.dropped) AU.play('empmount', 0, s.tur.x, s.tur.y); }
+    else if (!s.tur && s.keep) { s.tur = s.keep; Object.assign(s.tur, { x: s.kit.x, y: s.kit.y, fireT: 0.7, target: null, ang: s.kit.dropped ? p.ang : s.ang }); G.turrets.push(s.tur); s.keep = null; if (s.kit.dropped) AU.play('empmount', 0, s.tur.x, s.tur.y); }
   }
   if (dd > 1500 * 1500) return;
   for (const m of s.mines) {
@@ -368,7 +368,7 @@ function siteSleepStart(s) {
 function siteAsleep(a, noise) { a.vx = a.vy = 0; if (noise > 0 && d2(a.x, a.y, G.noiseX, G.noiseY) < noise * noise) a.asleep.noise = 1; } // from updateAliens: a shot heard wakes the lot, a suppressed one has to be close
 function siteWake(s) {
   if (s.woke) return; s.woke = true; s.noise = 1; let n = 0;
-  for (const a of s.units) if (a.hp > 0) { n++; Object.assign(a, { asleep: null, lure: null, aggro: true, spotted: true, alertT: 0.8, lastX: G.player.x, lastY: G.player.y }); }
+  for (const a of s.units) if (a.hp > 0) { n++; Object.assign(a, { asleep: null, lure: null, aggro: true, spotted: true, lastX: G.player.x, lastY: G.player.y }); }
   if (n) { msg('They are awake!', '#ff5a48'); AU.play(G.faction === MACH_ID ? 'alarm' : 'roar', 0, s.x, s.y); G.shake = Math.max(G.shake, 6); }
 }
 function siteSleepers(s, dt, alive, p, dd) {

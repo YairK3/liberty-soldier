@@ -12,7 +12,7 @@
    Hooks: 06b (mainFor → quickFor, genObjectives → opMainFor/genQuick, objStart → qmStart, mainDone, mainCards, mainShort, mainStat,
    mainBrief, objPoints, drawObjectives, objLights, objInteract, updateObjectives), 06-mission (startMission → opApplyMods, patrols ×
    d.patrol, doneCount, checkObjectives nestFree, updateClock missionLimit, endMission → opAfterMission), 04-entities (damageAlien kill →
-   qmOnKill), 09-render (drawTelegraphs → qmMarks), 10-hud (op card, nest card, briefing card, results, ocIcon), 10b-warmap (info card,
+   qmOnKill), 10-hud (op card, nest card, briefing card, results, ocIcon), 10b-warmap (info card,
    planet tag), 11-main (__g.win → qmWin), 01-core (SAVE.op), 02-data (MODIFIERS, missionLimit). */
 const QUICK = ['blitz', 'erad'];
 const BLITZ_LIMIT = 12 * 60, ERAD_LIMIT = 15 * 60, ERAD_TIME = 300;
@@ -216,8 +216,6 @@ function drawQuick(vis) {
   const t = G.t, p = G.player;
   ctx.save();
   ctx.fillStyle = 'rgba(60,46,30,.32)'; ctx.beginPath(); ctx.arc(C.x, C.y, 140, 0, TAU); ctx.fill(); // trampled ground
-  ctx.strokeStyle = C.st === 'on' ? 'rgba(255,90,70,' + (0.35 + 0.25 * Math.sin(t * 4)) + ')' : C.done ? 'rgba(125,255,138,.35)' : 'rgba(255,210,60,.5)';
-  ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 10; ctx.beginPath(); ctx.arc(C.x, C.y, C.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   // tent
   const ta = C.ang + Math.PI * 0.62, tx = C.x + Math.cos(ta) * 62, ty = C.y + Math.sin(ta) * 62;
   ctx.translate(tx, ty); ctx.rotate(ta);
@@ -235,30 +233,14 @@ function drawQuick(vis) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(k.x - 13, k.y - 9, 30, 22);
     ctx.fillStyle = C.crateT > 0 ? '#6a5a3a' : '#9a7a3a'; ctx.fillRect(k.x - 15, k.y - 12, 30, 22);
     ctx.fillStyle = '#e0c84a'; ctx.fillRect(k.x - 15, k.y - 3, 30, 4); ctx.strokeStyle = '#3a2a12'; ctx.lineWidth = 1.5; ctx.strokeRect(k.x - 15, k.y - 12, 30, 22);
-    if (!p.dead && d2(p.x, p.y, k.x, k.y) < 160 * 160) { wLabel(C.crateT > 0 ? 'RESTOCKING ' + Math.ceil(C.crateT) + ' s' : d2(p.x, p.y, k.x, k.y) < 42 * 42 ? usePrompt() + ' RESUPPLY' : 'CAMP CRATE', k.x, k.y - 18, '#e0c84a'); }
+    if (!p.dead && !(C.crateT > 0) && d2(p.x, p.y, k.x, k.y) < 42 * 42) wPrompt(k.x, k.y - 22);
   }
-  if (C.st === 'idle' && !p.dead && d2(p.x, p.y, C.x, C.y) < 600 * 600) { wLabel('STEP IN TO START THE DEFENCE', C.x, C.y - C.r - 12, '#ffd23c'); }
   ctx.restore();
 }
 function qmLights(L, E) {
   const C = G.world.camp; if (!C) return;
   L(C.x, C.y, 210, C.st === 'on' ? '255,150,110' : '255,220,170', 0.35);
   if (C.crate) E(C.crate.x, C.crate.y - 3, 8, C.crateT > 0 ? '160,140,90' : '255,220,90', 0.6);
-}
-/* screen-space kill bar under the compass while the camp is under attack (drawTelegraphs) */
-function qmMarks() {
-  const C = G.world && G.world.camp;
-  if (!C || (C.st !== 'on' && !(C.done && C.st === 'done' && G.phase === 'exfil' && (G.clock || 0) - (C.doneAt || (C.doneAt = G.clock || 0)) < 4))) return;
-  const W = Math.min(420, VW * 0.4), H = 14, x = (VW - W) / 2, y = 82, f = clamp(C.kills / C.need, 0, 1);
-  ctx.save();
-  ctx.fillStyle = 'rgba(8,10,14,.78)'; ctx.fillRect(x - 6, y - 20, W + 12, H + 28);
-  ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(x, y, W, H);
-  ctx.fillStyle = C.done ? '#7dff8a' : '#ff5a4a'; ctx.fillRect(x, y, W * f, H);
-  ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; for (let i = 1; i < 10; i++) { ctx.beginPath(); ctx.moveTo(x + W * i / 10, y); ctx.lineTo(x + W * i / 10, y + H); ctx.stroke(); }
-  ctx.font = '800 14px "Barlow Condensed", sans-serif'; ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left'; ctx.fillStyle = '#ffd0c8'; ctx.fillText('ERADICATE · ' + C.kills + ' / ' + C.need, x, y - 5);
-  ctx.textAlign = 'right'; ctx.fillStyle = C.t < 60 && !C.done ? '#ff6b5a' : '#e8edf2'; ctx.fillText(C.done ? 'CAMP HELD' : fmtTime(Math.max(0, Math.ceil(C.t))), x + W, y - 5);
-  ctx.restore();
 }
 
 /* ---------- operations ---------- */

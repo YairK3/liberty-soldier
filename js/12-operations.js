@@ -87,7 +87,7 @@ const Arcade = (() => {
     G.started=true; G.state='play'; input.active=true;
     G.arcade.drone={x:e.x+54,y:e.y-10,ang:0,cd:0,hp:100,rebuild:0,guard:1.5,heat:0,lock:0};
     buildMinimapBase();buildAlienGrid();
-    msg(duo?'Hold the link circle together. The Heron will launch automatically.':'Set your defenses. The Heron will launch in 12 seconds.','#ffd23c');
+    msg(duo?'Stay on the link together. The Heron will launch automatically.':'Set your defenses. The Heron will launch in 12 seconds.','#ffd23c');
     if (duo) Wing.publish();
   }
   function step(dt) {
@@ -112,16 +112,11 @@ const Arcade = (() => {
   }
   function draw() {
     const a=G.arcade;
-    if (a.prep>0) drawLink(G.world.extract,a.prep,a.duo);
+    if (a.prep>0&&a.duo) drawLink(G.world.extract,G.player,Wing.online()&&a.drone);
     if (a.duo && Wing.online()) Wing.drawDrone(a.drone);
   }
-  function drawLink(p,t,duo) {
-    ctx.save();
-    ctx.beginPath();ctx.arc(p.x,p.y,115,0,TAU);
-    ctx.strokeStyle='rgba(255,240,145,.5)';ctx.lineWidth=2;ctx.setLineDash([7,7]);ctx.stroke();
-    ctx.setLineDash([]);ctx.beginPath();ctx.arc(p.x,p.y,115,-Math.PI/2,TAU*(1-t/(duo?10:12))-Math.PI/2);
-    ctx.lineWidth=5;ctx.strokeStyle='#ffd23c';ctx.stroke();
-    ctx.restore();
+  function drawLink(p,...who) { // the pad lights up while somebody holds it
+    if(who.some(o=>o&&!o.dead&&o.hp>0&&d2(o.x,o.y,p.x,p.y)<115*115))groundGlow(p.x,p.y,115,'255,210,60',.14);
   }
   function finish() {
     const a=G.arcade;
@@ -267,7 +262,7 @@ const Wing = (() => {
   function open() {
     const dlg=opsDialog('Local co-op','<div class="wing-pair"><p>Defend one landing zone in two windows on this computer. The host plays the soldier. A second pilot flies a support drone.</p>'+
       '<p>Use <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> to fly and hold <kbd>O</kbd> to engage nearby targets. Both pilots can use the host keyboard. In the wing window, WASD and Space also work.</p>'+
-      '<p>Hold the gold circle for 10 seconds. Cover the soldier until they board the Heron. Team records are separate from campaign progress.</p>'+
+      '<p>Hold the landing pad for 10 seconds. Cover the soldier until they board the Heron. Team records are separate from campaign progress.</p>'+
       '<div class="wing-room"><button id="wingHost" class="wing-primary">Host</button><button id="wingJoin">Join</button></div></div>',{sub:'Operations · two windows, one computer',glyph:OPS_GLYPH_DUO});
     $('wingHost').onclick=()=>{dlg.close();dlg.remove();pair(true);};
     $('wingJoin').onclick=()=>{dlg.close();dlg.remove();pair(false);};
@@ -322,14 +317,9 @@ const Wing = (() => {
     }else if(x||y)d.ang=Math.atan2(y,x);
   }
   function drawDrone(d) {
-    ctx.save();ctx.translate(d.x,d.y);
-    ctx.lineWidth=2;ctx.strokeStyle=d.hp>0?'#71f5ff':'#ff785e';ctx.beginPath();ctx.arc(0,0,21,0,TAU);ctx.stroke();
-    if(d.hp>0 && pvOk('v-dog'))pvRot(ctx,'v-dog',0,0,d.ang,0,0,1.2);
-    ctx.fillStyle='#0a1822';ctx.fillRect(-22,-39,44,15);ctx.font='bold 12px "Barlow Condensed",sans-serif';
-    ctx.fillStyle=d.lock>0?'#ffad62':'#95f5ff';ctx.textAlign='center';
-    ctx.fillText(!d.hp?Math.ceil(d.rebuild)+' s':d.lock>0?'COOL':'02  WING',0,-28);
-    ctx.fillRect(-19,-24,38*Math.min(1,d.heat),2);
-    ctx.restore();
+    if(d.hp<=0)return;
+    if(!siteP25('kit-dog',pl25Yaw(d.ang,32),d.x,d.y,{z:8,k:1.2})&&pvOk('v-dog')){ctx.save();ctx.translate(d.x,d.y);pvRot(ctx,'v-dog',0,0,d.ang,0,0,1.2);ctx.restore();}
+    if(d.lock>0||d.heat>.6)siteLamp(d.x,d.y,10,'255,90,40',16,d.lock>0?.9:d.heat-.3); // the gun glows when it runs hot
   }
   function enterViewer(){
     lobby?.close();lobby=null;
@@ -356,11 +346,9 @@ const Wing = (() => {
     AQ.deadline=stamp()+10;drawGround(w,vis,l,t,r,b);
     drawOutside(w,l,t,r,b);drawExtractPad(e,true);
     for(const q of w.rocks)if(vis(q.x,q.y,q.r+30))drawRock(q);
-    if(m.prep>0)Arcade.drawLink(e,m.prep,true);
-    for(const [arr,col] of [[m.areas,'#fc7757'],[m.stations,'#70ef9b']]){
-      ctx.strokeStyle=col;ctx.lineWidth=3;
-      for(const [x,y,radius] of arr){ctx.beginPath();ctx.arc(x,y,radius,0,TAU);ctx.stroke();}
-    }
+    if(m.prep>0)Arcade.drawLink(e,m.pilot,d);
+    for(const [x,y,radius] of m.areas)dangerSpot(x,y,radius,.5);
+    for(const [x,y,radius] of m.stations)groundGlow(x,y,radius,'112,239,155',.3); // this window draws no turrets or domes of its own
     P25.on=false;for(const a of G.aliens)if(vis(a.x,a.y,a.r*3))drawAlien(a);P25.on=V25.on;
     for(const [x,y,vx,vy,from] of m.shots){
       ctx.strokeStyle=from===1?'#ff6543':'#fff6c6';ctx.lineWidth=3;
@@ -370,7 +358,7 @@ const Wing = (() => {
     if(m.shuttle)drawHeron(m.shuttle);
     drawDrone(d);
     const text=m.final?(m.final.win?'Extracted':'Pad lost')+' · '+m.final.score+' PTS':m.paused?'Host paused':
-      m.prep>0?'Hold the circle · '+Math.ceil(m.prep)+' s':m.extract>=0?'Hold the pad · '+Math.ceil(m.extract)+' s':m.result==='win'?'Extracted':'Cover boarding';
+      m.prep>0?'Hold the pad · '+Math.ceil(m.prep)+' s':m.extract>=0?'Hold the pad · '+Math.ceil(m.extract)+' s':m.result==='win'?'Extracted':'Cover boarding';
     bar.querySelector('span').textContent=text+'   /   Wing '+d.hp+'   /   Soldier '+Math.max(0,Math.ceil(m.pilot.hp))+'   /   Reserve '+m.lives+'   /   Kills '+m.kills;
   }
   return {open,stop,publish,code,online,drawDrone,step,clearHost,get snapshot(){return current;},get input(){return inbox;}};

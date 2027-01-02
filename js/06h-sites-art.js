@@ -51,11 +51,15 @@ const SITE_COLR = { blood: '255,96,80', wake: '120,255,214' };
 /* ---------- helpers for both views ---------- */
 const siteUp = (x, y, z) => y + v25Lift(groundZ(x, y) + z); // where a point z above the ground shows
 const siteSee = (o, r) => d2(G.player.x, G.player.y, o.x, o.y) < r * r;
-function siteText(txt, x, y, top, h25, col, px = 13) { // like pobLabel, with a dark edge: these stand on sand and snow
-  if (PL25.shade) return; const act = txt.startsWith(usePrompt()); y = V25.on ? siteUp(x, y, h25) : y - top; ctx.save(); ctx.globalAlpha *= act ? 1 : 0.9; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-  ctx.font = '700 ' + (act ? px : px * 0.86) + 'px "Barlow Condensed", sans-serif'; ctx.strokeStyle = 'rgba(8,10,12,.72)'; ctx.lineWidth = 2.6; ctx.strokeText(txt, x, y); ctx.fillStyle = col; ctx.fillText(txt, x, y); ctx.restore();
+/* an upright prompt spot over something z25 tall when tilted, top units up the picture from above */
+const sitePrompt = (o, top, z25) => wPrompt(o.x, V25.on ? siteUp(o.x, o.y, z25) : o.y - top);
+/* a stratagem picture hanging in the air like a projection (ICON / OBJ_ICON art), centred on x, y */
+function siteIcon(key, col, x, y, S, a) {
+  const k = 'icon-' + key + col; let c = SITE_ART.cv[k];
+  if (!c) { c = SITE_ART.cv[k] = document.createElement('canvas'); c.width = c.height = 96; const im = new Image(); im.onload = () => { c.getContext('2d').drawImage(im, 0, 0, 96, 96); c.ok = true; };
+    im.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48" fill="' + col + '"><style>.h{fill:#f3e6c8}</style>' + navIcon(key) + '</svg>'); }
+  if (!c.ok || PL25.shade) return; ctx.save(); ctx.globalAlpha *= a; ctx.drawImage(c, x - S / 2, y - S / 2, S, S); ctx.restore();
 }
-function siteRing(x, y, r, col, lw, dash) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; if (dash) { ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.t * 20; } ctx.beginPath(); ctx.arc(x, siteUp(x, y, 0), r, 0, TAU); ctx.stroke(); ctx.restore(); }
 function siteLamp(x, y, z, rgb, r, a) { if (PL25.shade || a <= 0) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; const yy = siteUp(x, y, z); ctx.drawImage(lightSprite(rgb), x - r, yy - r, r * 2, r * 2); ctx.restore(); }
 /* one p25 cell standing at x, y; false = not there (yet) and nothing drawn */
 function siteP25(name, i, x, y, o = {}) {
@@ -76,21 +80,19 @@ function drawSiteBit(b, s) {
   else if (b.b === 'barrels') siteCvPut('barrels', 64, siteBarrels, b.x, b.y); else if (b.b === 'wire') siteCvPut('wire', 80, siteWire, b.x, b.y, b.a + Math.PI / 2); else siteCvPut('antenna', 104, siteAntenna, b.x, b.y, b.a);
 }
 function siteDrawArmoury(s, b) {
-  const C = SITE_DEF.armoury.col, op = s.openT, i = pl25Yaw(b.a, 16), a = i / 16 * TAU, st = op < 0.17 ? 0 : op < 0.5 ? 1 : op < 0.85 ? 2 : 3, lx = b.x + Math.cos(a) * 46, ly = b.y + Math.sin(a) * 46;
+  const op = s.openT, i = pl25Yaw(b.a, 16), a = i / 16 * TAU, st = op < 0.17 ? 0 : op < 0.5 ? 1 : op < 0.85 ? 2 : 3, lx = b.x + Math.cos(a) * 46, ly = b.y + Math.sin(a) * 46;
   if (V25.on && pl25Hook(() => { if (!pl25Ok('obj-shelter', 'obj-shdoor')) return false; pl25Begin(b.x, b.y); pl25Fade(b, b.x, b.y, 50, 70); pl25Cell('obj-shelter', i); if (!PL25.shade) { if (st < 3) pl25Cell('obj-shdoor', st * 16 + i); pl25Lamp(a, MIS25.meta('obj-shelter', 'lamp'), s.open ? '90,255,138' : '255,90,60', 9, s.open || Math.sin(G.t * 3) > -0.4 ? 1 : 0.2); } pl25End(); })) { /* drawn */ }
   else { const im = pob('shelter'), dr = pob('door'); if (im) pobAng(ctx, im, POBJ.shelter, b.a, b.x, b.y, 150);
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); const lh = 20 - op * 18; if (dr && lh > 0.3) { ctx.drawImage(dr, 36.5, -21, 12, lh + 2); ctx.scale(1, -1); ctx.drawImage(dr, 36.5, -21, 12, lh + 2); } ctx.restore();
     siteLamp(b.x + Math.cos(b.a) * 44 + Math.sin(b.a) * 25, b.y + Math.sin(b.a) * 44 - Math.cos(b.a) * 25, 0, s.open ? '90,255,138' : '255,90,60', 8, 1); }
   if (PL25.shade) return; if (s.open && !s.took) siteLamp(lx, ly, 14, '150,205,255', 34, 0.35 * op);
-  if (!s.open && siteSee(s, 320)) siteText(s.cell.carried ? 'POWER THE DOOR' : siteSee(s, 96) ? usePrompt() + ' NO POWER' : 'SEALED ARMOURY', s.x, s.y, 70, 150, C);
 }
-function drawSiteRack(q, s) { // a weapon case in front of the open door; the two he leaves lock and go dark
-  const d = WEAPONS[q.id], C = SITE_DEF.armoury.col, a = s.took && s.took !== q.id ? 0.35 : 1; if (s.took === q.id) return;
+function drawSiteRack(q, s) { // a weapon case with its weapon lying on it; the two he leaves lock and go dark
+  const a = s.took && s.took !== q.id ? 0.35 : 1; if (s.took === q.id) return;
   const n = q.id === 'rocket' || q.id === 'tube' ? 2 : 0, near = !s.took && siteSee(q, 32);
   if (!siteP25('kit-case', n + (near ? 1 : 0), q.x, q.y, { k: 1.15, a: a * s.openT }) && !PL25.shade) { ctx.globalAlpha = a * s.openT; ppMisc(ctx, n ? 'caseo' : 'caseb', q.x, q.y, 1.05); ctx.globalAlpha = 1; }
-  if (PL25.shade || s.took || s.openT < 1) return;
-  siteText((near ? usePrompt() + ' ' : '') + (d.short || d.name).toUpperCase(), q.x, q.y, 20 + (s.racks.indexOf(q) % 2) * 13, 30 + (s.racks.indexOf(q) % 2) * 16, C);
-  if (near && d.flags) siteText(d.flags, q.x, q.y + 26, 0, 0, '#d8e6f0', 13);
+  if (!siteP25('gun-' + q.id, 1, q.x - 23, q.y + 2, { z: -9, k: 1.05, a: a * s.openT }) && !V25.on) siteIcon(q.id, '#9fd2ff', q.x, q.y, 30, a * s.openT);
+  if (near && s.openT >= 1) sitePrompt(q, 24, 44);
 }
 function siteDrawShip(s, b) {
   if (!siteP25('obj-lifter', pl25Yaw(b.a, 32), b.x, b.y, { fade: b, h: 50, ga: 0.15 }) && !PL25.shade) {
@@ -101,41 +103,38 @@ function siteDrawShip(s, b) {
 function drawSiteRide(c, s) { // the clamped vehicle, and the clamps
   if (s.v === 'walker') drawWalker(c); else drawRover(c); if (PL25.shade) return;
   for (const k of [-1, 1]) { const q = siteRel(s, 34, k * 27); siteLamp(q.x, q.y, 16, s.on ? '255,220,120' : '255,80,60', 9, s.on ? rand(0.4, 1) : 0.8); }
-  if (siteSee(s, 300)) siteText(s.on ? 'CUTTING THE CLAMPS' : siteSee(s.bay, 66) ? usePrompt() + ' CUT THE CLAMPS' : s.v === 'walker' ? 'CLAMPED WALKER' : 'CLAMPED ROVER', c.x, c.y + 62, 0, 0, SITE_DEF.hold.col);
+  if (!s.on && siteSee(s.bay, 66)) sitePrompt(c, 50, s.v === 'walker' ? 120 : 64);
 }
 function siteDrawRelay(s, b) {
-  const live = s.on || s.done, C = SITE_DEF.relay.col;
+  const live = s.on || s.done;
   if (!siteP25('obj-post', 2, b.x, b.y, { k: 1.75, fade: b, h: 130, ga: live ? 1 : 0.3 }) && !PL25.shade) paintObj('postplanted', b.x, b.y - 16, 60, 81);
   if (PL25.shade) return; if (Math.sin(G.t * (live ? 9 : 2.6)) > 0) siteLamp(b.x, V25.on ? b.y - 14 * 1.75 : b.y - 52, 86 * 1.75, live ? '255,154,208' : '255,80,60', 14, 1);
-  if (siteSee(s, 300)) siteText(s.done ? 'OFF THE AIR' : s.on ? 'ON THE AIR' : siteSee(s, 52) ? usePrompt() + ' PUT IT ON THE AIR' : 'BROADCAST POST', b.x, b.y, 66, 176, C);
+  if (!live && siteSee(s, 52)) sitePrompt(b, 66, 176);
 }
 
 /* ---------- the main piece of each site ---------- */
 function drawSiteGun(s) { // the dead sentry, until it stands again (then G.turrets draws it)
   if (!siteP25('prop-sentry', pl25Yaw(s.ang, 16), s.x, s.y, { ga: 0.4 }) && !PL25.shade) ppRot(ctx, 'brokensentry', s.ang, s.x, s.y);
   if (PL25.shade) return; if (s.on ? Math.random() < 0.3 : Math.sin(G.t * 7 + s.seed) > 0.93) siteLamp(s.x + rand(-9, 9), s.y + rand(-9, 9), 20, '255,200,120', 12, 0.9);
-  if (siteSee(s, 260)) siteText(s.on ? 'REPAIRING' : siteSee(s, 52) ? usePrompt() + ' REPAIR THE SENTRY' : 'DEAD SENTRY', s.x, s.y, 40, 74, SITE_DEF.outpost.col);
+  if (!s.on && siteSee(s, 52)) sitePrompt(s, 40, 74);
 }
 function drawSiteShrine(s) {
   const lit = s.pick === 'wake' ? 2 : s.pick ? 0 : 1, rgb = s.pick ? SITE_COLR[s.pick] : '120,255,214';
   if (!siteP25('obj-relay', lit, s.x, s.y, { k: 0.78, fade: s, h: 70, ga: lit ? 0.7 + 0.3 * Math.sin(G.t * 1.7) : 0.1 }) && !PL25.shade) { paintObj('relay', s.x, s.y, 92, 92); }
   if (PL25.shade) return; siteLamp(s.x, s.y, 30, rgb, 30 + 4 * Math.sin(G.t * 1.7), s.pick === 'blood' ? 0.12 : 0.6);
-  if (!s.pick && siteSee(s, 330)) siteText('ONE BARGAIN', s.x, s.y, 58, 118, SITE_DEF.shrine.col);
 }
-function drawSiteStone(q, s) {
-  const rgb = SITE_COLR[q.id], gone = !!s.pick, near = !gone && siteSee(q, 40), p = G.player; if (!PL25.shade) { const c = siteCv('plinth-' + q.id, 48, g => sitePlinth(g, rgb)); ctx.globalAlpha = 1; ctx.drawImage(c, q.x - 24, siteUp(q.x, q.y, 0) - 24, 48, 48); }
+function drawSiteStone(q, s) { // what each bargain gives hangs over its stone: a warhead in red, a radar in green
+  const rgb = SITE_COLR[q.id], gone = !!s.pick, near = !gone && siteSee(q, 40); if (!PL25.shade) { const c = siteCv('plinth-' + q.id, 48, g => sitePlinth(g, rgb)); ctx.globalAlpha = 1; ctx.drawImage(c, q.x - 24, siteUp(q.x, q.y, 0) - 24, 48, 48); }
   if (gone && s.pick !== q.id) return; const h = 9 + Math.sin(G.t * 1.9 + q.x) * 2.5;
-  if (!gone) { if (!siteP25('obj-core', Math.floor(G.t * 5) % 8, q.x, q.y, { z: h, k: 1.25, ga: 0.25 }) && !PL25.shade) paintCell(q.x, q.y - 3, 0.95); }
-  siteLamp(q.x, q.y, V25.on ? h + 13 : 0, rgb, gone ? 16 : 25, gone ? 0.35 : 0.75); if (gone || PL25.shade || !siteSee(s, 210)) return;
-  const col = 'rgb(' + rgb + ')', B = q.id === 'blood' ? ['BLOOD', 'Pay ' + Math.max(2, p.stims) + ' stims: 1 nuke'] : ['WAKE', 'See all · 2 napalm · 3 hunts'];
-  siteText((near ? usePrompt() + ' ' : '') + B[0], q.x, q.y, 24, 52, col, 14); siteText(B[1], q.x, q.y + 34, 0, 0, near ? '#fff' : col, 13);
+  const top = V25.on ? siteUp(q.x, q.y, h + 30) : q.y; siteLamp(q.x, q.y, V25.on ? h + 30 : 0, rgb, gone ? 16 : 30, gone ? 0.35 : 0.22);
+  if (!gone) siteIcon(q.id === 'blood' ? 'nuke' : 'poimast', 'rgb(' + rgb + ')', q.x, top, 36, near ? 1 : 0.85); if (near) sitePrompt(q, 28, 66);
 }
 function drawSiteChest(s) {
-  const i = pl25Yaw(s.ang, 8), op = s.openT, C = SITE_DEF.chest.col;
+  const i = pl25Yaw(s.ang, 8), op = s.openT;
   if (V25.on && P25.on && PL25.ready && pl25Ok('prop-vault0', 'prop-vault1')) { if (op < 1) siteP25('prop-vault0', i, s.x, s.y, { k: 0.6, fade: s, h: 40 }); if (op > 0) siteP25('prop-vault1', i, s.x, s.y, { k: 0.6, a: op }); }
   else if (!PL25.shade) { const im = pob('vault'), dr = pob('vaultdoor'); if (im) pobAng(ctx, im, POBJ.vault, s.ang, s.x, s.y, 96); const ca = Math.cos(s.ang), sa = Math.sin(s.ang), o = op * 18; if (dr) { ctx.globalAlpha = 1 - op * 0.4; pobImg(ctx, dr, s.x + ca * (26 + op * 7) - sa * o, s.y + sa * (26 + op * 7) + ca * o, 23, 23); ctx.globalAlpha = 1; } }
   if (PL25.shade) return; siteLamp(s.x + Math.cos(s.ang) * 28, s.y + Math.sin(s.ang) * 28, 16, s.done ? '90,255,138' : s.on ? '255,70,50' : '255,200,80', 17, s.on ? 0.5 + 0.5 * Math.sin(G.t * 12) : 0.7);
-  if (siteSee(s, 330)) siteText(s.done ? 'PAY CHEST · OPEN' : s.on ? 'LOCKED IN · ' + Math.ceil(s.t) : siteSee(s, 58) ? usePrompt() + ' OPEN: LOCKS YOU IN ' + CHEST_T + ' S' : 'TITHE PAY CHEST', s.x, s.y, 48, 84, C);
+  if (!s.done && !s.on && siteSee(s, 58)) sitePrompt(s, 48, 84);
 }
 function drawSitePost(q, s) {
   if (!siteP25('tb-fpost', 0, q.x, q.y, { k: 0.8, ga: s.shut > 0 ? 1 : 0.2 }) && !PL25.shade) { ctx.save(); if (V25.on) { const y = siteUp(q.x, q.y, 0), d = ctx.createLinearGradient(q.x - 6, 0, q.x + 6, 0); d.addColorStop(0, '#9aa4b0'); d.addColorStop(0.4, '#59626d'); d.addColorStop(1, '#1d2126'); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(q.x + 5, y + 2, 12, 6, 0, 0, TAU); ctx.fill(); const h = -v25Lift(30); ctx.fillStyle = d; ctx.beginPath(); ctx.roundRect(q.x - 5.5, y - h, 11, h + 3, 3); ctx.fill(); ctx.fillStyle = '#d8a02c'; ctx.fillRect(q.x - 5.5, y - h + 7, 11, 3); } else siteCvPut('post', 30, sitePostCv, q.x, q.y); ctx.restore(); }
@@ -151,16 +150,13 @@ function siteWall(s, back) {
 }
 function drawSiteCell(c, s) {
   if (!siteP25('obj-core', Math.floor(G.t * 6) % 8, c.x, c.y, { z: 2 + Math.sin(G.t * 2.4) * 1.5 }) && !PL25.shade) paintCell(c.x, c.y, 1); siteLamp(c.x, c.y, 14, '120,190,255', 22, 0.5);
-  if (siteSee(c, 260)) siteText('POWER CELL', c.x, c.y, 22, 40, SITE_DEF.armoury.col, 14);
 }
 function drawSurvivor25(c, s) {
-  if (c.ride || c.home) return; const col = SITE_DEF.survivor.col;
-  if (!PL25.shade) { ctx.save(); ctx.globalAlpha = c.down ? 0.5 + 0.5 * Math.sin(G.t * 6) : 0.55; ctx.strokeStyle = c.down ? '#ff6a4a' : col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(c.x, siteUp(c.x, c.y, 0), 15, 0, TAU); ctx.stroke(); ctx.restore(); }
-  const hp = c.hp; c.hp = Math.max(60, hp); drawColonist(c); c.hp = hp; // its own bar below
+  if (c.ride || c.home) return;
+  drawColonist(c);
   if (!c.down) siteGun(c);
-  if (PL25.shade) return;
-  if (c.hp < SURV_HP && c.with || c.down) { const y = V25.on ? siteUp(c.x, c.y, 60) : c.y - 19; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(c.x - 12, y, 24, 3.4); ctx.fillStyle = c.down ? '#ffd27a' : c.hp > 50 ? col : '#ff6a4a'; ctx.fillRect(c.x - 12, y, 24 * (c.down ? c.lift : clamp(c.hp / SURV_HP, 0, 1)), 3.4); }
-  if (c.down) siteText(c.lift > 0 ? 'HOLD ON' : siteSee(c, 44) ? usePrompt() + ' HELP UP' : s.who.toUpperCase() + ' IS DOWN', c.x, c.y, 26, 40, '#ff9a7a'); else if (!c.with && siteSee(c, 420)) siteText(siteSee(c, 60) ? usePrompt() + ' COME WITH ME' : s.who.toUpperCase(), c.x, c.y, 26, 78, col); else if (c.with && siteSee(c, 170)) siteText(s.who, c.x, c.y, 24, 68, col, 11);
+  if (PL25.shade) return; if (c.down) siteLamp(c.x, c.y, 10, '255,80,60', 20, 0.5 + 0.5 * Math.sin(G.t * 6)); // a distress lamp
+  if (c.down ? !(c.lift > 0) && siteSee(c, 44) : !c.with && siteSee(c, 60)) sitePrompt(c, 26, c.down ? 40 : 78);
 }
 function siteGun(c) { // a short rifle across the chest, pointing where they look
   const a = c.ang; if (V25.on && P25.on && PL25.ready && pl25Ok('gun-smg')) { pl25Begin(c.x, c.y, 0); pl25Cell('gun-smg', pl25Yaw(a, 32), Math.cos(a) * 3, Math.sin(a) * 3, 27, null, 0.95); pl25End(); }
@@ -169,13 +165,13 @@ function siteGun(c) { // a short rifle across the chest, pointing where they loo
 }
 function drawSiteDecoy(T) {
   if (!siteP25('kit-beacon', 0, T.x, T.y, { k: 1.9, col: '#ff9ad0', fl: T.flash > 0 ? 0.6 : 0 }) && !PL25.shade) { ppMisc(ctx, 'beacon', T.x, T.y - 12, 1.7); ppTrimItem('beacon', '#ff9ad0', T.x, T.y - 12, 1.7); }
-  siteLamp(T.x, V25.on ? T.y : T.y - 26, V25.on ? 32 : 0, '255,150,205', 22 + 8 * Math.sin(G.t * 14), 0.9); siteText('DECOY ' + Math.ceil(T.t), T.x, T.y, 46, 66, SITE_SONG.tint);
+  siteLamp(T.x, V25.on ? T.y : T.y - 26, V25.on ? 32 : 0, '255,150,205', 22 + 8 * Math.sin(G.t * 14), 0.9);
 }
 function siteShadows() { pl25Shadows('drawSiteBit', 'drawSiteRack', 'drawSiteRide', 'drawSiteGun', 'drawSiteShrine', 'drawSiteStone', 'drawSiteChest', 'drawSitePost', 'drawSiteCell', 'drawSurvivor25', 'drawSiteDecoy'); SITE_ART.sh = true; } // from sitesStart: 07p loads after this file
 
 /* ---------- the module's hooks ---------- */
 function siteMine(m) {
-  const y = siteUp(m.x, m.y, 0), hot = m.t > 0; if (hot) { ctx.fillStyle = 'rgba(255,60,40,' + (0.16 + 0.14 * Math.sin(G.t * 40)) + ')'; ctx.beginPath(); ctx.arc(m.x, y, SITE_MINE_R, 0, TAU); ctx.fill(); siteRing(m.x, m.y, SITE_MINE_R, 'rgba(255,90,60,.8)', 2); }
+  const hot = m.t > 0; if (hot) dangerSpot(m.x, m.y, SITE_MINE_R, 1 - m.t / 0.55);
   if (!siteP25('kit-mine', 0, m.x, m.y, { k: 1.1 })) paintMine(m); const b = hot || (G.t * 0.8 + m.x * 0.01) % 1 < 0.18; if (b) siteLamp(m.x, m.y, 6, '255,60,40', hot ? 18 : 11, 1);
 }
 function drawSites(w, vis) {
@@ -184,16 +180,15 @@ function drawSites(w, vis) {
     if (s.trail && s.trail.k === 'cable') siteCable(s, vis);
     if (s.k === 'survivor' && s.c && vis(s.c.x, s.c.y, 60)) v25Put(drawSurvivor25, s.c, s);
     if (!vis(s.x, s.y, 300)) continue;
-    if (s.on && !s.done && s.k !== 'chest') { const R = { outpost: 105, hold: 130, relay: 140 }[s.k], q = s.k === 'hold' ? s.bay : s; siteRing(s.x, s.y, R, 'rgba(255,220,160,.35)', 2, true); pl25Prog(q.x, q.y, s.k === 'hold' ? 50 : 40, s.prog, SITE_DEF[s.k].col, 4); }
+    if (s.on && !s.done && s.k !== 'chest') { groundGlow(s.x, s.y, { outpost: 105, hold: 130, relay: 140 }[s.k], SITE_ART.warm, 0.12); } // stay inside while the work runs
     for (const b of s.bits) v25Put(drawSiteBit, b, s);
     if (s.k === 'outpost') { for (const m of s.mines) if (m.on) siteMine(m); if (!s.done) v25Put(drawSiteGun, s); }
     else if (s.k === 'shrine') { v25Put(drawSiteShrine, s); for (const q of s.stones) v25Put(drawSiteStone, q, s); }
     else if (s.k === 'armoury') { if (s.open) for (const q of s.racks) v25Put(drawSiteRack, q, s); }
     else if (s.k === 'hold') { if (s.ride) v25Put(drawSiteRide, s.ride, s); }
-    else if (s.k === 'chest') { if (!s.done && siteSee(s, 420)) siteRing(s.x, s.y, CHEST_R, 'rgba(255,180,80,.22)', 2, true); siteWall(s, true); v25Put(drawSiteChest, s); for (const q of s.posts) v25Put(drawSitePost, q, s); }
-    else if (s.k === 'sleepers' && !s.woke && s.units.length && siteSee(s, 420)) { siteRing(s.x, s.y, SLEEP_R + 30, s.noise > 0.55 ? 'rgba(255,110,80,.5)' : 'rgba(216,200,160,.25)', 2, true); }
+    else if (s.k === 'chest') { siteWall(s, true); v25Put(drawSiteChest, s); for (const q of s.posts) v25Put(drawSitePost, q, s); }
   }
-  for (const T of SI.decoys) if (vis(T.x, T.y, 80)) { for (let i = 0; i < 3; i++) { const k = (T.ph * 0.7 + i / 3) % 1; siteRing(T.x, T.y, 20 + k * 230, 'rgba(255,154,208,' + 0.55 * (1 - k) + ')', 3); } v25Put(drawSiteDecoy, T); }
+  for (const T of SI.decoys) if (vis(T.x, T.y, 80)) { if (T.t < 1.5) dangerSpot(T.x, T.y, 150, 1 - T.t / 1.5); v25Put(drawSiteDecoy, T); }
 }
 function siteCable(s, vis) { // black rubber with a lit top edge; it carries light once the cell is home
   const T = s.trail.p; for (let k = 0; k + 6 < T.length; k += 6) { const m = T[k + 3]; if (!vis(m[0], m[1], 90)) continue;
@@ -212,7 +207,6 @@ function drawSitesAir(w, vis) {
     if (SITE_SMOKE[s.k] && !(s.k !== 'hold' && s.done) && vis(s.x + 110, s.y - 120, 420)) siteSmokeAt(s, SITE_SMOKE[s.k]);
     if (s.k === 'shrine' && !s.pick && vis(s.x, s.y, 500)) { siteShaft(s.x, siteUp(s.x, s.y, 30)); }
     if (s.k === 'chest') siteWall(s, false);
-    if (s.k === 'sleepers' && !s.woke && vis(s.x, s.y, 200)) { ctx.textAlign = 'center'; ctx.fillStyle = s.noise > 0.55 ? '#ff8a6a' : '#fff3d2'; ctx.strokeStyle = 'rgba(20,16,12,.85)'; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; for (const a of s.units) if (a.hp > 0) { const k = (G.t * 0.4 + a.slHp * 0.13 + a.x * 0.01) % 1; ctx.globalAlpha = 0.9 * (1 - k); ctx.font = '800 ' + (13 + k * 9) + 'px "Barlow Condensed", sans-serif'; const zz = s.noise > 0.55 ? '?' : 'z', zx = a.x + 8 + k * 10, zy = siteUp(a.x, a.y, a.r * 1.8) - 8 - k * 20; ctx.strokeText(zz, zx, zy); ctx.fillText(zz, zx, zy); } ctx.globalAlpha = 1; }
   }
   for (const f of SI.flares) { const h = 60 + Math.min(1, f.t / 1.2) * 260 - Math.max(0, f.t - 1.2) * 14, y = V25.on ? siteUp(f.x, f.y, h) : f.y - h * 0.6, a = f.t < 4 ? 1 : 5 - f.t; siteLampAt(f.x, y, '255,90,60', 90 * a, 0.8 * a); siteLampAt(f.x, y, '255,230,200', 16, a); }
 }
@@ -242,7 +236,7 @@ function siteLights(w, L, E) {
   for (const T of SI.decoys) { L(T.x, T.y, 190, '255,150,205', 0.5); E(T.x, siteUp(T.x, T.y, 32), 14, '255,150,205', 0.9); }
 }
 function siteSheets(w, L) {
-  const P = { outpost: ['prop-sentry', 'tur-base', 'kit-mine', 'fld-rocket'], shrine: ['obj-relay', 'obj-core'], armoury: ['obj-shelter', 'obj-shdoor', 'obj-core'], hold: ['obj-lifter'], survivor: ['obj-colonist', 'gun-smg!'], chest: ['prop-vault', 'tb-fpost'], relay: ['obj-post'], sleepers: [] }, B = { bunker: 'prop-bunker', pod: 'prop-pod' };
+  const P = { outpost: ['prop-sentry', 'tur-base', 'kit-mine', 'fld-rocket'], shrine: ['obj-relay'], armoury: ['obj-shelter', 'obj-shdoor', 'obj-core'], hold: ['obj-lifter'], survivor: ['obj-colonist', 'gun-smg!'], chest: ['prop-vault', 'tb-fpost'], relay: ['obj-post'], sleepers: [] }, B = { bunker: 'prop-bunker', pod: 'prop-pod' };
   for (const s of w.sites) {
     L.push(...P[s.k]); for (const b of s.bits) { if (b.b === 'flag') L.push('prop-fallen', 'prop-flag'); else if (B[b.b]) L.push(B[b.b]); else if (SITE_BIT[b.b]) L.push(SITE_BIT[b.b][0]); }
     if (s.k === 'outpost') L.push('tur-' + s.v); if (s.k === 'hold') L.push(...PL25_CALL[s.v]);

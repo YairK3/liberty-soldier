@@ -9,10 +9,10 @@ const LEG = { sn: null, sh: null, imm: 0, pt: [], fall: [], scanT: 0, tip: { x: 
 special('legato', { name: 'Legato', r: 16, hp: 130, speed: 105, dmg: 12, atk: 5, color: '#c08a3a', dark: '#40301c', keep: 260, armor: 0, climb: true }, {
   fac: 'bugs', ready: true, max: 4, weight: () => 6,
   init(a) { a.pose = 0; a.resT = rand(1, 2.5); a.pickT = 0; a.rushT = 0; a.atkT = rand(1.2, 3); a.spot = { x: a.x, y: a.y, sc: -1e9 }; a.goto = null; a.pose25 = { x: 0, y: 0, z: 0 }; a.art25 = null; },
-  step: legStep, face: legFace, marked: a => a.state !== 0,
+  step: legStep, face: legFace,
   die(a) { if (LEG.sn && LEG.sn.a === a) legBreak('dead'); },
   start: legStart, tick: legTick, draw: legDraw,
-  ground: legGround, air: legAir, lights: legLights, marks: legMarks,
+  ground: legGround, air: legAir, lights: legLights,
 });
 function legStart() { LEG.sn = LEG.sh = null; LEG.imm = 0; LEG.pt.length = LEG.fall.length = 0; if (G.player) G.player.snareT = G.player.mireT = 0; if (typeof legLoad === 'function') legLoad(); }
 
@@ -231,6 +231,8 @@ function legThread(x0, y0, x1, y1, w, sag, wob, al, run) {
   ctx.globalAlpha = ga;
 }
 function legAir(vis) {
+  const S = SPECIALS.legato; if (S.n) for (const a of G.aliens) if (a.d.sp === S && a.state === 1 && a.hp > 0 && vis(a.x, a.y, 60)) { // about to throw: the spinneret lights up
+    const k = clamp(1 - a.stT / LGT.wind, 0, 1), T = legTip(a), r = 7 + 15 * k, ga = ctx.globalAlpha, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (0.4 + 0.6 * k); ctx.drawImage(lightSprite('255,170,70'), T.x - r, T.y + v25Lift(T.z) - r, r * 2, r * 2); ctx.globalAlpha = ga; ctx.globalCompositeOperation = go; }
   if (!LEG.sh && !LEG.sn && !LEG.fall.length && !LEG.pt.length) return; legSprites(); const p = G.player, ga = ctx.globalAlpha;
   for (const q of LEG.pt) if (q.t < 0) { const t = 1 + q.t / 0.5, z = lerp(q.sz, q.z, t) + 150 * t * (1 - t), r = V25.on ? 6 : 5.5 + 9 * t * (1 - t), x = lerp(q.sx, q.x, t), y = lerp(q.sy, q.y, t) + v25Lift(z); ctx.drawImage(LEGR[3], x - r, y - r, r * 2, r * 2); }
   for (const f of LEG.fall) { const k = f.t / f.max, g1 = groundZ(f.x1, f.y1), q = f.whip ? Math.min(1, k * 2.2) * 0.8 : 0, x1 = lerp(f.x1, f.x0, q), y1 = lerp(f.y1, f.y0, q); // torn off: the loose end whips back, then the thread drops
@@ -245,6 +247,7 @@ function legAir(vis) {
     for (let i = 0; i < 3; i++) { const yy = V25.on ? p.y + v25Lift(z + 8 + i * 6.5) : p.y + (i - 1) * 4, r = V25.on ? 9.5 - i * 0.6 : 13 - i, e = V25.on ? 0.42 / V25.KY * P25.sp : 0.55, ro = (V25.on ? 0.16 : 0.8) * (i - 1) + Math.sin(G.t * 13 + i) * 0.04, from = V25.on ? -0.25 : 0, to = V25.on ? Math.PI + 0.25 : TAU; // tilted view: only the near half of each loop shows
       for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(bx - (k === 2 ? 0.5 : 0), yy - (k === 2 ? 0.6 : 0), r, r * e, ro, from, to); ctx.lineWidth = k === 0 ? 4.4 : k === 1 ? 2.9 : 0.9; ctx.strokeStyle = k === 0 ? '#2a1404' : k === 1 ? '#d98a26' : '#fff0c0'; ctx.stroke(); } }
     legThread(T.x, T.y + v25Lift(T.z), bx, by, (2.4 + jerk * 1.6) * hold, 1.5, 1.1 + jerk * 7, 1, 1.4); const r = V25.on ? 5 : 5.5; ctx.drawImage(LEGR[3], bx - r, by - r, r * 2, r * 2); }
+  if (n && !p.dead) wPrompt(p.x, p.y + (V25.on ? v25Lift(groundZ(p.x, p.y) + (p.z || 0) + 52) : -30), 0, 'KeyV'); // a swing cuts it
   ctx.globalAlpha = ga;
 }
 function legLights(L, E, vis) {
@@ -253,26 +256,6 @@ function legLights(L, E, vis) {
   for (const q of LEG.pt) if (q.t > 0) { const y = q.y + v25Lift(q.z); if (q.burn > 0) { L(q.x, y, q.r * 4, '255,130,40', 0.8 * Math.min(1, q.burn * 2)); E(q.x, y, q.r * 1.3, '255,130,40', 0.6 * Math.min(1, q.burn * 2)); } else L(q.x, y, q.r * 2, '255,170,70', 0.24); } // enough to see them at night
   const s = LEG.sh; if (s) { const y = s.y + v25Lift(s.az); L(s.x, y, 100, '255,180,80', 0.6); E(s.x, y, 15, '255,190,90', 0.7); }
   const n = LEG.sn; if (n) { const p = G.player, z = groundZ(p.x, p.y) + 14; L(p.x, p.y + v25Lift(z), 80, '255,170,70', 0.35); }
-}
-/* screen space: a ring closing on the spinneret while it aims, with a thin line to where the strand will go; the way out while snared */
-function legMarks() {
-  const p = G.player, S = SPECIALS.legato;
-  if (S.n) for (const a of G.aliens) if (a.d.sp === S && a.state === 1 && a.hp > 0) {
-    const k = clamp(1 - a.stT / LGT.wind, 0, 1), T = legTip(a), x = w2sx(T.x), y = w2sy(T.y, T.z), px = w2sx(p.x), py = w2sy(p.y, groundZ(p.x, p.y) + (V25.on ? 10 : 0)), d = Math.hypot(px - x, py - y) || 1, r = (30 - 18 * k) * SCALE / 1.4;
-    ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * k; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = k > 0.75 ? '#fff' : '#ffb347'; ctx.stroke();
-    ctx.globalAlpha = 0.16 + 0.44 * k; ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffb347'; ctx.setLineDash([7, 7]); ctx.beginPath(); ctx.moveTo(x + (px - x) / d * r, y + (py - y) / d * r); ctx.lineTo(px - (px - x) / d * 16, py - (py - y) / d * 16); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
-  }
-  const n = LEG.sn; if (!n || p.dead || G.state !== 'play') return;
-  const x = w2sx(p.x), y = w2sy(p.y, groundZ(p.x, p.y)) + 46 * SCALE / 1.4, dive = p.stam >= 0.25; ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const w = legHint(x, y, dive, false); ctx.fillStyle = 'rgba(10,12,16,.72)'; ctx.fillRect(x - w / 2 - 10, y - 14, w + 20, 31); ctx.fillStyle = '#ffb347'; ctx.fillRect(x - w / 2 - 10, y + 15, (w + 20) * clamp(n.t / n.max, 0, 1), 2); legHint(x, y, dive, true); ctx.restore();
-}
-const LEGH = [];
-function legHint(x, y, dive, put) { // "SNARED [C] dive or [V] melee": returns its width, draws it when put
-  const L = LEGH; L.length = 0; L.push(0, 'SNARED'); if (dive) L.push(1, controlLabel('KeyC'), 0, 'dive or'); L.push(1, controlLabel('KeyV'), 0, 'melee to break free');
-  let w = 0; for (let k = 0; k < 2; k++) { let u = x - w / 2; w = 0;
-    for (let i = 0; i < L.length; i += 2) { const key = L[i]; ctx.font = (i ? '700 14px ' : '800 17px ') + '"Barlow Condensed", sans-serif'; const tw = ctx.measureText(L[i + 1]).width, q = key ? Math.max(20, tw + 10) : tw;
-      if (k && put) { const cx = u + q / 2; if (key) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(cx - q / 2, y - 9, q, 19); } ctx.fillStyle = i ? '#fff' : '#ffb347'; ctx.fillText(L[i + 1], cx, y + 1); } u += q + 7; w += q + 7; } w -= 7; if (!put) return w; }
-  return w;
 }
 /* top-down body: the pose sheets are types of their own (07t) */
 function legDraw(a) {

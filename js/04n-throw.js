@@ -1,11 +1,11 @@
 /* ===================== combat feel: throwing (docs/feel.md) =====================
    Grenades: tap = a quick throw; the time the key was down is credited to the flight, so it lands and goes off exactly when a throw on
-   the key press would have. Hold = wind up: the arc, landing spot and blast ring show while you walk slower and the gun is down; let go
+   the key press would have. Hold = wind up: a faint mark shows where it will land while you walk slower and the gun is down; let go
    (or click) to throw; right mouse or a dive cancels and the grenade stays with you. A tap in mid-dive drops it where you are (contact
    grenades are still thrown). The fuse runs from the release, there is no cooking.
    Input: 11-main KeyG → thrPress / thrRelease (all bindings and the pad come through there), 12-controls right mouse → thrCancel.
    Steps: thrUpdate (updatePlayer) runs the wind-up and the pose; thrStep (updateEffects) flies one grenade. The preview is the real
-   flight run ahead on a scratch grenade, so it shows bounces, rolls, blocked throws and bug holes it will drop into.
+   flight run ahead on a scratch grenade, so it knows about bounces, rolls, blocked throws and bug holes it will drop into.
    Flight: 2.5D has real arcs over the terrain (04k). Top-down flies n.flight seconds along a drawn arc (raised over boulders), and from
    the first touch on both views share nadeStep: n.az is set from then on.
    Beacons: same whip of the arm; thrBeaconH = height along the flight, thrPlant = it drives into the ground and quivers, or sticks to a
@@ -20,8 +20,8 @@ const THR = {
   on: false, t: 0, air: false, eat: false, md: false, // the wind-up: key down, for how long, pressed in a dive, holding fire back, mouse last step
   q: 0, v: 0, show: 0, sw: 0,   // arm: -1 = wound back, 0 = rest, 1 = thrown through; its speed; seconds the empty hand still shows; last melee swing
   kickT: -1, lock: 0,
-  // the preview: points (x, y, height above 0), how many, where it first touches, where it ends
-  P: new Float32Array(3 * 200), n: 0, touch: 0, wall: -1, x: 0, y: 0, hole: null, r: 0, sim: {}
+  // the preview: steps it took (0 = none), where it ends, the bug hole it drops into
+  n: 0, x: 0, y: 0, hole: null, sim: {}
 };
 const THR_HURTS = { frag: 1, contact: 1, firebrand: 1 };
 function thrTouch(k) { return k === 'contact' || !!THROWABLES[k].touch; } // goes off on the first thing it meets
@@ -94,7 +94,7 @@ function thrInit(n, x, y, tx, ty, k) {
 function thrGo(p, tx, ty) {
   const n = thrInit({}, p.x, p.y, tx, ty, nadeId());
   n.skip = 0; n.spin = n.sx; n.dx = n.dy = n.dz = 0; n.ht = 0.13; n.px = undefined; n.bt = 0; n.blink = 0;
-  thrRun(p, n.k, tx, ty); n.rx = THR.x; n.ry = THR.y; THR.n = 0; // where it will lie: for the warning ring
+  thrRun(p, n.k, tx, ty); n.rx = THR.x; n.ry = THR.y; THR.n = 0; // where it will lie: for the warning
   G.nades.push(n); thrWhip(p); AU.play('nade'); return n;
 }
 /* top-down: the drawn arc, just high enough over the boulders on the way */
@@ -149,34 +149,21 @@ function thrKick(n) {
 
 /* ---------- the preview ---------- */
 function thrRun(p, k, tx, ty) { // runs a throw from here to there until it lies still
-  const n = thrInit(THR.sim, p.x, p.y, tx, ty, k), P = THR.P, cap = P.length / 3; n.sim = true; THR.wall = -1; THR.touch = 0;
-  let i = 0; for (; i < cap; i++) {
-    const vx = n.vx, vy = n.vy; n.t += STEP; thrFly(n, STEP); P[i * 3] = n.x; P[i * 3 + 1] = n.y; P[i * 3 + 2] = (n.h || 0) + groundZ(n.x, n.y);
-    if (!THR.touch && n.landed) THR.touch = i;
-    if (THR.wall < 0 && !n.landed && n.az != null && (vx === undefined ? n.low : vx * n.vx + vy * n.vy < 0)) THR.wall = i; // thrown back by a boulder or a cliff
+  const n = thrInit(THR.sim, p.x, p.y, tx, ty, k); n.sim = true;
+  let i = 0; for (; i < 200; i++) {
+    n.t += STEP; thrFly(n, STEP);
     n.fuse -= STEP; if (n.fuse <= 0 || n.hole || n.gr && n.vx * n.vx + n.vy * n.vy < 16) { i++; break; }
   }
-  n.vx = n.vy = undefined; THR.n = i; if (!THR.touch) THR.touch = i - 1; THR.x = n.x; THR.y = n.y; THR.hole = n.hole;
+  n.vx = n.vy = undefined; THR.n = i; THR.x = n.x; THR.y = n.y; THR.hole = n.hole;
 }
-function thrPreview(p) { const t = thrTarget(p), k = nadeId(); thrRun(p, k, t.x, t.y); THR.r = thrRadius(k); }
-/* ring, landing spot and the dotted arc; from drawPlayerMarks, over everything on the ground */
+function thrPreview(p) { const t = thrTarget(p); thrRun(p, nadeId(), t.x, t.y); }
+/* one faint pool where it will lie (green: it drops into that bug hole), red if its blast would reach you; from drawPlayerMarks */
 function thrDrawAim(p) {
   if (!thrAiming() || !THR.n || p.dead) return;
-  const P = THR.P, ga = ctx.globalAlpha, al = ga * clamp((THR.t - THR.tap) / 0.08, 0, 1), k = nadeId(), hole = THR.hole, x = THR.x, y = THR.y + v25Lift(groundZ(THR.x, THR.y));
-  const own = THR_HURTS[k] && !hole && d2(THR.x, THR.y, p.x, p.y) < THR.r * THR.r, rgb = hole ? '125,255,138' : own ? '255,80,50' : '255,214,110', u = 1 / SCALE;
-  ctx.globalAlpha = al; ctx.lineCap = 'round';
-  if (!hole) { ctx.beginPath(); ctx.arc(x, y, THR.r, 0, TAU); ctx.fillStyle = 'rgba(' + rgb + ',.07)'; ctx.fill(); ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(' + rgb + ',.6)'; ctx.lineWidth = 2 * u; ctx.stroke(); ctx.setLineDash([]); }
-  const s = 9 + Math.sin(G.t * 9) * 1.2; ctx.strokeStyle = 'rgba(8,12,18,.55)'; ctx.lineWidth = 4.5 * u;
-  for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(x, y, hole ? 17 : s, 0, TAU); ctx.stroke(); ctx.strokeStyle = 'rgb(' + rgb + ')'; ctx.lineWidth = 2 * u; } // where it comes to rest
-  const ds = 17 * Math.max(1, 1.2 * u); let next = (G.t * 60) % ds + 16, run = 0, lx = P[0], ly = V25.on ? P[1] + v25Lift(P[2]) : P[1] - P[2]; // dots crawling along the real path, evenly spaced on screen
-  for (let i = 1; i <= THR.touch; i++) {
-    const X = P[i * 3], Y = V25.on ? P[i * 3 + 1] + v25Lift(P[i * 3 + 2]) : P[i * 3 + 1] - P[i * 3 + 2], l = Math.hypot(X - lx, Y - ly);
-    while (l > 0 && run + l >= next) { const f = (next - run) / l, x1 = lerp(lx, X, f), y1 = lerp(ly, Y, f), r = 2.1 * u; next += ds;
-      ctx.fillStyle = 'rgba(8,12,18,.5)'; ctx.beginPath(); ctx.arc(x1, y1, r * 1.7, 0, TAU); ctx.fill(); ctx.fillStyle = THR.wall >= 0 && i > THR.wall ? 'rgb(255,140,70)' : 'rgb(255,240,200)'; ctx.beginPath(); ctx.arc(x1, y1, r, 0, TAU); ctx.fill(); }
-    run += l; lx = X; ly = Y;
-  }
-  if (THR.wall >= 0) { const i = THR.wall * 3, X = P[i], Y = V25.on ? P[i + 1] + v25Lift(P[i + 2]) : P[i + 1] - P[i + 2], c = 6 * u; ctx.strokeStyle = 'rgb(255,120,60)'; ctx.lineWidth = 2.5 * u; ctx.beginPath(); ctx.moveTo(X - c, Y - c); ctx.lineTo(X + c, Y + c); ctx.moveTo(X + c, Y - c); ctx.lineTo(X - c, Y + c); ctx.stroke(); } // it hits something here
-  ctx.globalAlpha = ga; ctx.lineCap = 'butt';
+  const k = nadeId(), al = clamp((THR.t - THR.tap) / 0.08, 0, 1), r = thrRadius(k);
+  if (THR.hole) groundGlow(THR.x, THR.y, 20, '125,255,138', 0.5 * al);
+  else if (THR_HURTS[k] && d2(THR.x, THR.y, p.x, p.y) < r * r) dangerSpot(THR.x, THR.y, r, 0);
+  else groundGlow(THR.x, THR.y, 16, '255,214,110', 0.45 * al);
 }
 
 /* ---------- drawing grenades ---------- */
@@ -185,10 +172,7 @@ function thrDrawGround() { // the warning: you stand inside the blast of one of 
   for (const n of G.nades) {
     if (!THR_HURTS[n.k] || n.hole || thrTouch(n.k)) continue; const x = n.landed ? n.x : n.rx === undefined ? n.tx : n.rx, y = n.landed ? n.y : n.ry === undefined ? n.ty : n.ry, r = thrRadius(n.k), d = Math.hypot(p.x - x, p.y - y);
     const k = clamp((r + 12 - d) / 24, 0, 1) * Math.min(1, n.t / 0.15); if (k <= 0) continue;
-    const Y = y + v25Lift(groundZ(x, y)), f = clamp(n.fuse / 1.6, 0, 1), hot = thrLit(n) ? 1 : 0.6;
-    ctx.fillStyle = 'rgba(255,60,40,' + 0.08 * k + ')'; ctx.strokeStyle = 'rgba(255,80,50,' + 0.8 * hot * k + ')'; ctx.lineWidth = 2.2 / SCALE;
-    ctx.beginPath(); ctx.arc(x, Y, r, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,150,90,' + 0.5 * k + ')'; ctx.lineWidth = 1.5 / SCALE; ctx.beginPath(); ctx.arc(x, Y, Math.max(2, r * f), 0, TAU); ctx.stroke(); // closes in as the fuse runs out
+    groundGlow(x, y, r, DANGER_RGB, k * dangerK(1 - n.fuse / 1.6));
   }
 }
 /* a short streak behind it in the air */
@@ -251,11 +235,6 @@ function thrStuckAt(b) { const a = b.stick, c = Math.cos(a.ang), s = Math.sin(a.
 function thrBeaconRot(b) { // tumbles in the air, quivers when it bites, then stands a little askew
   if (!b.landed) return b.t * 17 * (b.lean < 0 ? -1 : 1); const t = b.t - b.flight; return b.lean + (t < 0.7 ? 0.5 * Math.exp(-7 * t) * Math.cos(36 * t) : 0);
 }
-function thrBeaconPath(b, t) { // the dotted line of the throw preview (drawPlayerMarks), along the real flight; b = scratch
-  const p = G.player, c = Math.cos(t.ang), s = Math.sin(t.ang); b.sx = p.x + c * 14 + s * 7; b.sy = p.y + s * 14 - c * 7; b.tx = t.x; b.ty = t.y; b.z0 = p.z || 0;
-  ctx.beginPath(); for (let i = 0; i <= 20; i++) { const f = i / 20, x = lerp(b.sx, b.tx, f), y = lerp(b.sy, b.ty, f), h = thrBeaconH(b, f), Y = V25.on ? y + v25Lift(groundZ(x, y) + h) : y - h; if (i) ctx.lineTo(x, Y); else ctx.moveTo(x, Y); }
-}
-const THR_B = {};
 function thrHigh(n) { return (n.h || 0) > 10; }
 function thrDrawOver() { // top-down, over bugs and the soldier: grenades up in the air, and beacons on the back of what they stuck to
   for (const n of G.nades) if (thrHigh(n) && !n.hole && !THROWABLES[n.k || 'frag'].draw) thrDrawNade(n);

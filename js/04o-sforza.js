@@ -147,12 +147,9 @@ function sfFx0(x, y, fire, N) { // Canvas 2D and low graphics
   decal(x, y, 46, 'rgba(176,170,40,.4)', 1); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + rand(-0.4, 0.4), d = rand(36, 76); decal(x + Math.cos(a) * d, y + Math.sin(a) * d, rand(9, 18), 'rgba(176,160,40,.4)', 1); }
 }
 
-/* ---------- warning on the ground: how far the burst will reach, filling up while it swells ---------- */
+/* ---------- the ground the burst will reach ---------- */
 function sfGround(vis) {
-  for (const a of G.aliens) { if (!(a.sw > 0) || !a.d.sp || a.d.sp.id !== 'sforza' || (a.state !== 1 && !(a.doom > 0.02)) || !vis(a.x, a.y, SF.r)) continue;
-    const u = a.doom > 0 ? 1 - a.doom / a.doomMax : clamp(1 - a.stT / SF.brace, 0, 1), k = Math.min(1, u * 6), R = SF.r, ga = ctx.globalAlpha;
-    ctx.globalAlpha = ga * k * 0.26; ctx.fillStyle = '#e8b024'; ctx.beginPath(); ctx.arc(a.x, a.y, R * (0.25 + 0.75 * u), 0, TAU); ctx.fill();
-    ctx.globalAlpha = ga * k * (0.55 + 0.35 * Math.sin(a.sfP)); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y, R, 0, TAU); ctx.stroke(); ctx.globalAlpha = ga; }
+  for (const a of G.aliens) if (a.sw > 0 && a.d.sp && a.d.sp.id === 'sforza' && (a.state === 1 || a.doom > 0.02) && vis(a.x, a.y, SF.r)) dangerSpot(a.x, a.y, SF.r, a.doom > 0 ? 1 - a.doom / a.doomMax : 1 - a.stT / SF.brace);
 }
 /* the sac lights the ground round it, faintly from afar and hard once it swells */
 function sfLights(L, E, vis) {

@@ -45,7 +45,7 @@ function pvMuzzle(x, y, a, k, len, w) { // additive star-shaped muzzle flash alo
   ctx.restore(); ctx.globalCompositeOperation = go;
 }
 
-/* ---------- turrets (from drawTurret; the range ring and bars stay procedural) ---------- */
+/* ---------- turrets (from drawTurret) ---------- */
 const PV_TK = 1.2; // turret art units per old unit (matches the bake)
 function paintTurret(t) {
   const tp = t.type === 'mortar' ? ['v-mortar', 'v-mtube'] : t.type === 'rsentry' ? ['v-rsentry', 'v-rtube'] : ['v-sentry', 'v-sbarrel'];
@@ -68,16 +68,16 @@ function paintTurret(t) {
     pvRot(ctx, 'v-sentry', t.x, t.y, a, 0, 0, 1);
     if (kick > 0.35) { const yy = (bar2 ? 3.5 : -3.5) * K; pvMuzzle(t.x + ca * 30 * K - sa * yy, t.y + sa * 30 * K + ca * yy, a, kick, 9, 2.6); }
   }
+  if (turretLow(t) && !turretDim(t)) { const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(lightSprite('255,70,50'), t.x - 10, t.y - 10, 20, 20); ctx.globalCompositeOperation = go; } // nearly done: its lamp flashes red
   return true;
 }
 
-/* ---------- walker (from drawWalker, parked and piloted; the laser sight and bars stay procedural) ---------- */
+/* ---------- walker (from drawWalker, parked and piloted; the laser sight stays procedural) ---------- */
 const PV_WK = 1.25;
 function paintWalker(wk) {
   const dark = wk.doom > 0 || wk.spent > 0, own = wk.K && wk.K.paint && pvOk(wk.K.paint), body = own ? wk.K.paint : dark ? 'v-wtorsod' : 'v-wtorso';
   if (!pvOk(body, 'v-wgun', 'v-whip', 'v-wstrut', 'v-wfoot', 'v-wknee')) return false;
   const t = G.t, dep = wk.deploy > 0 ? 1 - wk.deploy : 1, e = 1 - (1 - dep) * (1 - dep), s = 0.72 + 0.28 * e, K = PV_WK * s, flash = wk.hitT > 0 ? wk.hitT / 0.12 : 0;
-  if (wk.pilot) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(wk.x, wk.y + 3, 40, 34, 0, 0, TAU); ctx.stroke(); }
   const la = wk.legA, cl = Math.cos(la), sl = Math.sin(la), W = (lx, ly) => [wk.x + (lx * cl - ly * sl) * K, wk.y + (lx * sl + ly * cl) * K];
   const ph = ((wk.step % 2) + 2) % 2, S = 16 * wk.mv, L0 = 24 * PV_WK * s;
   const legs = [];
@@ -109,13 +109,12 @@ function paintWalker(wk) {
   return true;
 }
 
-/* ---------- rover (from drawRover, parked and driven; the laser sight, bars and label stay procedural) ---------- */
+/* ---------- rover (from drawRover, parked and driven; the laser sight stays procedural) ---------- */
 const PV_RK = 1.25;
 function paintRover(c) {
   const wreck = c.hp < c.maxHp * 0.3, body = wreck ? 'v-rbodyw' : 'v-rbody';
   if (!pvOk(body, 'v-rwheel', 'v-rgun', 'v-pilot')) return false;
   const t = G.t, dep = c.deploy > 0 ? 1 - c.deploy : 1, e = 1 - (1 - dep) * (1 - dep), s = 0.8 + 0.2 * e, K = PV_RK * s, flash = c.hitT > 0 ? c.hitT / 0.12 : 0;
-  if (c.driver) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(c.x, c.y + 3, 46, 40, 0, 0, TAU); ctx.stroke(); }
   const a = c.a, ca = Math.cos(a), sa = Math.sin(a), fr = (((c.roll * 0.35 / 2.2) % 1 + 1) % 1 * 4) | 0;
   for (const [wx, wy, steer] of [[17, -14, 1], [17, 14, 1], [-16, -14, 0], [-16, 14, 0]]) {
     const x = c.x + (wx * ca - wy * sa) * K, y = c.y + (wx * sa + wy * ca) * K; pvRot(ctx, 'v-rwheel', x, y, a + (steer ? c.steer : 0), 0, 0, s, fr * 32);
@@ -133,7 +132,7 @@ function paintRover(c) {
   return true;
 }
 
-/* ---------- emplacements (from drawGunNest / drawWall; labels and bars stay procedural) ---------- */
+/* ---------- emplacements (from drawGunNest / drawWall) ---------- */
 function paintGunNest(e) {
   const at = e.d.kind === 'cannon', base = at ? 'v-atbase' : 'v-hmgbase', gun = at ? 'v-atgun' : 'v-hmg';
   if (!pvOk(base, gun)) return false;
@@ -195,7 +194,7 @@ function paintGlowVehicles(gg, w, vis) {
   if (V25.on && PL25.ready) return; // 2.5D: pl25GlowAll
   if (!paintOn()) return;
   const t = G.t;
-  for (const tu of G.turrets) { if (!vis(tu.x, tu.y, 40)) continue; const K = PV_TK;
+  for (const tu of G.turrets) { if (!vis(tu.x, tu.y, 40) || turretDim(tu)) continue; const K = PV_TK;
     if (tu.type === 'mortar') pvGlow(gg, 'v-mortarg', 'v-mortar', '120,255,90', tu.x, tu.y, tu.ang, 0, 0, 1, Math.sin(t * 4) > 0 ? 0.9 : 0.25);
     else if (tu.type === 'rsentry') { pvGlow(gg, 'v-rsentryg', 'v-rsentry', '255,150,60', tu.x, tu.y, tu.ang, 0, 0, 1, Math.sin(t * 4) > 0 ? 0.9 : 0.3); for (const yy of [-6, 6]) pvGlow(gg, 'v-rtubeg', 'v-rtube', '255,150,60', tu.x, tu.y, tu.ang, 14 * K, yy * K, 1, 0.6); }
     else pvGlow(gg, 'v-sentryg', 'v-sentry', '255,70,60', tu.x, tu.y, tu.ang, 0, 0, 1, 0.9); }

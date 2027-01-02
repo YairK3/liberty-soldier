@@ -38,7 +38,7 @@ function notary25(a) {
     if (st === 4) pl25Lamp(an, [20.4 * k, 0, 32 * k], '255,50,30', 11 * k, 0.6 + 0.3 * Math.sin(G.t * 30));
     if (a.burn > 0 || a.slow > 0) { const w = a.r * 2.1, y = -(z + U.mid * k) * V25.KZ, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25 + a.leg * 7) : 0.28; ctx.drawImage(lightSprite(a.burn > 0 ? '255,120,30' : '120,220,70'), -w, y - w, w * 2, w * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go; }
   }
-  pl25End(); if (!P.shade) ti25Marks(a, z, U.top * k0);
+  pl25End(); if (!P.shade) ti25Flare(a, z, U.top * k0);
 }
 function drawNotary25(a) { if (!pl25Hook(notary25, a)) (a.air ? drawAir25 : drawAlien)(a); }
 /* 0..1 how far a Writ has come up and opened */
@@ -50,10 +50,9 @@ function writ25(a) {
   else if (o < 0.72) pl25Cell('nt-writ', 8 + b, 0, 0, 0, null, k);
   else { if (!P.shade) pl25Cell('nt-writ', 16 + b, 0, 0, 0, null, k); pl25Cell('nt-gun', i, J.x * 0.4 - Math.cos(an) * kick, J.y * 0.4 - Math.sin(an) * kick, 0, null, k); }
   if (!P.shade && o >= 0.72) { P.fl = 0; if (a.state === 4) pl25Lamp(an, [8.6 * k, 0, 30.8 * k], '255,50,30', 11 * k, 0.65 + 0.35 * Math.sin(G.t * 34)); if (a.fireT > 0 && !g25On()) mc25Flash(an, [19 * k, (a.burstN ? 1 : -1) * 4.4 * k, 28.2 * k], 1, 11 * k, 2 * k); }
-  pl25End(); if (!P.shade) ntBars(a, a.x, a.y + mc25Up(a.x, a.y, 40 * k) - 4);
+  pl25End();
 }
 function drawWrit25(a) { if (!pl25Hook(writ25, a)) drawAlien(a); }
-function ntBars(a, x, y) { if (a.hp < a.max && !a.off) bar(x, y - 4, 26, a.hp / a.max, '#ff6b4a'); if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y + mc25Up(a.x, a.y, 0), a.r + 5, 0, TAU); ctx.stroke(); } }
 pl25Shadows('drawNotary25', 'drawWrit25');
 
 /* ---------- top-down bodies ---------- */
@@ -79,14 +78,14 @@ function ntDraw(a) {
   ntCell('ntt-body', i, 24, a.ang, bx, by, k, 0, a.flash); ntCell('ntt-legs', li, 16, L.a, x, y, k, 0, a.flash); ntCell('ntt-crane', pose * 24 + i, 24, a.ang, bx, by, k, 0, a.flash);
   const t = NT_TIP[pose], c = Math.cos(a.ang), s = Math.sin(a.ang); ntLamp(bx + (t[0] * c - t[1] * s) * k, by + (t[0] * s + t[1] * c) * k, 0, a.state === 3 ? 13 : 6, '150,205,255', 0.7 + 0.3 * Math.sin(G.t * 37 + a.leg * 9)); ntLamp(bx + 20 * c * k, by + 20 * s * k, 0, a.state === 4 ? 12 : 6, '255,60,40', 0.8);
   if (a.burn > 0 || a.slow > 0) ntLamp(a.x, a.y - h, 0, a.r * 2, a.burn > 0 ? '255,120,30' : '120,220,70', a.burn > 0 ? 0.5 + 0.2 * Math.sin(G.t * 25) : 0.3);
-  if (a.calling > 0) bar(a.x, a.y - a.r - 22, 44, 1 - a.calling / a.callMax, '#ff5a48'); if (a.stun > 0) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.5 + 0.4 * Math.sin(G.t * 12)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(a.x, a.y - h, a.r + 5, 0, TAU); ctx.stroke(); }
+  ti25Flare(a, h, 26);
   return true;
 }
 function ntDrawWrit(a) {
   if (!ntTop('ntt-writ', 'ntt-gun')) return false; const o = ntOpen(a), k = a.r / 10, b = pl25Yaw(a.home, 8), i = pl25Yaw(a.ang, 32), s = o < 0.4 ? 0 : o < 0.72 ? 1 : 2, J = bugJolt(a, a.r), kick = a.fireT > 0 ? Math.min(1, a.fireT / 0.08) * 1.6 : 0, q = k * (0.8 + 0.2 * o), c = Math.cos(a.ang), n = Math.sin(a.ang);
   if (s === 2) ntCell('ntt-gun', i, 32, a.ang, a.x, a.y, k, 1); else ntCell('ntt-writ', s * 8 + b, 8, a.home, a.x, a.y, q, 1);
   ntCell('ntt-writ', s * 8 + b, 8, a.home, a.x, a.y, q, 0, a.flash); if (s === 2) { ntCell('ntt-gun', i, 32, a.ang, a.x + J.x * 0.4 - c * kick, a.y + J.y * 0.4 - n * kick, k, 0, a.flash); ntLamp(a.x + c * 8.4, a.y + n * 8.4, 0, a.state === 4 ? 12 : 6, '255,60,40', a.off ? Math.random() : a.state === 4 ? 0.7 + 0.3 * Math.sin(G.t * 34) : 0.7); if (a.fireT > 0) ntLamp(a.x + c * 21, a.y + n * 21, 0, 13, '255,170,110', 0.9); }
-  ntBars(a, a.x, a.y - a.r - 14); return true;
+  return true;
 }
 function ntCorpse(d) {
   const nm = d.type === 'writ' ? 'ntt-writd' : 'ntt-dead'; if (!ntTop(nm)) return false; const age = G.t - d.t0, ra = d.rot + (d.type === 'writ' ? 0 : 0.25), i = pl25Yaw(ra, 16), k = d.r / (d.type === 'writ' ? 10 : 14), ga = ctx.globalAlpha;
@@ -94,31 +93,23 @@ function ntCorpse(d) {
   if (G.state === 'play' && age < 6 && Math.random() < 0.05) { const q = part(d.x + rand(-6, 6), d.y + rand(-6, 6), rand(-60, 60), rand(-60, 60), 0.25, 1.2, '#ffd890', 0.85); q.kind = 5; } return true;
 }
 
-/* ---------- marks on the ground, the arc, the flame and the red lines (both views) ---------- */
-function ntGround(vis) {
-  for (const a of G.aliens) {
-    if (a.type !== 'notary' || a.state !== 1 || !a.spot || a.hp <= 0 || !vis(a.spot.x, a.spot.y, 60)) continue; const s = a.spot, f = clamp(1 - a.stT / NT.PLANT, 0, 1), R = 25, pu = 0.55 + 0.25 * Math.sin(G.t * 14);
-    ctx.save(); ctx.translate(s.x, s.y + mc25Up(s.x, s.y, 1)); ctx.fillStyle = 'rgba(255,60,40,.1)'; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,72,50,' + pu + ')'; ctx.beginPath(); for (let k = 0; k < 4; k++) { const cx = k & 1 ? 1 : -1, cy = k & 2 ? 1 : -1; ctx.moveTo(cx * R, cy * (R - 11)); ctx.lineTo(cx * R, cy * R); ctx.lineTo(cx * (R - 11), cy * R); } ctx.stroke(); // surveyor's corners
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,120,80,.9)'; ctx.beginPath(); ctx.arc(0, 0, R - 6, -Math.PI / 2, -Math.PI / 2 + f * TAU); ctx.stroke(); ctx.restore();
-  }
-}
+/* ---------- the arc, the flame and a Writ's aim line (both views) ---------- */
 function ntLine(x0, y0, x1, y1, w, c) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
 function ntAir(vis) {
   let any = false; for (const a of G.aliens) if ((a.type === 'writ' || a.type === 'notary') && a.hp > 0) { any = true; break; } if (!any) return;
   const go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (const a of G.aliens) {
     if (a.hp <= 0 || a.air || !vis(a.x, a.y, 460)) continue;
-    if (a.type === 'writ') { if (a.state === 1 || a.off || !a.beam) continue; const hot = a.state === 4 || a.state === 6, c = Math.cos(a.ang), s = Math.sin(a.ang), g = V25.on ? groundZ(a.x, a.y) : 0, L = hot ? a.beam : Math.min(a.beam, 150), x0 = a.x + c * 20, y0 = a.y + s * 20, x1 = a.x + c * L, y1 = a.y + s * L;
-      const p = G.player, D = Math.max(60, Math.hypot(p.x - a.x, p.y - a.y)), z1 = g + 28 + (V25.on && G.world.h25 && hot ? clamp((groundZ(p.x, p.y) - g) / D, -0.5, 0.5) * L : 0), Y0 = y0 + v25Lift(g + 28), Y1 = y1 + v25Lift(z1), al = hot ? 0.55 + 0.3 * Math.sin(G.t * 40) : 0.26, q = ctx.createLinearGradient(x0, Y0, x1, Y1);
-      q.addColorStop(0, 'rgba(255,50,30,' + al + ')'); q.addColorStop(0.7, 'rgba(255,50,30,' + al * (hot ? 0.8 : 0.4) + ')'); q.addColorStop(1, 'rgba(255,50,30,0)'); ntLine(x0, Y0, x1, Y1, hot ? 2 : 1.1, q); }
+    if (a.type === 'writ') { if (a.state !== 4 || a.off || !a.beam) continue; // about to fire
+      const p = G.player, c = Math.cos(a.ang), s = Math.sin(a.ang), g = V25.on ? groundZ(a.x, a.y) : 0, L = a.beam, D = Math.max(60, Math.hypot(p.x - a.x, p.y - a.y)), z1 = g + 28 + (V25.on && G.world.h25 ? clamp((groundZ(p.x, p.y) - g) / D, -0.5, 0.5) * L : 0);
+      ntLine(a.x + c * 20, a.y + s * 20 + v25Lift(g + 28), a.x + c * L, a.y + s * L + v25Lift(z1), 1.4, aimRay(1 - a.stT / NT.AIM)); }
     else if (a.type === 'notary' && a.state === 3 && a.job && a.weld > 0.35) { // the welding arc: a jagged white thread, relit every frame
       const T = ntTip(a), x0 = T.x, y0 = T.y, z0 = T.z, q = ntArc(a, a.job), gz = V25.on ? groundZ(a.x, a.y) : 0, Y0 = y0 + v25Lift(gz + z0), X1 = q.x, Y1 = q.y + v25Lift((V25.on ? groundZ(a.job.x, a.job.y) : 0) + q.z), fk = 0.6 + 0.4 * Math.random();
       for (let n = 0; n < 2; n++) { ctx.beginPath(); ctx.moveTo(x0, Y0); for (let i = 1; i < 6; i++) ctx.lineTo(lerp(x0, X1, i / 6) + rand(-4, 4), lerp(Y0, Y1, i / 6) + rand(-4, 4)); ctx.lineTo(X1, Y1); ctx.lineWidth = n ? 1.3 : 5; ctx.strokeStyle = n ? 'rgba(240,250,255,.95)' : 'rgba(90,160,255,' + 0.35 * fk + ')'; ctx.stroke(); }
       ntLamp(q.x, q.y, q.z, 26 * fk + 8, '150,205,255', 0.9); ntLamp(q.x, q.y, q.z, 9, '255,255,255', 1); if (Math.random() < 0.3) ntSpark(X1, q.y, q.z, 1);
     } else if (a.type === 'notary' && a.state === 4) { // the torch: blue at the nozzle, orange at the end
       const T = ntTip(a), x0 = T.x, y0 = T.y, z0 = T.z, c = Math.cos(a.ang), s = Math.sin(a.ang), wind = a.stT > NT.BURN;
-      if (wind) { const f = 1 - (a.stT - NT.BURN) / NT.WIND; ntLamp(x0, y0, z0, 8 + 16 * f, '120,180,255', 0.6 + 0.4 * Math.random()); ntLamp(x0, y0, z0, 4 + 5 * f, '255,255,255', 0.9); ctx.fillStyle = 'rgba(255,70,45,' + (0.1 + 0.16 * f) + ')'; const gy = a.y + mc25Up(a.x, a.y, 1), R = a.r + NT.FLAME + 8; ctx.beginPath(); ctx.moveTo(a.x, gy); ctx.arc(a.x, gy, R, a.ang - 0.5, a.ang + 0.5); ctx.closePath(); ctx.fill(); }
+      if (wind) { const f = 1 - (a.stT - NT.BURN) / NT.WIND; ntLamp(x0, y0, z0, 8 + 16 * f, '120,180,255', 0.6 + 0.4 * Math.random()); ntLamp(x0, y0, z0, 4 + 5 * f, '255,255,255', 0.9); const R = a.r + NT.FLAME + 8; dangerLane(a.x, a.y, a.ang, R, R * 0.5, f); }
       else { const e = Math.sin(clamp(a.stT / NT.BURN, 0, 1) * Math.PI) * 0.6 + 0.4, len = (a.r + NT.FLAME + 10 - 35) * e; for (let i = 0; i < 9; i++) { const f = i / 8, w = Math.sin(G.t * 50 + i * 2) * 3 * f; ntLamp(x0 + c * len * f - s * w, y0 + s * len * f + c * w, z0 - f * 10, 7 + 13 * f, f < 0.3 ? '150,200,255' : f < 0.7 ? '255,190,90' : '255,110,40', 0.9 - 0.45 * f); } ntLamp(x0, y0, z0, 9, '255,255,255', 1); }
     }
   }

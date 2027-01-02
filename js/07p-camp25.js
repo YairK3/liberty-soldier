@@ -1,7 +1,6 @@
 /* 2.5D player side: the Eradication field camp (see 07p-player25.js; atlases baked by tools/bake/p25/camp.js).
-   drawQuick (06e-ops) hands over to pl25Camp at its top. The trampled earth and the state ring are drawn at once, before the depth queue;
-   what stands joins the queue piece by piece. Labels are queued last (C25_TOP). */
-const C25_TOP = 1e7;
+   drawQuick (06e-ops) hands over to pl25Camp at its top. The trampled earth is drawn at once, before the depth queue;
+   what stands joins the queue piece by piece. */
 
 /* ---------- Eradication camp ---------- */
 let c25Dirt;
@@ -15,13 +14,11 @@ function c25Ground() { // trampled earth: worn paths and boot prints, soft at th
 }
 function pl25Camp(C) {
   if (!pl25Ok('camp-tent', 'camp-flag', 'camp-crate', 'camp-radio')) return false;
-  const t = G.t, y = C.y + v25Lift(groundZ(C.x, C.y)), at = (a, r, fn) => { const o = { C, x: C.x + Math.cos(a) * r, y: C.y + Math.sin(a) * r }; V25Q.add(v25Key(o.y), fn, o); };
+  const y = C.y + v25Lift(groundZ(C.x, C.y)), at = (a, r, fn) => { const o = { C, x: C.x + Math.cos(a) * r, y: C.y + Math.sin(a) * r }; V25Q.add(v25Key(o.y), fn, o); };
   ctx.drawImage(c25Ground(), C.x - 160, y - 160, 320, 320);
-  ctx.strokeStyle = C.st === 'on' ? 'rgba(255,90,70,' + (0.35 + 0.25 * Math.sin(t * 4)) + ')' : C.done ? 'rgba(125,255,138,.35)' : 'rgba(255,210,60,.5)';
-  ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 10; ctx.beginPath(); ctx.arc(C.x, y, C.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   const ta = C.ang + Math.PI * 0.62; at(ta, 62, drawTent25); at(C.ang - Math.PI * 0.62, 70, drawFlag25);
   { const f = ta + Math.PI, o = { C, x: C.x + Math.cos(ta) * 62 + Math.cos(f) * 24 - Math.sin(f) * 52, y: C.y + Math.sin(ta) * 62 + Math.sin(f) * 24 + Math.cos(f) * 52 }; V25Q.add(v25Key(o.y), drawRadio25, o); } // beside the tent's open end
-  if (C.crate) { V25Q.add(v25Key(C.crate.y), drawCampCrate25, C); V25Q.add(C25_TOP + C.crate.y, drawCampLabels25, C); }
+  if (C.crate) { const k = C.crate; V25Q.add(v25Key(k.y), drawCampCrate25, C); if (!G.player.dead && !(C.crateT > 0) && pl25Near(k, 42)) wPrompt(k.x, k.y + v25Lift(groundZ(k.x, k.y) + 62)); }
 }
 function drawTent25(o) { // its open end looks at the middle of the camp
   const C = o.C, a = C.ang + Math.PI * 1.62; pl25Begin(o.x, o.y); pl25Fade(C.f25 || (C.f25 = {}), o.x, o.y, 32, 50); PL25.ga = 0.75 + 0.08 * Math.sin(G.t * 7) * Math.sin(G.t * 2.3); pl25Cell('camp-tent', pl25Yaw(a, 16)); pl25End();
@@ -34,10 +31,5 @@ function drawRadio25(o) {
 function drawCampCrate25(C) {
   const k = C.crate, i = pl25Yaw(C.ang, 16), shut = C.crateT > 0; pl25Begin(k.x, k.y); pl25Cell('camp-crate', (shut ? 16 : 0) + i);
   if (Math.sin(i / 16 * TAU) > -0.4 && (!shut || Math.sin(G.t * 6) > 0)) pl25Lamp(i / 16 * TAU, PL25.meta['camp-crate'].lamp, shut ? '255,74,50' : '125,255,106', 6, 0.9); pl25End();
-}
-function drawCampLabels25(C) {
-  const k = C.crate, p = G.player; if (p.dead) return;
-  if (pl25Near(k, 160)) pl25Label(C.crateT > 0 ? 'RESTOCKING ' + Math.ceil(C.crateT) + ' s' : pl25Near(k, 42) ? usePrompt() + ' RESUPPLY' : 'CAMP CRATE', k.x, k.y, C.crateT > 0 ? 62 : 94, '#e0c84a');
-  if (C.st === 'idle' && pl25Near(C, 600)) pl25Label('STEP IN TO START THE DEFENCE', C.x, C.y - C.r - 12, 0, '#ffd23c');
 }
 pl25Shadows('drawTent25', 'drawFlag25', 'drawRadio25', 'drawCampCrate25');

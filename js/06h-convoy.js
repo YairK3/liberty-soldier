@@ -127,21 +127,21 @@ function cvFlank(C, x, y) { // distance from the hauler's body, and whether that
   return Math.hypot(Math.max(0, Math.abs(a) - 80), Math.max(0, Math.abs(b) - 34));
 }
 
-/* ---------- what E does here: { k, o, label } or null; the prompt, the key and the test bot all read this ---------- */
-const CV_JOB = { charge: [2.4, 'SETTING THE CHARGE'], out: [4, 'PUTTING THE FIRE OUT'], fix: [0, 'REPAIRING'], cut: [1.8, 'CUTTING A FIREBREAK'] };
+/* ---------- what E does here: { k, o } or null; the prompt, the key and the test bot all read this ---------- */
+const CV_JOB = { charge: 2.4, out: 4, fix: 0, cut: 1.8 }; // seconds
 function cvUse(C, p) {
   if (p.dead || p.dropT > 0 || p.mech || p.car || p.emp || G.termPanel || G.result != null || C.job) return null;
   const at = cvFlank(C, p.x, p.y) < 44;
-  if (C.st === 'idle') return at ? { k: 'start', o: C, label: 'START THE CONVOY' } : null;
+  if (C.st === 'idle') return at ? { k: 'start', o: C } : null;
   if (C.st !== 'roll') return null;
-  if (C.burn > 0) return at ? { k: 'out', o: C, label: 'PUT THE FIRE OUT' } : null;
+  if (C.burn > 0) return at ? { k: 'out', o: C } : null;
   for (const q of C.stops) {
     if (q.done) continue;
-    if (q.k === 'block' && !q.armed && cvNear(cvBlockAt(C, q), p, 92)) return { k: 'charge', o: cvBlockAt(C, q), q, label: 'SET A CHARGE' };
-    if (q.k === 'gate' && !q.unlocked && cvNear(q.con, p, 46)) return { k: 'code', o: q.con, q, label: 'ENTER THE CODE' };
-    if (q.k === 'leak' && q.here) { const f = cvTrail(C, q, p); if (f) return { k: 'cut', o: f, q, label: 'CUT A FIREBREAK' }; }
+    if (q.k === 'block' && !q.armed && cvNear(cvBlockAt(C, q), p, 92)) return { k: 'charge', o: cvBlockAt(C, q), q };
+    if (q.k === 'gate' && !q.unlocked && cvNear(q.con, p, 46)) return { k: 'code', o: q.con, q };
+    if (q.k === 'leak' && q.here) { const f = cvTrail(C, q, p); if (f) return { k: 'cut', o: f, q }; }
   }
-  if (at && C.hp < C.max * 0.97 && !(C.cart && cvNear(C.cart, p, 56))) return { k: 'fix', o: C, label: 'REPAIR THE HAULER' };
+  if (at && C.hp < C.max * 0.97 && !(C.cart && cvNear(C.cart, p, 56))) return { k: 'fix', o: C };
   return null;
 }
 function cvBlockAt(C, q) { return q.at || (q.at = cvAt(C, q.s + CONVOY.NOSE + 42, {})); }
@@ -149,7 +149,7 @@ function cvInteract(w, p) {
   const C = w.convoy, u = cvUse(C, p); if (!u) return false;
   if (u.k === 'start') cvBegin(C);
   else if (u.k === 'code') { u.q.x0 = u.q.x; return mxPanel(u.q); }
-  else { C.job = { k: u.k, o: u.o, q: u.q, t: 0, T: CV_JOB[u.k][0] }; AU.play('empmount', 0, p.x, p.y); }
+  else { C.job = { k: u.k, o: u.o, q: u.q, t: 0, T: CV_JOB[u.k] }; AU.play('empmount', 0, p.x, p.y); }
   return true;
 }
 function cvDoJob(C, dt, p, alive) {

@@ -55,7 +55,7 @@ function ppFlagShift(pr) { if (PPROP.flag) ctx.translate(20 * Math.cos(pr.rot) -
 function paintCrate(c) { ctx.rotate(-c.rot); const ok = ppRot(ctx, c.open ? 'crate1' : 'crate0', c.rot, 0, 0); ctx.rotate(c.rot); return ok; }
 /* ---------- samples ---------- */
 function paintSample(sm) { return ppMisc(ctx, sm.rare ? 'sampler' : 'samplec', sm.x, sm.y, 1.4); }
-function paintSampleDrop(sd) { ppMisc(ctx, 'sampledrop', sd.x, sd.y); }
+function paintSampleDrop(sd) { return ppMisc(ctx, 'sampledrop', sd.x, sd.y); }
 /* ---------- drop pods ---------- */
 function paintPodBody(x, y, s) { podDoor(x, y, s); return true; }
 function ppPodTint(pr) { // petals take the colour of the pod that landed there (supply yellow, weapon/pack blue)
@@ -69,7 +69,7 @@ function paintPodProp(pr) {
     ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(pr.rot - i / 32 * TAU); ctx.drawImage(c, sx, sy, L[0], L[0], -L[1] / 2, -L[1] / 2, L[1], L[1]); ctx.restore(); } }
   return true;
 }
-/* landed pickups: weapon case, backpack, resupply crate (the ring and label stay live) */
+/* landed pickups: weapon case, backpack, resupply crate */
 function paintPickup(pod) {
   if (pod.kind === 'weapon') { const o = pod.weap.id === 'rocket' || pod.weap.id === 'tube'; return ppMisc(ctx, o ? 'caseo' : 'caseb', pod.x, pod.y); }
   if (pod.kind === 'pack') return ppMisc(ctx, 'pack', pod.x, pod.y, 0.9);
@@ -87,7 +87,7 @@ function paintGroundTube(tb, a) {
   if (tb.h > 1 || !ppImg('props-tube')) return false;
   ctx.globalAlpha = a; ppRot(ctx, 'tube', tb.rot, tb.x, tb.y); ctx.globalAlpha = 1; return true;
 }
-/* ---------- beacon body (light column, rings and the blinking lamp stay live) ---------- */
+/* ---------- beacon body (the light column and the blinking lamp stay live) ---------- */
 function paintBeacon(b, hy, rgb) {
   const y = b.y - hy - 8; // baked front view: the base sits 8 units below the sprite centre
   if (!ppMisc(ctx, 'beacon', b.x, y)) return false; ppTrimItem('beacon', rgb, b.x, y); return true;
