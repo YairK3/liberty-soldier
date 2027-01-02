@@ -129,7 +129,6 @@ function fortGuards(q) {
   }
   q.guards = pt;
 }
-function outLeft(w) { return (w.outposts || []).filter(q => !q.done).length; }
 function outFind(q, near) {
   if (q.found) return; q.found = true;
   if (near) AU.play('sitefound');

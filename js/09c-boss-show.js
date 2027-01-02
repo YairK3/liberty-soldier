@@ -23,7 +23,6 @@ const SHOW = {
 };
 const showMQ = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 function showCalm() { return !SAVE.acc.kick || !!(showMQ && showMQ.matches); }
-function showName(B) { return (B.d && B.d.name) || B.name || 'Giant'; }
 function showCol(B) { return (B.d && B.d.col) || B.col || '#ff8a3a'; }
 function showBig(B) { return !!(B.boss || B.intro); }
 function bossShowCine() { return SHOW.k !== '' && SHOW.w === G.world && !G.player.dead && !(SHOW.skip && SHOW.e < 0.5); } // the picture belongs to the show: no crosshair, no markers

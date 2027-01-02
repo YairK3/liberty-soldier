@@ -111,7 +111,7 @@ function systemsHtml(tab, rookie) {
   return '<div class="t-view sys-view sys-set"><div class="t-cols t-keep">' +
     '<div class="t-col"><div class="t-scroll">' +
       TERM.div('Gameplay', 'Applies from the next drop') + '<div class="sys-list">' + sysRow('Difficulty', DIFFS[clamp(SAVE.difficulty | 0, 0, DIFFS.length - 1)].desc, diffSegHtml(), 'sys-diff') +
-        sysRow('Tutorial on next drop', 'Practice moves and stratagems before the mission', '<input type="checkbox" id="tutChk" data-nav' + (G.wantTut ? ' checked' : '') + '>', 'chk set-tut', 'label') + hintRowsHtml() + '</div>' +
+        sysRow('Tutorial on next drop', 'Practice moves and stratagems before the mission', '<input type="checkbox" id="tutChk" data-nav' + (G.wantTut ? ' checked' : '') + '>', 'chk set-tut', 'label') + '</div>' +
       TERM.div('Display', 'Kept on this device') + '<div class="sys-list">' + sysRow('Graphics', 'Quality, effects, resolution and frame rate', TERM.btn('Configure', { kind: 'slate', id: 'graphicsBtn' })) +
         sysRow('HUD size', '<span data-hudtext>' + hudSizeText() + '</span>', hudSegHtml()) + (fullCan() ? sysRow('Fullscreen', 'Hold Esc or press F11 to leave', fullSegHtml()) : '') + '</div>' +
       TERM.div('Sound') + '<div class="sys-list">' + volHtml() + '</div>' +
@@ -147,7 +147,6 @@ TERM.add('systems', {
     bindRestart();
     bindDiffSeg(body);
     if ($('tutChk')) $('tutChk').onchange = e => { G.wantTut = e.target.checked; AU.init(); AU.play('beep', 3); };
-    hintBind();
     for (const b of body.querySelectorAll('.seg button, .vol input')) b.setAttribute('data-nav', '');
     for (const v of body.querySelectorAll('.vol input')) { sysVolFill(v); v.addEventListener('input', () => sysVolFill(v)); }
   },

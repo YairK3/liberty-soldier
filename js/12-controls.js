@@ -21,7 +21,6 @@ function controlLabel(action) {
   if (BIND.pad && PAD_LABEL[action]) return PAD_LABEL[action];
   return physicalLabel(SAVE.controls.bind[action] || action);
 }
-function usePrompt() { return '[' + controlLabel('KeyE') + ']'; }
 function promptText(s) {
   if (!s || typeof s !== 'string') return s;
   const action = { Alt:'AltLeft', Shift:'ShiftLeft', Ctrl:'ControlLeft', Tab:'Tab', Space:'Space', Esc:'Escape', Enter:'Enter',
@@ -366,7 +365,6 @@ function menuPad(key) {
   el.focus(); el.scrollIntoView({block:'nearest'});
 }
 
-function statusHud() {} // gone: updateHUD (10-hud) still calls it
 /* Local clearance. Terrain uses the same contact radii as pushOut. The extra
    passenger checks only run on seat changes, never once per enemy. */
 function terrainRoom(x, y, r, except, rover = false) {

@@ -45,7 +45,6 @@ input.onHide = () => { if (G.state === 'play' && (document.hidden || !G.arcade?.
 addEventListener('mousemove', e => { mouse.sx = e.clientX; mouse.sy = e.clientY; mouse.moved = true; });
 installControls();
 cv.addEventListener('contextmenu', e => e.preventDefault());
-$('tut').addEventListener('click', e => { if (e.target.id === 'tutSkip') { endTutorial(true); e.stopPropagation(); } });
 /* wheel: one swap per scroll gesture. A trackpad swipe (and its momentum) sends dozens of small events, so add them up
    to a notch's worth, swap once, then ignore the wheel until it has been still for 200 ms. */
 const WHEEL = { acc: 0, last: 0, locked: false };

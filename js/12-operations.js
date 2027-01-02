@@ -79,7 +79,7 @@ const Arcade = (() => {
     G.aliens.length=G.patrols.length=0;
     w.terminals.length=w.nests.length=w.samples.length=w.pois.length=w.sites.length=0;
     for(const k of ['post','tower','blackbox','clutch','roost','optional','radar']) delete w[k];
-    G.hz=null; G.storyQ=[]; G.intro=null; G.phase='exfil';
+    G.hz=null; G.intro=null; G.phase='exfil';
     G.lives=G.maxLives=duo?2:1;
     Object.assign(p,{x:e.x,y:e.y,dropT:0,inv:1.5});
     w.start={x:e.x,y:e.y};

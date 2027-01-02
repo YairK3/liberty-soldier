@@ -78,7 +78,7 @@ function navMain(w, p, c) {
   }
   if (w.main === 'demo') return G.charge ? G.charge.armed ? null : navStep('charge', 'sunder', [G.charge]) : navStep('heart', 'heart', [w.heart]);
   if (w.main === 'erad') return navStep('camp', 'camp', [w.camp]);
-  if (w.main === 'boss') {
+  if (w.main === 'boss' && w.colo) {
     const B = (G.colossi || []).find(q => !q.dead); if (!B) return navStep('colo', w.colo.kind, [w.colo]);
     if (!B.awake) return navStep('colo', B.kind, [B.lair || w.colo]);
     if (coloSurfaced(B)) return navStep('colo', B.kind, [B.kind === 'worm' ? { x: B.head.x, y: B.head.gy } : B]);
@@ -203,11 +203,6 @@ function drawMarkers() {
   ctx.restore();
 }
 if (typeof matchMedia === 'function') MRK.rmq = matchMedia('(prefers-reduced-motion: reduce)');
-function navPlate(x, y, w, h, col, a) { // the shared chip: obsidian, a hairline, the kind's colour down the left
-  ctx.fillStyle = 'rgba(10,14,20,' + (a || 0.84) + ')'; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1);
-  if (col) { ctx.fillStyle = col; ctx.fillRect(x, y, 2, h); }
-}
 function navDraw(t, k) {
   const R = t.R, x = t.px + t.ox, y = t.py + t.oy, edge = t.mode === 1, big = edge && t.col === NAV_GO; ctx.globalAlpha = t.a;
   navArrow(x, y, t.aim, R, (big ? 10 : 5.5) * k, t.col); navArt(t.icon, t.col, R, big, x, y);
@@ -232,7 +227,6 @@ function wPrompt(x, y, rank = 3, code = 'KeyE') {
   if (V25.on && PL25.shade || WL.n >= 20) return;
   const q = WL.q[WL.n] || (WL.q[WL.n] = {}); WL.n++; q.x = x; q.y = y; q.rank = rank; q.code = code;
 }
-function wlNear(x, y, r) { return WL.on && Math.abs(WL.x - x) < r && Math.abs(WL.y - y) < r; }
 function drawWorldLabels(dt, k) {
   const p = G.player, busy = p.mech || p.car || p.emp || carrying(); let best = null, bd = 0; WL.on = false;
   for (let i = 0; i < WL.n; i++) { const q = WL.q[i], d = Math.hypot(q.x - p.x, q.y - p.y);

@@ -30,7 +30,7 @@ BOSS_ON.worm.phase = (B, n) => { // breaks off, goes under, calls a few of the b
   if (G.tut || G.range || !G.player || G.state !== 'play') return;
   const p = G.player, a = Math.atan2(p.y - B.ey, p.x - B.ex) + (Math.random() < 0.5 ? 1 : -1) * 1.2, w = G.world;
   startBreach(clamp(p.x + Math.cos(a) * 430, 120, w.W - 120), clamp(p.y + Math.sin(a) * 430, 120, w.H - 120), n === 2 ? 8 : 9);
-  const e = G.breachEv[G.breachEv.length - 1]; if (e && e.th !== undefined) { e.th = n === 2 ? 'swarm' : 'pack'; G.breachName = n === 2 ? 'SWARM BREACH' : 'PACK BREACH'; }
+  const e = G.breachEv[G.breachEv.length - 1]; if (e && e.th !== undefined) { e.th = n === 2 ? 'swarm' : 'pack'; }
 };
 BOSS_ON.worm.stagger = B => { // thrown out of the ground, it topples along the lane and lies there, open from end to end
   if (!coloSurfaced(B)) { B.ex = clamp(B.x, 90, G.world.W - 90); B.ey = clamp(B.y, 90, G.world.H - 90); wormBreak(B, 60); }

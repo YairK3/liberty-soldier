@@ -86,7 +86,7 @@ for (const view of ['25d', 'top']) {
   for (const [mission, name, fn] of PROMPTS) {
     if (only && !only.includes(name)) continue;
     if (!await go(mission)) { bad.push(view + ' ' + name + ': no such mission'); continue; }
-    const r = await page.evaluate(async src => { try { (0, eval)('(' + src + ')')(); } catch (e) { return { err: e.message }; } settle(90); await shots(4); settle(4); await shots(6); return { txt: WL.near.map(q => q.txt), use: WL.near.some(q => q.txt.includes('[')) }; }, fn.toString());
+    const r = await page.evaluate(async src => { try { (0, eval)('(' + src + ')')(); } catch (e) { return { err: e.message }; } settle(90); await shots(4); settle(4); await shots(6); return { use: WL.on }; }, fn.toString());
     if (out) await writeFile(out + '/' + view + '-prompt-' + name + '.jpg', await page.screenshot({ type: 'jpeg', quality: 80 }));
     console.log(view, 'prompt', name, r.use ? 'ok' : 'MISSING ' + JSON.stringify(r)); if (!r.use) bad.push(view + ' prompt ' + name);
   }

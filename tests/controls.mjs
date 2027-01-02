@@ -31,7 +31,7 @@ try {
     sanitizeSave({controls:{hud:Infinity,map:-1}}).controls.map===100));
   await page.reload(); await page.waitForFunction(()=>!$('loading'));
   assert.ok(await run(()=>SAVE.controls.bind.KeyE==='KeyU' && SAVE.controls.focus && SAVE.controls.map===115 &&
-    usePrompt()==='[U]' && promptText('<kbd>WASD</kbd> <kbd>Space</kbd> <b>V</b>')==='<kbd>I J K L</kbd> <kbd>H</kbd> <b>RMB</b>'));
+    controlLabel('KeyE')==='U' && promptText('<kbd>WASD</kbd> <kbd>Space</kbd> <b>V</b>')==='<kbd>I J K L</kbd> <kbd>H</kbd> <b>RMB</b>'));
   await page.click('#howBtn');
   for (let i=0;i<3;i++) await page.click('#guideNext');
   assert.ok(await run(()=>$('guide').textContent.includes('I J K L') && $('guide').textContent.includes('U Enter/exit')));

@@ -90,7 +90,6 @@ function attKill() {
 }
 
 /* ---------- HUD: equipped glyphs after the weapon silhouette ---------- */
-function attHudTag() { const ids = attHeld(); return ids && ids.length ? '<span class="att-tag">' + ids.map(id => attSvg(id)).join('') + '</span>' : ''; }
 
 /* ---------- briefing: customise panel under the primary preview (Loadout tab) ---------- */
 function attRows(b, m) {

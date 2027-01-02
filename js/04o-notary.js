@@ -20,7 +20,7 @@ function ntRoute() { // the place the soldier is probably heading for: the neare
   const w = G.world, p = G.player; let bd = 1e12; const o = NT.goal || (NT.goal = { x: 0, y: 0, on: false }); o.on = false;
   const add = (x, y) => { const d = d2(x, y, p.x, p.y); if (d > 120 * 120 && d < bd) { bd = d; o.x = x; o.y = y; o.on = true; } };
   if (G.phase === 'exfil') { add(w.extract.x, w.extract.y); return o; }
-  for (const q of objPoints()) if (q[4] === 2 && q[5] !== 'ping') add(q[0], q[1]);
+  for (const q of objPoints()) if (q[4] >= 2 && q[5] !== 'ping') add(q[0], q[1]);
   for (const t of w.terminals) if (!t.done) add(t.x, t.y);
   if (!o.on) for (const n of w.nests) if (!n.dead) add(n.x, n.y);
   return o;

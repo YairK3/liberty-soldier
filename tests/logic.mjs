@@ -712,8 +712,6 @@ try {
       // firing ends a sprint
       keys.ShiftLeft = true; keys.KeyD = true; mouse.down = true; mouse.consumed = false; p.stam = 1; p.reloadT = 0; G.menu.open = false; G.menu.ready = null;
       updatePlayer(0.016); o.sprintWhileFiring = p.sprint; keys.ShiftLeft = false; keys.KeyD = false; mouse.down = false;
-      // story lines wait on the game clock
-      G.storyQ = []; storyLine('X'); o.queued = G.storyQ.length === 1 && G.storyQ[0].at > G.time;
       SAVE.difficulty = 1; startMission(1);
       return o;
     });
@@ -723,7 +721,6 @@ try {
     check(r.aggroWhileDead, 'hunting bugs keep hunting through a death');
     check(r.plate === 4 && r.side < 4, 'turret targeting sees the Shield Skitter plate (front ' + r.plate + ', side ' + r.side + ')');
     check(!r.sprintWhileFiring, 'pulling the trigger ends a sprint');
-    check(r.queued, 'story lines are queued on the game clock');
   }
 
   console.log('NaN sweep');
@@ -1408,7 +1405,6 @@ try {
       const b = spawnAlien('skitter', p.x + 300, p.y, false); damageAlien(b, 1e6, 1, 0, true);
       o.kill = SAVE.wpn.rifle.k === k0 + 1;
       const nb = fireBullet(0, 0, 0, 1, 1, 2, 1); o.poolReset = nb.att === false; nb.on = false;
-      o.hud = /att-tag/.test(attHudTag());
       // the attachment editor: Weaponry (10e-weaponry.js), primary tab, CUSTOMIZE; it redraws #attPanel after every fit, so look it up each time
       G.state = 'menu'; showStart(); WPY.sel.primary = 'rifle'; WPY.view = 'stats'; TERM.go('weaponry', 'primary', null, true);
       document.getElementById('wpyCust').click();
@@ -1427,7 +1423,7 @@ try {
     check(r.levels && r.locked && r.noSet, 'weapon levels follow kills; locked or misplaced attachments are never fitted');
     check(r.drum && r.quick && r.hush && r.brake && r.scope && r.grip && r.pure && r.all, 'every attachment changes the numbers with a trade-off and the base weapon is untouched');
     check(r.fitted && r.night && r.day && r.side, 'a mission fits the attachments: magazine, laser, flashlight and night sight (primary only)');
-    check(r.kill && r.poolReset && r.hud, 'only primary bullet kills level the weapon; pooled bullets reset the flag; the HUD shows the glyphs');
+    check(r.kill && r.poolReset, 'only primary bullet kills level the weapon; pooled bullets reset the flag');
     check(r.panel && r.click && r.commit && r.clear && r.lockClick && r.lockFit, 'the Weaponry customise panel lists every slot and stat and fits (into the active config), clears and refuses attachments');
   }
 

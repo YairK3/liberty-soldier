@@ -76,7 +76,6 @@ function burst(x, y, n, color, speed, life, size, lifted) { // lifted: y already
 }
 
 /* ---------- messages ---------- */
-const BARKS = {}; function bark() {} // gone: kept until nothing calls them
 /* msg(text, color, kind): 10h-alerts.js */
 
 /* ---------- player ---------- */
@@ -218,7 +217,7 @@ function killPlayer() {
   const p = G.player;
   if (G.range || G.tut) {
     p.hp = 100; p.inv = 2; injClear(p);
-    if (G.range) rangeEnd(false, 'Out of health. Reset the drill to try again.');
+    if (G.range) rangeEnd(false, 'You died');
     return;
   }
   if (p.dead) return;
@@ -238,16 +237,15 @@ function killPlayer() {
   decal(p.x, p.y, 26, 'rgba(120,10,10,.55)', 1);
   G.menu.open = false; G.menu.ready = null; G.menu.input = '';
   COMBAT.dropGear(p);
-  if (G.departed) { p.respawnT = 999; msg('No reinforcements left', '#ff6b5a', 'danger'); G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Killed after the destroyer left orbit'; }
+  if (G.departed) { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Killed after the destroyer left orbit'; }
   else if (G.lives > 0) { G.lives--; p.respawnT = hasModule('hellpod', 3) ? 2 : 4; }
-  else { p.respawnT = 999; msg('No reinforcements left', '#ff6b5a', 'danger'); G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Out of reinforcements'; }
+  else { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Out of reinforcements'; }
 }
 function respawn() {
   const p = G.player;
   const { x, y } = COMBAT.landing(p);
   COMBAT.resetLife(p);
   injClear(p); p.x = x; p.y = y; p.vx = p.vy = 0; p.hp = 100; p.dead = false; p.ragT = p.diveT = p.proneT = p.jumpT = p.healT = 0; p.z = 0; p.rag25 = false; p.jz = null; p.stam = 1; p.dropT = 2.8; p.inv = 0; p.reinforce = true; // blue beam first, then the pod (steerable with WASD)
-  msg('Steer the pod', '#8fdcff', 'info');
   p.weapons[0] = makeWeapon(primaryId()); p.weapons[2] = makeWeapon(sidearmId()); p.cur = 0; p.lastMain = 0; p.burstN = 0; p.reloadT = 0;
   p.stims = Math.max(p.stims, 2); p.nades = Math.max(p.nades, 2);
   if (hasBooster('packed')) { p.weapons[0].mags = p.weapons[0].def.maxMags; p.stims = Math.max(p.stims, maxStims()); p.nades = Math.max(p.nades, maxNades()); }

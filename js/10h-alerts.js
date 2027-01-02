@@ -15,12 +15,9 @@ function msg(text, color, kind) {
   if (!(kind in ALERT_RANK)) kind = 'info';
   const L = G.msgs = G.msgs || [], cur = L[0], rank = ALERT_RANK[kind], life = ALERT_LIFE[kind]; text = String(text);
   if (cur && cur.text !== text && cur.rank > rank && cur.age < 1.2) return; // the more important line keeps its moment
-  let dir = null;
-  if (text === G.breachName) { const b = [G.breachEv, G.machDrops, G.codaRifts].map(q => q && q[q.length - 1]).find(Boolean); if (b) dir = alertDir(b.x, b.y); text = isMach() ? 'Enemy drop' : 'Breach'; kind = 'danger'; }
-  L.length = 0; L.push({ text, kind, rank, t: life, age: 0, dir });
+  L.length = 0; L.push({ text, kind, rank, t: life, age: 0 });
 }
 function expireMessages(dt) { const m = G.msgs && G.msgs[0]; if (m) { m.age += dt; if ((m.t -= dt) <= 0) G.msgs.shift(); } }
-const alertDir = (x, y) => Math.atan2((y - G.player.y) * (V25.on ? V25.KY : 1), x - G.player.x);
 
 /* ---------- the running emergency: { k (colour), ic, t (words), n (number), f (bar 0..1) } ---------- */
 function alertStrip() {
@@ -35,22 +32,21 @@ function alertStrip() {
     if (left <= 0 && left > -5) return { k: 'danger', ic: 'clock', t: 'Last life, no stratagems', n: '', f: 0 };
     if (left > 0 && (left <= 60 || left <= 300 && left > 294)) return { k: left <= 60 ? 'danger' : 'warn', ic: 'clock', t: 'Destroyer leaves', n: fmtTime(Math.ceil(left)), f: left <= 60 ? left / 60 : 0 };
   }
+  if (h && h.k === 'ion' && h.on > 0) return { k: 'warn', ic: 'hazard', t: 'Storm: no stratagems', n: Math.ceil(h.on), f: h.on / 15 };
   if (rain && rain.on > 0) return { k: 'ok', ic: 'hazard', t: 'Stay under cover', n: Math.ceil(rain.on), f: rain.on / 22 };
   if (rain && rain.t <= 8) return { k: 'warn', ic: 'hazard', t: 'Acid rain: find cover', n: Math.ceil(rain.t), f: rain.t / 8 };
   return null;
 }
 const AL_IC = {
   clock: '<svg viewBox="0 0 48 48"><path fill-rule="evenodd" d="M24 4a20 20 0 1 1 0 40 20 20 0 0 1 0-40zm0 5.5a14.5 14.5 0 1 0 0 29 14.5 14.5 0 0 0 0-29z"/><path class="h" d="M22 14h4v9l7 5-2.4 3.3L22 25z"/></svg>',
-  arrow: '<svg viewBox="0 0 48 48"><path d="M44 24L14 40l6-16-6-16z"/></svg>',
 };
 function drawSlot() {
   const s = AL.strip = alertStrip(), m = G.msgs && G.msgs[0], el = $('msg'), v = AL.sv;
-  const note = m && (!s || s.k === 'ex' || s.k === 'go') ? m : null, k = s ? 'st ' + s.k : note ? 'nt ' + note.kind : '', ic = s ? s.ic : note && note.dir != null ? 'arrow' : note && note.kind === 'danger' ? 'hazard' : '';
+  const note = m && (!s || s.k === 'ex' || s.k === 'go') ? m : null, k = s ? 'st ' + s.k : note ? 'nt ' + note.kind : '', ic = s ? s.ic : note && note.kind === 'danger' ? 'hazard' : '';
   const id = k + ic + (s ? '' : note ? note.text : '');
   if (id !== AL.id) { // a new line: built once, then only what changes is touched
     AL.id = id; AL.sv = {}; el.className = k;
     el.innerHTML = id ? (ic ? '<i>' + (AL_IC[ic] || objIcon(ic)) + '</i>' : '') + '<b></b><em></em>' + (s ? '<q><u></u></q>' : '') : '';
-    if (ic === 'arrow') el.firstChild.style.transform = 'rotate(' + Math.round(note.dir * 57.3) + 'deg)';
     AL.b = el.querySelector('b'); AL.em = el.querySelector('em'); AL.u = el.querySelector('u');
     if (id) return drawSlot();
   }
@@ -72,8 +68,8 @@ function alertClassic(w) { // the mains without a module of their own (06b, 06c,
     return i ? { text: i.unlocked ? 'HOLD THE UPLINK' : 'OPEN THE UPLINK', cnt: i.unlocked ? pc(i.progress) : '', icon: 'uplink' } : half ? { text: 'RETURN TO THE UPLINK', cnt: pc(half.progress), icon: 'uplink' } : { text: 'GO TO AN UPLINK', cnt: doneCount() + '/3', icon: 'uplink' };
   }
   if (w.main === 'cells') { const g = w.gen, c = carrying(); return g.active ? { text: g.inside ? 'HOLD THE RELAY' : 'RETURN TO THE RELAY', cnt: pc(g.spin), icon: 'relay' } : { text: c && c !== w.blackbox && !c.shell ? 'CARRY CORE TO RELAY' : 'FETCH A CORE', cnt: g.cells + '/3', icon: 'relay' }; }
-  if (w.main === 'alpha') return { text: G.alphaSeen ? 'KILL THE CANTOR' : 'FIND THE CANTOR', cnt: '', icon: 'cantor' };
-  if (w.main === 'boss') return { text: 'KILL THE ' + bossName(w).toUpperCase(), cnt: '', icon: coloIconKey() };
+  if (w.main === 'alpha') return { text: G.alphaSeen ? 'KILL THE BOSS' : 'FIND THE BOSS', cnt: '', icon: 'cantor' };
+  if (w.main === 'boss') return { text: bossOrder(), cnt: '', icon: coloIconKey() };
   if (w.main === 'evac') { const E = w.evac; return { text: !E.open ? 'OPEN THE SHELTER' : E.hot ? 'CLEAR THE DOOR' : E.waiting ? 'RETURN TO THE DOOR' : 'GUARD THE COLONISTS', cnt: E.open ? E.saved + '/' + E.need : '', icon: 'evac' }; }
   if (w.main === 'demo') { const C = G.charge; return { text: C ? C.armed ? 'GET CLEAR' : 'ARM THE CHARGE' : alertNear(w.heart, 600) ? 'CALL IN THE CHARGE' : 'GO TO THE HEART', cnt: C && C.armed ? Math.ceil(Math.max(0, C.t)) + ' s' : '', icon: 'heart' }; }
   if (w.main === 'erad') { const C = w.camp; return { text: C.st === 'idle' ? 'GO TO THE CAMP' : 'HOLD THE CAMP', cnt: C.st === 'idle' ? '' : C.kills + '/' + C.need, icon: 'camp' }; }
@@ -145,7 +141,4 @@ function alertsHud(dt) {
 }
 function alertsReset() { AL.id = AL.row = null; AL.cnt = null; AL.t = 0; } // from HUD.invalidate: key names or the HUD size changed
 
-/* no longer shown; kept while other files still call them */
-function moment() {}
-function streakHud() {}
 $('msg').setAttribute('aria-live', 'polite');

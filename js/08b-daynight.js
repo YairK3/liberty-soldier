@@ -230,7 +230,6 @@ function envChips(w) {
     (W ? '<span class="chip hz" style="--hz:' + W.col + '" data-tip="' + W.desc + '">' + W.icon + ' ' + W.name.toUpperCase() + '</span>' : '');
 }
 function envTag(w) { if (!w || w.hour == null) return ''; const W = WEATHER[w.weather]; return ' · ' + TOD[w.tod].icon + ' ' + TOD[w.tod].name + (W ? ' · <b style="color:' + W.col + '">' + W.icon + ' ' + W.name + '</b>' : ''); }
-function envIconKey() { const t = todAt(envHour()); return t === 'night' ? 'moon' : t === 'day' ? 'sun' : 'dusk'; }
 /* icons (installed once, after 10-hud has defined ICON / OBJ_ICON) */
 function envIcons() {
   if (typeof ICON === 'undefined' || ICON.flare) return;

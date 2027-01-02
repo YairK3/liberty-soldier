@@ -85,7 +85,6 @@ function genObjectives(w, level) {
   genColossus(w, level, clear); // 04i: an optional giant from mission 6 (own RNG)
 }
 
-function storyLine(t) { if (t) (G.storyQ = G.storyQ || []).push({ t, at: (G.time || 0) + 1.8 }); } // shown by updateMission on the game clock
 
 /* runtime setup, called at the end of startMission */
 function objStart() {
@@ -303,9 +302,9 @@ function mainCards(card, pips) {
   }
   if (w.main === 'alpha') {
     const a = G.alpha;
-    if (w.alphaDead) return card('o ok', 'KILL THE CANTOR', '');
-    if (!G.alphaSeen || G.alphaLost || !a) return card('o', 'FIND THE CANTOR', '');
-    return card('o', a.boss.chant > 0 ? 'SHOOT ITS THROAT' : 'KILL THE CANTOR', '', '', a.hp / a.max);
+    if (w.alphaDead) return card('o ok', 'KILL THE BOSS', '');
+    if (!G.alphaSeen || G.alphaLost || !a) return card('o', 'FIND THE BOSS', '');
+    return card('o', a.boss.chant > 0 ? 'SHOOT ITS THROAT' : 'KILL THE BOSS', '', '', a.hp / a.max);
   }
   if (w.main === 'boss') return bossCard(card);
   const T = w.terminals, done = doneCount(), t = T.find(o => o.inside && !o.done) || T.find(o => !o.done && o.progress > 0);

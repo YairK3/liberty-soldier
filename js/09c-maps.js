@@ -97,7 +97,6 @@ function mapBake() {
 function mapReady() { if (MAPS.w !== G.world || MAPS.h !== G.world.h25) mapBake(); }
 
 /* ---------- glyphs ---------- */
-function miniDiamond(g, x, y, r) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); }
 /* objective icons in the map's colours, drawn from the same art as the objective row; null until the picture has decoded */
 function mapIcon(key, col) {
   const src = OBJ_ICON[key] || ICON[key] || OBJ_ICON.order, id = (src === OBJ_ICON.order ? 'order' : key) + col; let q = MAPS.icons[id];

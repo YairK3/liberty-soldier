@@ -7,7 +7,7 @@ const HUD = (() => {
     cache[key] = val;
     const el = $(id);
     if (prop === 'text') el.textContent = val;
-    else if (prop === 'html') el.innerHTML = /^(wAlt|wPack|tut|term|callHint|magPips|nadeTxt|stimTxt|wState)$/.test(id) ? promptText(val) : val;
+    else if (prop === 'html') el.innerHTML = /^(wPack|tut|term|magPips|nadeTxt|stimTxt)$/.test(id) ? promptText(val) : val;
     else if (prop === 'width') el.style.width = val;
     else if (prop === 'cls') el.className = val;
   }
@@ -107,7 +107,6 @@ const objIcon = k => '<svg viewBox="0 0 48 48">' + (OBJ_ICON[k] || OBJ_ICON.orde
 /* which glyph a HUD objective card shows, from its colour class and title */
 function ocIcon(cls, text) {
   if (/\bhz\b/.test(cls)) return 'hazard';
-  if (/\benv\b/.test(cls)) return envIconKey(); // 08b-daynight
   if (/\bpoi\b/.test(cls)) return poiIconKey(text); // 06d
   if (/\bcolo\b/.test(cls)) return coloIconKey(); // 04i
   { const q = mxIcon(cls, text); if (q) return q; } // 06f

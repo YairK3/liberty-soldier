@@ -5,7 +5,7 @@ function startMission(level) {
   clearKeys();
   G.level = level;
   AU.resetField();
-  G.hitBy = G.bark = null; G.barkCD = 0;
+  G.hitBy = null;
   for (const k in G.stat) G.stat[k] = 0;
   G.world = genWorld(level);
   const w = G.world; G.faction = w.faction || 'bugs';
@@ -15,7 +15,7 @@ function startMission(level) {
   G.booms.length = 0; G.nades.length = 0; G.jets.length = 0; G.breaches.length = 0;
   G.smokes.length = 0; // smoke grenade clouds
   G.lobs.length = 0; G.puddles.length = 0; G.patrols.length = 0; G.breachEv.length = 0; G.sampleDrops.length = 0;
-  stealthReset(); STL.detector = STL.td = null; STL.lostT = -99;
+  stealthReset(); STL.detector = STL.td = null;
   G.detected = G.quietOptional = false;
   G.quietObjectives = G.takedowns = G.interruptions = G.stealthXP = 0;
   G.noise = 0; G.blastSrc = null; G.boomSnd = null; G.flash = G.shake = G.ca = 0; for (const l of LIGHTS) l.life = 0; D25.CR.length = D25.DEB.length = 0; if (G.hitMark) G.hitMark.t = 0; for (const h of HITDIR) h.t = 0; G.orderDone = null; // nothing from the last mission may leak into this one
@@ -43,7 +43,7 @@ function startMission(level) {
   opApplyMods(); // 06e: operation-wide modifiers
   { const h = document.getElementById('hud'); if (h) h.classList.toggle('noMap', G.mods.includes('blackout')); }
   G.shots = 0; G.hits = 0; G.stratUsed = 0;
-  statStart(); G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.breachName = null; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
+  statStart(); G.kills = 0; G.deaths = 0; G.ffDeaths = 0; G.lastHit = G.lastCause = G.failWhy = null; G.medal = ''; G.stop = 0; G.lives = G.maxLives = G.diff.lives + (hasBooster('budget') ? 2 : 0); G.time = 0;
   G.clock = 0; G.departed = false; G.warned = 0; G.reinfT = 0; G.ord = 0; ensureOrder(); // mission timer: the destroyer leaves orbit at MISSION_LIMIT
   G.hz = w.hazard ? { k: w.hazard, t: w.hazard === 'meteor' ? 20 : rand(45, 70), on: 0, quake: 0 } : null;
   envStart(); // day/night and weather (08b-daynight)
@@ -51,7 +51,7 @@ function startMission(level) {
   G.phase = 'obj'; G.extractT = -1; G.shuttle = null; G.overT = -1; G.result = null;
   G.cd = {}; CM.open = false; CM.ready = null; CM.input = ''; G.tut = null;
   G.maxAliens = Math.round((50 + lvlScale(level) * 7) * G.diff.cap);
-  G.msgs = []; G.msgDirty = true; G.storyQ = []; G.breachBanner = 0; G.calls = { used: 0, ready: 0, caller: null };
+  G.msgs = []; G.msgDirty = true; G.calls = { used: 0, ready: 0, caller: null };
   // the bugs placed now fill at most 60% of the cap: the rest is room for nest spawns (objective waves may pass the cap)
   const idleCap = Math.round(G.maxAliens * 0.6) - (G.world.roost ? 4 : 0) - (typeof outGuardRoom === 'function' ? outGuardRoom(G.world) : 0) - (G.arcade ? 0 : mxRoom(G.world)), room = () => G.aliens.length < idleCap;
   // nest guards first, so every nest keeps its guard
@@ -203,7 +203,6 @@ function checkObjectives() {
     AU.play('done');
   }
 }
-function codeStr(c) { return c.split('').map(k => ARW[k]).join(''); }
 
 function recoverSampleDrops(p) {
   for (let i = G.sampleDrops.length - 1; i >= 0; i--) { const sd = G.sampleDrops[i]; if (d2(p.x, p.y, sd.x, sd.y) < 28 * 28) { G.carried.c += sd.c; G.carried.r += sd.r; G.sampleDrops.splice(i, 1); AU.play('samplepick'); } }

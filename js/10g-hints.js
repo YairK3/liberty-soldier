@@ -2,9 +2,6 @@
    A small card beside a menu item on the first visit (COACH below), only for new players; SAVE.hints = { on, vet, seen }.
    There are no tips during a mission: the training (06f-training.js) is the only teaching. */
 function hintSeen(id) { SAVE.hints.seen[id] = 1; }
-function hintTick() {} // stubs: updateHUD (10-hud) and the Systems screen (10f-bridge) still call these
-function hintRowsHtml() { return ''; }
-function hintBind() {}
 
 /* ---------- first-visit pointers in the ship's terminals ----------
    { id, tab (old briefing tab id, G.briefTab), when(), at: selector, side: where the card goes, text(), go: [label, tab] }

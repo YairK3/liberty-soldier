@@ -188,20 +188,19 @@ function trainHud() {
 function trainMarks() {
   const t = G.tut; if (!t || G.player.dropT > 0) return !!t;
   const s = TUT_STEPS[t.i]; if (s.id === 'map') return false;
-  const at = (q, up) => tutArrow(w2sx(q.x), w2sy(q.y, groundZ(q.x, q.y)) - up * SCALE + (SAVE.acc.shake < 1 ? 0 : Math.sin(G.t * 5) * 3), q === t.crate && tutDist(q) > 70 ? navDist(tutDist(q)) : '');
+  const at = (q, up) => tutArrow(w2sx(q.x), w2sy(q.y, groundZ(q.x, q.y)) - up * SCALE + (SAVE.acc.shake < 1 ? 0 : Math.sin(G.t * 5) * 3), q === t.crate && tutDist(q) > 70 ? navDist(tutDist(q)) : '', q);
   if (s.id === 'patch') { if (t.crate && !t.crate.open && t.got[0]) at(t.crate, 60); return true; }
   if (t.mark) { if (t.hole ? !t.hole.dead : tutLeft(t) && !t.sent) at(t.mark, t.hole ? 50 : 84); return true; }
   let a = null; for (const q of t.targets || []) if (q.hp > 0 && (!a || tutDist(q) < tutDist(a))) a = q;
   if (a) at(a, (a.r + 14) * (V25.on ? 1.35 : 1) + 8);
   return true;
 }
-function tutArrow(x, y, txt) { // a chevron over the target, or at the edge of the view pointing toward it
-  const L = 60, T = 150, B = VH - 170; let a = Math.PI / 2, edge = false;
-  if (x < L || x > VW - L || y < T || y > B) { const cx = clamp(x, L, VW - L), cy = clamp(y, T, B); a = Math.atan2(y - cy, x - cx); x = cx; y = cy; edge = true; }
-  ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round';
-  if (txt) { ctx.font = '700 15px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,10,14,.85)'; ctx.fillStyle = '#fff'; const ty = edge ? 30 : -14; ctx.strokeText(txt, 0, ty); ctx.fillText(txt, 0, ty); }
-  ctx.rotate(a);
-  ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -12); ctx.lineTo(-3, 0); ctx.lineTo(-8, 12); ctx.closePath();
+function tutArrow(x, y, txt, q) { // out of view: a chevron at the edge, pointing toward it. In view: a soft pool of light under it
+  const L = 60, T = 150, B = VH - 170; if (x >= L && x <= VW - L && y >= T && y <= B) return groundGlow(q.x, q.y, 50, '255,210,60', 0.16, true);
+  const cx = clamp(x, L, VW - L), cy = clamp(y, T, B), a = Math.atan2(y - cy, x - cx);
+  ctx.save(); ctx.translate(cx, cy); ctx.lineJoin = 'round';
+  if (txt) { ctx.font = '700 15px "Barlow Condensed",sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,10,14,.85)'; ctx.fillStyle = '#fff'; ctx.strokeText(txt, 0, 30); ctx.fillText(txt, 0, 30); }
+  ctx.rotate(a); ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -12); ctx.lineTo(-3, 0); ctx.lineTo(-8, 12); ctx.closePath();
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,10,14,.85)'; ctx.stroke(); ctx.fillStyle = '#ffd23c'; ctx.fill();
   ctx.restore();
 }

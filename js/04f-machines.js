@@ -40,7 +40,6 @@ const LEVY_R = 58; // blast of a Levy rocket
 const MACH_TYPES = ['bailiff', 'shear', 'assessor', 'levy', 'lien'];
 const BOLT_COL = '#ff4a3a', HBOLT_COL = '#ff7a2a';
 const isBolt = b => b.color === BOLT_COL || b.color === HBOLT_COL;
-Object.assign(BARKS, { killsM: ['Scrap!', 'Account closed!', 'Paid in full!', 'Next invoice!'], fab: ['Fabricator down!', 'Factory\'s closed!', 'No more units from that one!'] });
 
 /* unit mix on machine maps (normalised weights, like alienType) */
 function machType() {
@@ -258,8 +257,7 @@ function machDrop(x, y, n, th0) {
   const th = th0 || G.level >= 3 && !G.tut && Math.random() < 0.6 ? th0 || ['squad', 'heavy', 'artillery', 'blades'][(Math.random() * 4) | 0] : null;
   const mul = th === 'blades' ? 1.3 : th === 'heavy' ? 0.55 : 1, a = Math.random() * TAU;
   G.machDrops.push({ x, y, t: 0, n: Math.max(4, Math.round(n * 0.65 * mul)), spawned: 0, next: 0, th, dx: Math.cos(a), dy: Math.sin(a), end: 0, hp: SHIP_HP * (G.diff && G.diff.hp || 1), maxHp: SHIP_HP * (G.diff && G.diff.hp || 1), flash: 0, down: 0 });
-  G.breachName = th ? { squad: 'SQUAD DROP', heavy: 'HEAVY DROP', artillery: 'ARTILLERY DROP', blades: 'SHEAR DROP' }[th] : 'TITHE DROP';
-  AU.play('dropalarm'); AU.play('dropship', 0, x, y); G.breachBanner = 2.5;
+  AU.play('dropalarm'); AU.play('dropship', 0, x, y);
 }
 function machDropType(d) {
   const k = d.spawned, L = G.level;
