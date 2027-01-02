@@ -1,17 +1,13 @@
-/* Extraction defense: the end screen (#screen.ops-end) and the wing pilot's bar. The dialogs (.ops-panel) are styled in dialogs.css. */
-#screen .panel.ops-end { width:auto; padding:0; border:0; background:none; box-shadow:none; }
-#screen .panel.ops-end::before, #screen .panel.ops-end::after { display:none; }
-#screen:has(> .ops-end) { background:rgba(6,8,11,.84); }
-.ops-result { display:flex; flex-direction:column; align-items:center; width:340px; text-align:center; font-family:var(--font-head); }
-.ops-result h2 { margin:0; font:700 44px/1 var(--font-head); letter-spacing:.08em; color:#fff; white-space:nowrap; }
-.ops-result h2.lost { color:var(--accent-danger); }
-.ops-result strong { margin-top:28px; font:700 72px/1 var(--font-mono); color:var(--accent-amber); }
-.ops-result p { margin:12px 0 40px; font:600 18px/1 var(--font-mono); color:var(--text-muted); }
-#screen .ops-result button { width:100%; height:60px; margin:0 0 10px; border:0; background:none; color:#cbd5e1; font:700 28px/1 var(--font-head); letter-spacing:.08em; cursor:pointer; transition:background var(--t-ease),color var(--t-ease); }
-#screen .ops-result button:hover { background:rgba(241,245,249,.1); color:#fff; }
-#screen .ops-result button:focus { outline:none; background:var(--accent-amber); color:#0b0e13; }
-.wing-bar { position:fixed; z-index:7; top:0; left:0; right:0; display:flex; align-items:center; justify-content:space-between; padding:16px 28px; font:700 22px/1 var(--font-head); letter-spacing:.06em; color:#fff; text-shadow:0 1px 4px #000; }
-.wing-bar button { height:40px; padding:0 20px; border:0; background:rgba(9,11,15,.8); color:#fff; font:inherit; font-size:17px; cursor:pointer; }
-.wing-bar button:is(:hover,:focus-visible) { outline:none; background:var(--accent-amber); color:#0b0e13; }
+/* The Operations menu and co-op lobby dialogs (.ops-panel) are styled in dialogs.css. */
+.wing-bar button {
+  font:700 16px/1.1 'Barlow Condensed', sans-serif; color:#e4ebf0;
+  text-transform:uppercase; letter-spacing:.06em; padding:9px 14px;
+  background:linear-gradient(#303840,#1a2026);border:1px solid #515f6b;cursor:pointer;
+}
+.wing-bar button:hover {border-color:var(--y);background:#3b3527;outline:none}
+.wing-bar {position:fixed;z-index:7;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:12px;
+  padding:10px 15px;border-left:4px solid #82e3ff;background:rgba(8,14,20,.91);font-size:18px;font-weight:600;letter-spacing:.04em}
+.wing-bar b {color:#82e3ff}.wing-bar span{flex:auto}.wing-bar button{flex:none}
+@media(max-width:720px){ .wing-bar{font-size:15px} }
 
 #profileConflict {position:fixed;z-index:999;bottom:6px;left:50%;transform:translateX(-50%);max-width:90vw;width:max-content;box-sizing:border-box;padding:8px 14px;color:#fff4bc;background:#311f0b;border:1px solid #f8ba45;font:600 16px/1.25 'Barlow Condensed',sans-serif;pointer-events:none}

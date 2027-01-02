@@ -111,12 +111,11 @@ const Arcade = (() => {
     if (score>high) {
       high=score; try { localStorage.setItem(recordKey(a.duo),String(score)); } catch { /* private mode: the score still shows */ }
     }
-    a.final={score,win,high,time}; G.state='over'; G.overT=-1;
-    input.active=false; clearKeys(); $('hud').classList.add('hidden');
+    a.final={score,win,high,time}; G.overT=-1; $('hud').classList.add('hidden');
+    resScreen({win,title:win?'PAD HELD':'PAD LOST',
+      nums:[{k:'SCORE',v:score,best:stored&&score>0&&score===high},{k:'TIME',v:time,fmt:fmtTime},{k:'KILLS',v:G.kills},{k:'DEATHS',v:G.deaths}],
+      btns:[{id:'padAgain',label:'RETRY',go:restart},{id:'padExit',label:'SHIP',go:exit}],esc:exit}); // 10g-results
     if (a.duo) Wing.publish();
-    showScreen('<div class="ops-result"><h2 class="'+(win?'':'lost')+'">'+(win?'EXTRACTED':'PAD LOST')+'</h2><strong>'+score+'</strong><p>BEST '+high+'</p>'+
-        '<button id="padAgain">RETRY</button><button id="padExit">LEAVE</button></div>','ops-end');
-    $('padAgain').onclick=restart; $('padExit').onclick=exit; $('padAgain').focus();
   }
   function restart() { launch(G.arcade.duo); }
   function exit() {
