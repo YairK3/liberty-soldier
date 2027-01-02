@@ -3,7 +3,7 @@
    an image is loading (or failed, or painted art is off), and the procedural drawing in 07-art / 06b / 06c / 06d runs instead.
    Rotating things (dish, battery gun, shells, shelter, lifter, mast dish, vault, wreck, colonists) use 32-angle (colonists 16) atlases
    lit from the top-left in screen space: the nearest cell is picked and only the remainder of the turn is applied. Live parts
-   (screens, blinking lamps, turbine, doors, labels, progress rings) are still drawn on top by code. */
+   (screens, blinking lamps, turbine, doors) are still drawn on top by code. */
 (window.PAINT_SETS = window.PAINT_SETS || []).push({ name: 'objectives', files: () => POBJ.files.map(n => 'obj/' + n) });
 const POBJ = {
   files: ['uplink', 'dish', 'pad', 'padglow', 'padterm', 'heron', 'heronglow', 'heronsh', 'heronramp', 'relay', 'relayglow', 'turbine', 'core', 'coreglow',
@@ -32,7 +32,6 @@ function pobSil(n) { // white silhouette of a whole image, for hit flashes
 }
 function pobFlash(n, x, y, w, h, a) { if (a <= 0) return; const s = pobSil(n); if (!s) return; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, a); pobImg(ctx, s, x, y, w, h); ctx.globalAlpha = ga; }
 function paintObj(n, x, y, w, h) { const im = pob(n); if (!im) return false; pobImg(ctx, im, x, y, w, h); return true; }
-function pobLabel(txt, x, y, col, f) { wLabel(txt, x, y, col, f); } // drawn over the lighting by 09c-markers; f = 0..1 adds a bar
 
 /* ---------- uplink terminal ---------- */
 function paintTerminal(t) {
@@ -40,7 +39,8 @@ function paintTerminal(t) {
   const x = t.x, y = t.y, P = 38;
   pobImg(ctx, pad, x, y, 112, 112);
   const scr = t.done ? '#50dc8c' : t.unlocked ? '#4fc3ff' : (Math.sin(G.t * 4) > 0 ? '#ffd23c' : '#7a6a20');
-  ctx.globalAlpha = 0.9; ctx.fillStyle = scr; ctx.fillRect(x - 19, y + 11, 16, 8); ctx.globalAlpha = 1;
+  const run = t.unlocked && !t.done; // the screen fills as the upload runs
+  ctx.globalAlpha = 0.9; if (run) { ctx.fillStyle = '#123246'; ctx.fillRect(x - 19, y + 11, 16, 8); } ctx.fillStyle = scr; ctx.fillRect(x - 19, y + 11, run ? 16 * t.progress : 16, 8); ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(0,0,0,.35)'; for (let k = 0; k < 4; k++) ctx.fillRect(x - 19, y + 11.5 + k * 2, 16, 0.6);
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x - 19, y + 11, 16, 1);
   const da = t.done ? 0.6 : t.unlocked ? G.t * 0.8 : 0.2;
@@ -49,10 +49,8 @@ function paintTerminal(t) {
   ctx.fillStyle = t.done ? '#5aff9a' : on ? '#ff3a2a' : '#5a1410';
   ctx.beginPath(); ctx.arc(x + P - 5, y - P + 10, 1.9, 0, TAU); ctx.arc(x - P + 10, y + P - 5, 1.9, 0, TAU); ctx.fill();
   if (on) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(x + P - 5.5, y - P + 9.5, 0.6, 0, TAU); ctx.arc(x - P + 9.5, y + P - 5.5, 0.6, 0, TAU); ctx.fill(); }
-  ctx.font = 'bold 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t.label, x - 10, y + 37); ctx.fillStyle = '#e8ecf1'; ctx.fillText(t.label, x - 11, y + 36);
   if (t.done) drawBeam(x + 12, y - 10, '120,255,170', 0.35);
-  else if (t.inside && !t.unlocked && !G.termPanel) pobLabel(usePrompt() + ' ACTIVATE UPLINK', x, y - P - 12, '#ffd23c');
+  else if (t.inside && !t.unlocked && !G.termPanel) wPrompt(x, y - P - 12, 5);
   return true;
 }
 /* ---------- extraction pad ---------- */
@@ -64,7 +62,6 @@ function paintExtractPad(e, on) {
   const tm = e.term; pobImg(ctx, tmi, tm.x, tm.y, 34, 30);
   ctx.fillStyle = on ? (Math.sin(G.t * 4) > 0 ? '#ffd23c' : '#9a7a20') : '#2a2a24'; ctx.fillRect(tm.x - 8, tm.y - 6, 16, 8);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (let k = 0; k < 3; k++) ctx.fillRect(tm.x - 8, tm.y - 5 + k * 2.5, 16, 0.5);
-  if (on && G.extractT < 0 && !G.shuttle && !G.arcade) pobLabel('CALL EXTRACTION HERE', tm.x, tm.y - 16, '#ffd23c');
   return true;
 }
 /* ---------- the Heron dropship (nose +x) ---------- */
@@ -92,7 +89,6 @@ function paintGenerator(g) {
   const core = pob('core');
   for (let k = 0; k < 3; k++) { const sx = g.x - 20 + k * 20, sy = g.y + 18;
     if (k < g.cells) { if (core) ctx.drawImage(core, sx - 5, sy - 6.5, 10, 13); else { ctx.fillStyle = '#5affc8'; ctx.fillRect(sx - 3, sy - 2, 6, 4); } } }
-  if (d2(G.player.x, G.player.y, g.x, g.y) < 260 * 260) pobLabel(g.done ? 'WARDEN RELAY ONLINE' : 'WARDEN RELAY ' + g.cells + '/3', g.x, g.y - 40, 'rgb(' + col + ')');
   return true;
 }
 function paintCell(x, y, s) { const im = pob('core'); if (!im) return false; ctx.drawImage(im, x - 10 * s, y - 13 * s, 20 * s, 26 * s); return true; }
@@ -116,7 +112,6 @@ function paintRoost(ro) {
   ctx.fillStyle = 'rgba(40,20,10,.75)';
   for (let k = 0; k < 6; k++) { const a = t * (0.8 + k * 0.07) + k * 1.05 + ro.ph, rr = 70 + (k % 3) * 22, x = cx + Math.cos(a) * rr, y = cy - 30 + Math.sin(a) * rr * 0.45, w = 5 + Math.abs(Math.sin(t * 14 + k)) * 3;
     ctx.beginPath(); ctx.moveTo(x - w, y - 2); ctx.quadraticCurveTo(x - w * 0.4, y - 3, x, y + 1); ctx.quadraticCurveTo(x + w * 0.4, y - 3, x + w, y - 2); ctx.quadraticCurveTo(x, y + 0.5, x - w, y - 2); ctx.fill(); }
-  if (d2(G.player.x, G.player.y, ro.x, ro.y) < 700 * 700) pobLabel('BELFRY', ro.x, ro.y - H - 32, '#ff8a5a', ro.hp < ro.max ? ro.hp / ro.max : undefined);
   return true;
 }
 function paintTower(t) {
@@ -125,7 +120,6 @@ function paintTower(t) {
   const pu = 0.6 + 0.4 * Math.sin(G.t * 3 + t.ph);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45 + 0.35 * pu; ctx.drawImage(lightSprite('255,140,40'), t.x + 12 - 13, t.y - 44 - 13, 26, 26); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   if (t.flash > 0) { pobFlash('tower', t.x, t.y - 15, 130, 150, t.flash * 6); t.flash -= 1 / 60; }
-  pobLabel('SPORE TOWER', t.x, t.y - 68, '#ff9a3a', t.hp < t.max ? t.hp / t.max : undefined);
   return true;
 }
 /* ---------- evacuation: shelter, lift pad and lifter, colonists ---------- */
@@ -138,12 +132,11 @@ function paintShelter(E) {
   ctx.fillStyle = E.open ? '#5aff8a' : '#ff5a3c'; ctx.beginPath(); ctx.arc(44, -25, 2.4, 0, TAU); ctx.fill();
   ctx.fillStyle = Math.sin(t * 4) > 0 ? '#ff5a3c' : '#5a2a1e'; ctx.beginPath(); ctx.arc(-38, 30, 1.8, 0, TAU); ctx.fill();
   ctx.restore();
-  const c = E.con, near = d2(p.x, p.y, c.x, c.y) < 46 * 46;
+  const c = E.con;
   ctx.drawImage(con, c.x - 14, c.y - 12.5, 28, 25);
   ctx.fillStyle = E.open ? '#5aff8a' : E.unlocked ? '#9ad8ff' : (Math.sin(t * 5) > 0 ? '#ffd23c' : '#8a6a1a'); ctx.fillRect(c.x - 6.5, c.y - 5, 13, 6.5);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (let k = 0; k < 3; k++) ctx.fillRect(c.x - 6.5, c.y - 4.2 + k * 2.2, 13, 0.45);
-  if (!E.open && !G.termPanel && d2(p.x, p.y, E.x, E.y) < 300 * 300) pobLabel(near ? usePrompt() + ' OPEN THE SHELTER' : 'SHELTER CONSOLE', c.x, c.y - 16, '#ffd23c');
-  if (E.open && E.left > 0 && d2(p.x, p.y, E.x, E.y) < 400 * 400) pobLabel(E.left + ' INSIDE', E.x, E.y - 52, '#9ad8ff');
+  if (!E.open && !E.unlocked && !G.termPanel && d2(p.x, p.y, c.x, c.y) < 46 * 46) wPrompt(c.x, c.y - 16);
   return true;
 }
 function paintLiftPad(E) {
@@ -152,10 +145,9 @@ function paintLiftPad(E) {
   pobImg(ctx, pad, P.x, P.y, 134, 134);
   for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; if (((t * 4) | 0) % 8 !== k) continue; ctx.fillStyle = '#fff2a0'; ctx.beginPath(); ctx.arc(P.x + Math.cos(a) * 57, P.y + Math.sin(a) * 57, 2.2, 0, TAU); ctx.fill(); }
   for (const c of E.cols) if (c.st === 'board') drawColonist(c);
-  const label = () => { if (d2(G.player.x, G.player.y, P.x, P.y) < 450 * 450 && E.open) pobLabel('LIFTER PAD', P.x, P.y - 70, '#9ad8ff'); };
   let h = 0, dx = 0;
   if (lf.st === 'up') { h = lf.t * lf.t * 60; dx = lf.t * lf.t * 40; }
-  else if (lf.st === 'away' || lf.st === 'gone') { label(); return true; }
+  else if (lf.st === 'away' || lf.st === 'gone') return true;
   else if (lf.st === 'back') { const k = Math.max(0, 2.2 - lf.t); h = k * k * 60; dx = -k * k * 40; }
   const ca = Math.cos(E.ang), sa = Math.sin(E.ang), x = P.x + 8 * ca + dx * -sa, y = P.y + 8 * sa + dx * ca, s = 1 + h / 400;
   ctx.globalAlpha = Math.max(0.2, 0.6 - h / 400); pobAng(ctx, lsh, POBJ.liftersh, E.ang, x + 6 + h * 0.3, y + 8 + h * 0.2, 100); ctx.globalAlpha = 1;
@@ -164,7 +156,7 @@ function paintLiftPad(E) {
   ctx.save(); ctx.translate(x, y - h); ctx.rotate(E.ang); ctx.scale(s, s);
   if (h > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; for (const ey of [-17, 17]) ctx.drawImage(lightSprite('255,170,80'), 6, ey - 12, 24, 24); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   ctx.fillStyle = Math.sin(t * 6) > 0 ? '#ff4a3a' : '#5aff8a'; ctx.beginPath(); ctx.arc(-34, -10, 1.2, 0, TAU); ctx.arc(-34, 10, 1.2, 0, TAU); ctx.fill();
-  ctx.restore(); label(); return true;
+  ctx.restore(); return true;
 }
 function paintColonist(c) {
   const si = Math.max(0, COL_SUIT.indexOf(c.suit)), im = pob('colonist' + si); if (!im) return false;
@@ -178,10 +170,6 @@ function paintColonist(c) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang - i / n * TAU); ctx.drawImage(im, i * L[0], row * L[0], L[0], L[0], -S / 2, -S / 2, S, S);
   if (c.flash > 0 && c.st !== 'dead') { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, c.flash * 6); ctx.drawImage(im, i * L[0], row * L[0], L[0], L[0], -S / 2, -S / 2, S, S); ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore(); ctx.globalAlpha = 1;
-  if (c.st === 'dead') return true;
-  const board = c.st === 'board';
-  if (!board && c.hp < colMax() * 0.7) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - 8, y - 15, 16, 3); ctx.fillStyle = c.hp > colMax() * 0.4 ? '#9ad8ff' : '#ff6a4a'; ctx.fillRect(x - 8, y - 15, 16 * clamp(c.hp / colMax(), 0, 1), 3); }
-  if (c.scare > 0 && !board) { ctx.fillStyle = '#fff2a0'; ctx.textAlign = 'center'; ctx.font = '800 12px "Barlow Condensed", sans-serif'; ctx.fillText('!', x, y - 17); }
   return true;
 }
 /* ---------- brood heart and the Sunder charge ---------- */
@@ -193,7 +181,6 @@ function paintHeart(H) {
   pobImg(ctx, body, H.x, H.y, 120 * s, 110 * s);
   if (H.flash > 0) pobFlash('heart', H.x, H.y, 120 * s, 110 * s, H.flash * 6);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + beat * 0.6; ctx.drawImage(lightSprite('255,170,120'), H.x - 3 - 16, H.y - 4 - 16, 32, 32); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  if (d2(G.player.x, G.player.y, H.x, H.y) < 600 * 600) pobLabel('BROOD HEART', H.x, H.y - H.r - 26, '#ff9a6a');
   return true;
 }
 /* ---------- points of interest ---------- */
@@ -208,31 +195,22 @@ function paintBattery(q) {
   const ra = q.ang + Math.PI;
   for (let k = 0; k < SHELLS; k++) { const o = (k - 1) * 13, rx = q.x + Math.cos(ra) * 34 - Math.sin(ra) * o, ry = q.y + Math.sin(ra) * 34 + Math.cos(ra) * o;
     ctx.save(); ctx.translate(rx, ry); ctx.rotate(ra + Math.PI / 2); ctx.drawImage(rk, -6, -11, 12, 22); ctx.restore();
-    if (k < q.loaded) pobAng(ctx, sh, POBJ.shell, ra, rx, ry, 30 * 16 / 22);
-    else { ctx.save(); ctx.translate(rx, ry); ctx.rotate(ra + Math.PI / 2); ctx.strokeStyle = 'rgba(255,178,74,' + (0.3 + 0.3 * Math.sin(t * 4 + k)) + ')'; ctx.lineWidth = 1; ctx.strokeRect(-3.5, -8, 7, 16); ctx.restore(); } }
+    if (k < q.loaded) pobAng(ctx, sh, POBJ.shell, ra, rx, ry, 30 * 16 / 22); }
   const kb = q.kick * 10, ca = Math.cos(q.aim), sa = Math.sin(q.aim);
   pobAng(ctx, gun, POBJ.batgun, q.aim, q.x - ca * kb, q.y - sa * kb, POBJ.batgun[2]);
   ctx.fillStyle = q.done ? '#ffb24a' : '#4a2a1a'; ctx.beginPath(); ctx.arc(q.x - ca * (10 + kb), q.y - sa * (10 + kb), 2.6, 0, TAU); ctx.fill();
-  if (q.flash > 0) { ctx.strokeStyle = 'rgba(255,200,120,' + q.flash * 3 + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(q.x, q.y, 30, 0, TAU); ctx.stroke(); }
-  if (d2(p.x, p.y, q.x, q.y) < 340 * 340) poiLabel(q, q.done ? (G.bonus.salvo > 0 ? 'BATTERY READY · SALVO ' + G.bonus.salvo : 'GUN BATTERY') : 'GUN BATTERY ' + q.loaded + '/' + SHELLS + (poiCarried() ? ' · LOAD IT' : ' · FIND SHELLS'), -66);
   return true;
 }
 function paintMast(q) {
   const base = pob('mastbase'), dish = pob('mastdish'); if (!base || !dish) return false;
   const t = G.t, p = G.player, live = q.on || q.done, spin = q.done ? t * 1.6 : q.on ? t * (0.5 + q.prog * 3) : 0.6;
-  if (q.on && !q.done) {
-    ctx.strokeStyle = 'rgba(127,224,255,.3)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 20; ctx.beginPath(); ctx.arc(q.x, q.y, MAST_HOLD, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-  }
+  if (q.on && !q.done) groundGlow(q.x, q.y, MAST_HOLD, '127,224,255', 0.12); // stay inside while it scans
   pobImg(ctx, base, q.x, q.y, 116, 104);
   ctx.fillStyle = q.done ? '#5aff8a' : q.on ? '#7fe0ff' : (Math.sin(t * 5) > 0 ? '#ffd23c' : '#6a5a1a'); ctx.fillRect(q.x + 35, q.y - 1, 8, 5);
   pobAng(ctx, dish, POBJ.mastdish, spin, q.x, q.y - 6, 64);
   const lx = q.x + Math.sin(spin) * 18, ly = q.y - 6 - Math.cos(spin) * 18;
   ctx.fillStyle = live ? '#7fe0ff' : '#33454e'; ctx.beginPath(); ctx.arc(lx, ly, 2.2, 0, TAU); ctx.fill();
-  if (q.on && !q.done) { ctx.strokeStyle = '#7fe0ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(q.x, q.y, 44, -Math.PI / 2, -Math.PI / 2 + q.prog * TAU); ctx.stroke(); }
-  if (q.done && live) { const r = ((t * 120) % 420); ctx.strokeStyle = 'rgba(127,224,255,' + (0.6 * (1 - r / 420)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.stroke(); }
-  const dd = d2(p.x, p.y, q.x, q.y);
-  if (!q.on && !q.done && dd < 300 * 300) poiLabel(q, dd < 64 * 64 ? usePrompt() + ' POWER THE MAST' : 'SOUNDING MAST', -44);
-  else if (q.done && dd < 300 * 300) poiLabel(q, 'MAST ONLINE', -44);
+  if (!q.on && !q.done && d2(p.x, p.y, q.x, q.y) < 64 * 64) wPrompt(q.x, q.y - 44);
   return true;
 }
 function paintVault(q) {
@@ -250,8 +228,7 @@ function paintVault(q) {
   ctx.restore();
   ctx.fillStyle = q.open ? '#5aff8a' : G.poiScan ? (Math.sin(t * 5) > 0 ? '#e0b8ff' : '#5a3a6a') : '#ff4a3a'; ctx.beginPath(); ctx.arc(36, -24, 2, 0, TAU); ctx.fill();
   ctx.restore();
-  const dd = d2(p.x, p.y, q.x, q.y);
-  if (dd < 320 * 320 && !G.termPanel) { if (q.open) poiLabel(q, 'STRONGBOX · OPEN', -56); else poiLabel(q, dd < 82 * 82 ? (G.poiScan ? usePrompt() + ' ENTER THE CODE' : 'SEALED · USE EXPLOSIVES') : 'WARDEN STRONGBOX', -56); }
+  if (!q.open && G.poiScan && !G.termPanel && d2(p.x, p.y, q.x, q.y) < 82 * 82) wPrompt(q.x, q.y - 56);
   return true;
 }
 function paintWreck(q) {
@@ -260,9 +237,7 @@ function paintWreck(q) {
   ctx.fillStyle = 'rgba(20,16,12,.4)'; ctx.beginPath(); ctx.ellipse(q.x - Math.cos(q.ang) * 50, q.y - Math.sin(q.ang) * 50, 70, 30, q.ang, 0, TAU); ctx.fill();
   pobAng(ctx, im, POBJ.wreck, q.ang, q.x, q.y, 120);
   if (!q.done && Math.sin(t * 9 + q.ang) > 0.3) { ctx.fillStyle = '#ffb04a'; ctx.beginPath(); ctx.arc(q.x - Math.cos(q.ang) * 28, q.y - Math.sin(q.ang) * 28, 1.6, 0, TAU); ctx.fill(); }
-  if (q.on && !q.done) { ctx.strokeStyle = '#b8e08a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(q.x, q.y, 48, -Math.PI / 2, -Math.PI / 2 + q.prog * TAU); ctx.stroke(); }
-  const dd = d2(p.x, p.y, q.x, q.y);
-  if (dd < 300 * 300) poiLabel(q, q.done ? 'COURIER · EMPTY' : q.on ? 'SEARCHING…' : dd < 70 * 70 ? usePrompt() + ' SEARCH THE WRECK' : 'DOWNED COURIER', -48);
+  if (!q.on && !q.done && d2(p.x, p.y, q.x, q.y) < 70 * 70) wPrompt(q.x, q.y - 48);
   return true;
 }
 /* ---------- glow-map contributions (from renderLighting; gg is in world units, additive) ---------- */

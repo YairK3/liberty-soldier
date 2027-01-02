@@ -66,37 +66,6 @@ function refundPod(c, reason) {
   msg(reason + ' · ' + c.name + ' refunded', '#ffd23c');
   AU.play('err');
 }
-// This ring is separate from a shield dome's protective footprint. Both
-// supply and support capsules inflict landing damage at the same radius.
-function podDanger(x, y, alpha) {
-  const close = !G.player.dead && d2(G.player.x, G.player.y, x, y) < POD_DANGER ** 2;
-  ctx.save(); ctx.globalAlpha *= alpha; y += v25Flat(x, y);
-  ctx.beginPath(); ctx.arc(x, y, POD_DANGER, 0, TAU);
-  ctx.fillStyle = close ? '#ff562942' : '#ff562913'; ctx.fill();
-  ctx.lineWidth = (close ? 2.5 : 1.5) / SCALE;
-  ctx.strokeStyle = close ? '#ff7952' : '#ff9961a8'; ctx.stroke();
-  ctx.restore();
-  return close;
-}
-function drawPlacement(c, t) {
-  const invalid = !!t.reason, col = invalid ? '#ff916a' : '#ffffff';
-  const text = invalid ? '× ' + t.reason : (t.moved ? 'Adjusted · ' : '') + '≈ ' + t.eta.toFixed(1) + ' s' +
-    (c.kind === 'laser' ? ' · Tracks' : c.kind !== 'pod' && !['nuke', 'barrage'].includes(c.kind) ? ' · Sticky' : '');
-  ctx.save(); ctx.translate(t.x, t.y + v25Flat(t.x, t.y));
-  if (c.pod === 'barrier') {
-    ctx.save(); ctx.rotate(t.ang + Math.PI / 2);
-    ctx.fillStyle = invalid ? '#ff684788' : '#b3ffa966';
-    const d = EMP_DEF.barrier;
-    ctx.fillRect(-d.len / 2, -d.th, d.len, 2 * d.th);
-    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(-d.len / 2, -d.th, d.len, 2 * d.th); ctx.restore();
-  }
-  const px = clamp(13 / SCALE, 12, 24), h = Math.max(28, px * 1.7);
-  ctx.font = 'bold ' + px + 'px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-  const width = ctx.measureText(text).width + px;
-  ctx.fillStyle = '#111a24e8'; ctx.fillRect(-width / 2, h - px, width, px * 1.4);
-  ctx.fillStyle = col; ctx.fillText(text, 0, h);
-  ctx.restore();
-}
 // Recheck before firing. A chosen target can move behind cover, turn armour
 // toward a gun or enter the player's safety radius between target scans.
 function safeSentryShot(t) {
@@ -366,13 +335,12 @@ function startRange(lane) {
   G.cam.x = x; G.cam.y = y; G.stat = { fire: 0, gas: 0, bile: 0, stim: 0 };
   $('hud').classList.remove('hidden','noMap');
   $('hud').classList.add('in-range');
-  const target = (type, dx, dy, ang, label) => {
-    const a = spawnAlien(type, x + dx, y + dy, !!label);
-    Object.assign(a, { ang, emerge: 0, rangeDummy: !!label, rangeName: label,
+  const target = (type, dx, dy, ang, dummy = false) => {
+    const a = spawnAlien(type, x + dx, y + dy, dummy);
+    Object.assign(a, { ang, emerge: 0, rangeDummy: dummy,
       wanderT: 1e5, lookT: 1e5, homeX: a.x, homeY: a.y });
     r.targets.push(a); return a;
   };
-  const mark = (dx, dy, label) => { r.mark = { x: x + dx, y: y + dy, label }; };
   rangeGive(r);
   if (r.trial) {
     const demo = CALLIN_BY_ID[r.trial];
@@ -380,15 +348,15 @@ function startRange(lane) {
   }
   switch (lane) {
     case 0:
-      target('spitter', 185, -115, Math.PI, 'Unarmoured');
-      target('brute', 225, 0, Math.PI, 'Front');
-      target('brute', 185, 128, 0, 'Rear');
+      target('spitter', 185, -115, Math.PI, true);
+      target('brute', 225, 0, Math.PI, true);
+      target('brute', 185, 128, 0, true);
       break;
     case 1: {
       const patrol = { wx: x - 85, wy: y + 225, members: [target('skitter', 185, 225, Math.PI), target('skitter', 233, 225, Math.PI)] };
       G.patrols.push(patrol);
       patrol.members.forEach((a, i) => Object.assign(a, { patrol, offX: 48 * i, offY: 0 }));
-      mark(300, 0, 'Bypass'); break;
+      r.mark = { x: x + 300, y }; break;
     }
     case 2: target('skitter', 132, 0, 0); break;
     case 3: {
@@ -400,22 +368,22 @@ function startRange(lane) {
     }
     case 5:
       p.weapons[0] = makeWeapon('rifle');
-      target('brute', 132, 0, Math.PI, 'Flank me'); break;
+      target('brute', 132, 0, Math.PI, true); break;
     case 6:
       nest.holes = [nest.holes[0]]; nest.stalks = [];
       for (const pt of [nest, nest.holes[0]]) { pt.x = x + 190; pt.y = y; }
-      w.nests.push(nest); mark(190, 0, 'Open hole'); break;
+      w.nests.push(nest); break;
     case 7:
       w.caches.push({ x: x + 150, y, open: false, rot: 0 });
-      p.stims = 0; p.weapons[0].mags = 0; mark(150, 0, 'Cache'); break;
+      p.stims = 0; p.weapons[0].mags = 0; break;
     case 8:
-      G.sampleDrops.push({ x: x + 175, y, c: 2, r: 1 }); mark(175, 0, 'Samples'); break;
+      G.sampleDrops.push({ x: x + 175, y, c: 2, r: 1 }); break;
     case 9:
       w.terminals.push({ x: x + 182, y, r: 85, progress: 0, active: false, done: false, label: 'A', code: 'URLD', unlocked: false });
       break;
     case 10:
       G.phase = 'exfil'; Object.assign(w.extract, { x: x + 45, y, term: { x: x + 157, y: y + 14 } });
-      mark(157, 14, 'Pad terminal'); break;
+      break;
     case 11:
       for (let i = 0; i < 6; i++) {
         const a = target(i === 5 ? 'brute' : 'skitter', 285 + i * 42, (i % 3 - 1) * 70, Math.PI);
@@ -428,7 +396,7 @@ function rangeBoarding() {
   if (G.range.lane !== 10) return;
   const e = G.world.extract;
   G.shuttle = { x: e.x, y: e.y, t: 0, h: 0, ramp: 0, state: 'wait', board: 0 };
-  G.range.mark = { x: e.x - 79, y: e.y, label: 'Ramp' };
+  G.range.mark = { x: e.x - 79, y: e.y };
 }
 function rangeTick(dt) {
   const r = G.range, w = G.world, p = G.player, a = r.targets[0];
@@ -494,29 +462,7 @@ function leaveRange() {
   $('rangeBox')?.remove(); $('hud').classList.remove('in-range'); $('hud').classList.add('hidden');
   startMission(missionLevel()); showStart();
 }
-function drawRange(r) {
-  ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold ' + clamp(14 / SCALE, 12, 20) + 'px "Barlow Condensed",sans-serif';
-  const label = (x, y, text, color) => {
-    const width = ctx.measureText(text).width + 16;
-    ctx.fillStyle = '#101722df'; ctx.fillRect(x - width / 2, y - 16, width, 23);
-    ctx.fillStyle = color; ctx.fillText(text, x, y);
-  };
-  if (r.mark && !r.ended) {
-    const { x, y, label: name } = r.mark;
-    ctx.lineWidth = 2; ctx.strokeStyle = '#ffdf69'; ctx.setLineDash([8, 5]);
-    ctx.beginPath(); ctx.arc(x, y, 30, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    label(x, y - 45, name, '#ffdf69');
-  }
-  for (const a of r.targets) if (a.rangeName) {
-    const hp = Math.ceil(Math.max(0, a.hp));
-    const armour = armorFrom(a, G.player.x, G.player.y);
-    const hit = a.type !== 'brute' ? a.rangeName : (armour === 3 ? 'Front' : armour === 0 ? 'Rear' : 'Flank') + ' · ' + armour;
-    label(a.x, a.y - a.r - 21, hit + ' · ' + hp + ' HP', hp ? '#ffffff' : '#92e6ae');
-    const damage = Math.round(a.max - Math.max(0, a.hp));
-    if (damage) label(a.x, a.y + a.r + 20, '−' + damage + ' HP', '#ffd23c');
-  }
-  ctx.restore();
-}
+function drawRange(r) { if (r.mark && !r.ended) groundGlow(r.mark.x, r.mark.y, 30, '255,223,105', 0.16); } // where this drill wants you
 OPS_ACTIONS.push(
   { id: 'range', title: 'Training range', caption: () => 'Try unlocked equipment on targets or a live group.', icon: 'range', run: () => startRange(0) },
   { id: 'lessons', title: 'Field drills', caption: () => 'Ten short drills from stealth to boarding. Skip or retry any step.', icon: 'lessons', run: () => startRange(1) }

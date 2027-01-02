@@ -212,17 +212,16 @@ gearOn('body2d', (g, i, col, id) => {
   g.save(); if (lie) g.translate(-Math.cos(a) * ARM_TP, -Math.sin(a) * ARM_TP); g.scale(ARM_TK, ARM_TK); sol2Cell(g, n, i, im); sol2TrimDraw(g, n, i, col); g.restore();
 });
 
-/* what Scavenger kills leave: a magazine or a grenade with a violet ring */
+/* what Scavenger kills leave: a magazine or a grenade in a violet glow */
 gearOn('ground', vis => { for (const q of ARMS.drops) { if (!vis(q.x, q.y, 20) || (q.life < 4 && Math.sin(G.t * 14) < -0.3)) continue;
   if (V25.on && PL25.ready && pl25Ok('fld-mag', 'kit-nades')) V25Q.add(v25Key(q.y, q.z), armDrop25, q); else armDrop2d(q); } });
-function armRing(x, y, ky) { const k = (G.t * 0.9) % 1; ctx.strokeStyle = 'rgba(190,150,255,' + (0.75 * (1 - k)) + ')'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(x, y, 6 + 9 * k, (6 + 9 * k) * ky, 0, 0, TAU); ctx.stroke(); }
 function armDrop25(q) {
-  pl25Begin(q.x, q.y, q.z); if (!PL25.shade) { armRing(0, 0, V25.KY); const ga = ctx.globalAlpha, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(lightSprite('170,120,255'), -15, -12 - q.z * V25.KZ, 30, 24); ctx.globalAlpha = ga; ctx.globalCompositeOperation = go; }
+  pl25Begin(q.x, q.y, q.z); if (!PL25.shade) { const ga = ctx.globalAlpha, go = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(lightSprite('170,120,255'), -15, -12 - q.z * V25.KZ, 30, 24); ctx.globalAlpha = ga; ctx.globalCompositeOperation = go; }
   if (q.k === 'nade') pl25Cell('kit-nades', Math.max(0, POD25_NADES.indexOf(nadeId())) * 8 + pl25Yaw(q.rot, 8), 0, 0, 0, null, 1.5); else pl25Cell('fld-mag', pl25Yaw(q.rot, 16), 0, 0, 0, null, 1.7);
   pl25End();
 }
 function armDrop2d(q) {
-  armRing(q.x, q.y, 1); ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(q.x + 2, q.y + 2, 6, 5, 0, 0, TAU); ctx.fill();
+  ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(q.x + 2, q.y + 2, 6, 5, 0, 0, TAU); ctx.fill();
   ctx.translate(q.x, q.y - q.z * 0.6); ctx.rotate(q.rot);
   if (q.k === 'nade') { ctx.fillStyle = THROWABLES[nadeId()].col; ctx.beginPath(); ctx.ellipse(0, 0, 5.5, 4.2, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-1.6, -4); ctx.lineTo(-1.6, 4); ctx.moveTo(1.6, -4); ctx.lineTo(1.6, 4); ctx.stroke(); ctx.fillStyle = '#b9bec6'; ctx.fillRect(4.4, -1.5, 3.2, 3); ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.ellipse(-1, -1.8, 2.4, 1, 0, 0, TAU); ctx.fill(); }
   else { ctx.fillStyle = '#23262c'; ctx.beginPath(); ctx.moveTo(-6.5, -2.8); ctx.lineTo(5, -3.4); ctx.lineTo(6.5, 1.6); ctx.lineTo(-6, 3); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(210,220,235,.28)'; ctx.fillRect(-6, -2.7, 11, 1.1); ctx.fillStyle = '#d8a23a'; ctx.fillRect(4.6, -2.8, 2.4, 3.6); ctx.fillStyle = '#b48cff'; ctx.fillRect(-3, -2.9, 1.8, 5.7); }
@@ -230,19 +229,3 @@ function armDrop2d(q) {
 }
 gearOn('lights', (L, E, vis) => { for (const q of ARMS.drops) if (vis(q.x, q.y, 30)) { L(q.x, q.y, 46, '180,140,255', 0.35); E(q.x, q.y, 12, '180,140,255', 0.35); }
   const p = G.player; if (armourHas('oath') && ARMS.oath && !p.dead) L(p.x, p.y, 70, '255,190,110', 0.14); if (armourHas('reactive') && ARMS.cd <= 0 && !p.dead) L(p.x, p.y, 80, '255,130,50', 0.2); }); // reliquary, ember bed
-
-/* a chip above the visibility meter, only while a passive is doing something: [text, colour, 0..1] */
-function armChip(p) {
-  if (ARMS.ghost > 0) return ['GHOST', '#a9c0f0', ARMS.ghost / ARM.ghost];
-  if (armourHas('oath') && !ARMS.oath && p.inv > 0) return ['LAST OATH', '#ff6a5a', p.inv / ARM.oathT];
-  if (armBraced()) return ['BRACED', '#7fe0cc', 1];
-  if (ARMS.cd > 0 && armourHas('reactive')) return ['REACTIVE ' + Math.ceil(ARMS.cd) + 's', '#ff9a5a', 1 - ARMS.cd / ARM.shock.cd];
-  if (hasBooster('cornered') && p.hp < ARM.low) return ['CORNERED', '#ff8a6a', p.hp / ARM.low];
-  return null;
-}
-gearOn('screen', p => {
-  if (!p || p.dead || p.dropT > 0 || p.mech || p.car || G.intro > 0) return; const c = armChip(p); if (!c) return;
-  const w = 104, x = VW / 2 - w / 2, y = VH - 64; ctx.save();
-  ctx.fillStyle = 'rgba(10,12,16,.66)'; ctx.fillRect(x, y, w, 20); ctx.fillStyle = c[1]; ctx.fillRect(x, y, 3, 20); ctx.fillRect(x + 3, y + 18, (w - 3) * clamp(c[2], 0, 1), 2);
-  ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c[0], x + w / 2 + 1, y + 10); ctx.restore();
-});

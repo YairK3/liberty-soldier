@@ -71,7 +71,7 @@ function podArt(g) {
   });
   g.drawImage(c, -20, -49, 40, 60);
 }
-function fallPod(x, y, fall, tint) { // drawPod in 2.5D
+function fallPod(x, y, fall) { // drawPod in 2.5D
   if (fallSky()) return;
   fall = clamp(fall, 0, 1);
   const k = 1 - fall, gy = y + v25Lift(groundZ(x, y));
@@ -81,7 +81,6 @@ function fallPod(x, y, fall, tint) { // drawPod in 2.5D
   if (k > 0.5) { ctx.globalAlpha = (k - 0.5) * 1.1; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(FP.x, FP.y, 17 - 3 * k, 17 - 3 * k, 0, 0, TAU); ctx.fill(); }
   ctx.globalAlpha = 1;
   if (fall <= 0) return;
-  ctx.strokeStyle = 'rgba(' + tint + ',' + (0.4 + 0.4 * Math.sin(G.t * 20)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, gy, 24, 0, TAU); ctx.stroke();
   const gl = 60 + 120 * k; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.1 + 0.4 * k * k; ctx.drawImage(lightSprite('255,150,70'), x - gl, gy - gl, gl * 2, gl * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; // its fire lights the ground
   const o = FAIR[FAIR.n] || (FAIR[FAIR.n] = { x: 0, y: 0, f: 0 }); FAIR.n++; o.x = px; o.y = py; o.f = fall;
 }

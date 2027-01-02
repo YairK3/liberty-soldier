@@ -263,18 +263,22 @@ function navTail(x, y, s) { ctx.fillStyle = 'rgba(10,14,20,.86)'; ctx.beginPath(
 
 /* ---------- the key over the thing you can use ---------- */
 /* wPrompt(x, y, rank): "the use key works on this now". x, y in the world drawing frame (lift already in y). The one the key would act on wears a small
-   keycap, nothing else: no name, no verb. rank = the order interact() tries things in: 0 walker, 1 rover, 2 mounted gun, 3 the rest, 4 cache, 5 uplink, 6 swap. */
+   keycap, nothing else: no name, no verb. rank = the order interact() tries things in: 0 walker, 1 rover, 2 mounted gun, 3 the rest, 4 cache, 5 uplink, 6 swap,
+   7 call the colonists; -1 = it works with full hands too. */
 const WL = { n: 0, q: [], x: 0, y: 0, on: false };
 function wPrompt(x, y, rank = 3, code = 'KeyE') {
   if (V25.on && PL25.shade || WL.n >= 20) return;
   const q = WL.q[WL.n] || (WL.q[WL.n] = {}); WL.n++; q.x = x; q.y = y; q.rank = rank; q.code = code;
 }
-function wLabel() {} // gone: nothing in the world has a name (removed once no caller is left)
 function wlNear(x, y, r) { return WL.on && Math.abs(WL.x - x) < r && Math.abs(WL.y - y) < r; }
 function drawWorldLabels(dt, k) {
-  const p = G.player; let best = null, bd = 0; WL.on = false;
-  if (!(p.mech || p.car || p.emp || carrying())) for (let i = 0; i < WL.n; i++) { const q = WL.q[i], d = Math.hypot(q.x - p.x, q.y - p.y); if (!best || q.rank < best.rank || q.rank === best.rank && d < bd) { best = q; bd = d; } } // the key means something else with full hands
-  WL.n = 0; if (!best) return;
+  const p = G.player, busy = p.mech || p.car || p.emp || carrying(); let best = null, bd = 0; WL.on = false;
+  for (let i = 0; i < WL.n; i++) { const q = WL.q[i], d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (q.code !== 'KeyE') wKey(q, k); // another key (V: takedown) never competes with the use key
+    else if ((!busy || q.rank < 0) && (!best || q.rank < best.rank || q.rank === best.rank && d < bd)) { best = q; bd = d; } } // with full hands the use key puts things down
+  WL.n = 0; if (best) wKey(best, k);
+}
+function wKey(best, k) {
   const key = controlLabel(best.code), h = 20 * k, f = navFont(700, Math.round(15 * k)), w = Math.max(h, navWidth(key, f) + 10 * k);
   let x = clamp(w2sx(best.x), w / 2 + 10, VW - w / 2 - 10), y = clamp(w2sy(best.y, 0) - h * 0.6, MRK.top + h, VH - 60);
   for (const r of MRK.rects) if (r.mid && x - w / 2 < r.right && x + w / 2 > r.left && y - h / 2 < r.bottom) y = r.bottom + h / 2 + 3;

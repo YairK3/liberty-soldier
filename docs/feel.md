@@ -8,7 +8,7 @@ How shots, hits, kills, steps and blasts are made to feel. Everything here works
 |---|---|---|
 | Movement | `04n-move.js` | "move" in `updatePlayer`, `footprint` |
 | Dive, roll, getting up | `04n-dive.js` | `startDive`, the dive, prone and jump branches of `updatePlayer` |
-| Aiming, crosshair, hit marks | `04n-aim.js` | the aim line of `updatePlayer`, `aimPoint`, `drawCrosshair`, `drawHitMarkers`, focus (right mouse) |
+| Aiming, crosshair, hit marks | `04n-aim.js` | the aim line of `updatePlayer`, `aimPoint`, `drawCrosshair`, focus (right mouse) |
 | Gun handling and recoil | `04n-gun.js` | "weapon" in `updatePlayer`, `startReload`, `swapWeapon`, the kick lines of 04e and 05d |
 | Camera, shake, hitstop | `09c-camfeel.js`, `04n-feel.js` | top of `draw`, `camFollow`, `shakeOffset`, `09b-director.js` |
 | Hit reactions of living enemies | `04n-hits.js` | `hitReact`, `bugJolt` |

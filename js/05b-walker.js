@@ -271,7 +271,6 @@ function drawWalker(wk) {
   const dark = wk.doom > 0 || wk.spent > 0, flash = wk.hitT > 0 ? wk.hitT / 0.12 : 0;
   if (!paintWalker(wk)) { // painted art (07j) or the procedural walker
   ctx.save(); ctx.translate(wk.x, wk.y);
-  if (wk.pilot) { ctx.strokeStyle = 'rgba(255,210,60,.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 3, 40, 34, 0, 0, TAU); ctx.stroke(); } // ground ring: you are here
   bugCheck(); ctx.globalAlpha = 0.9; ctx.drawImage(BUG_SPR.shadow, -38 * sc + 6, -32 * sc + 8, 80 * sc, 68 * sc); ctx.globalAlpha = 1; // soft contact shadow
   ctx.scale(sc, sc); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // legs (leg frame): reverse-knee struts, three-toed feet; the swinging foot lifts and moves forward
@@ -342,15 +341,7 @@ function drawWalker(wk) {
     const gr = ctx.createLinearGradient(mx, my, tp.x, tp.y); gr.addColorStop(0, 'rgba(255,60,40,.35)'); gr.addColorStop(0.7, 'rgba(255,60,40,.3)'); gr.addColorStop(1, 'rgba(255,60,40,0)');
     ctx.strokeStyle = gr; ctx.lineWidth = 1.2 / SCALE; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(tp.x, tp.y); ctx.stroke();
     ctx.fillStyle = 'rgba(255,70,50,.85)'; ctx.beginPath(); ctx.arc(tp.x, tp.y, 3.6 / SCALE, 0, TAU); ctx.fill();
-  } else if (wk.deploy <= 0 && !dark) { // parked: armour and ammo bars, a prompt when you are close
-    const p = G.player, close = !p.dead && d2(p.x, p.y, wk.x, wk.y) < 220 * 220;
-    if (close) {
-      bar(wk.x, wk.y - 56, 44, wk.hp / wk.maxHp, wk.hp < wk.maxHp * 0.3 ? '#ff5a3c' : '#4fc3ff');
-      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(wk.x - 22, wk.y - 50, 44, 3); ctx.fillStyle = '#ffd27a'; ctx.fillRect(wk.x - 21, wk.y - 49.5, 42 * clamp(wk.ammo / walkerK(wk).ammo, 0, 1), 2);
-      ctx.fillStyle = '#bfe8ff'; ctx.font = 'bold 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center';
-      const lb = walkerK(wk).label + (wk.near ? ' ' + usePrompt() + ' BOARD' : ''); wLabel(lb, wk.x, wk.y - 62, '#bfe8ff');
-    }
-  }
+  } else if (wk.near) wPrompt(wk.x, wk.y - 56, 0);
 }
 function walkerLights(L, E) {
   if (!G.walkers) return;

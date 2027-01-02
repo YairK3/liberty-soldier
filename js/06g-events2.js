@@ -10,7 +10,7 @@
 const EVT_BARRAGE = 'a stray bombardment';
 const evtPts = (e, out, x, y, label) => out.push([x, y, e.d.col, label, 2, 'event']);
 function evtTarget(e, x, y, r, hp, hurt) { // something the enemy attacks
-  const T = { x, y, r, hp, max: hp, dead: false, evt: true, hurt(dmg, a) { if (T.dead) return; T.hp -= dmg; e.hitT = 0.15; if (hurt) hurt(dmg, a); } };
+  const T = { x, y, r, hp, max: hp, dead: false, evt: true, hurt(dmg, a) { if (T.dead) return; T.hp -= dmg; if (hurt) hurt(dmg, a); } };
   MX.siege.push(T); e.own.push(T); return T;
 }
 /* a straight lane past the soldier, clear of nests, objectives and the pad: { x0, y0, ang, len }. off = how far beside him it runs */
@@ -37,19 +37,7 @@ function evtTaken(x, y, r) { // objective, nest, pad, base or landing zone withi
   return [w.tower, w.blackbox, w.gen, w.clutch, w.post, w.roost, w.heart, w.camp, w.evac, w.evac && w.evac.pad].concat(w.terminals, w.cells || [], S ? S.nodes : [], w.pois || [], w.outposts || []).some(q => q && d2(x, y, q.x, q.y) < r * r);
 }
 const evtAlong = (L, x, y) => (x - L.x0) * Math.cos(L.ang) + (y - L.y0) * Math.sin(L.ang), evtSide = (L, x, y) => (y - L.y0) * Math.cos(L.ang) - (x - L.x0) * Math.sin(L.ang);
-function evtArrows(L, from, col, a) { // marching chevrons on the ground, from `from` along the lane
-  const ca = Math.cos(L.ang), sa = Math.sin(L.ang), off = (G.t * 60) % 120; ctx.save(); ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (let u = Math.max(0, Math.floor(from / 120) * 120) + off; u < L.len; u += 120) {
-    const x = L.x0 + ca * u, y = L.y0 + sa * u; if (!inView(x, y, L.half + 60)) continue;
-    const gy = y + v25Lift(groundZ(x, y)), k = a * clamp((u - from) / 160, 0, 1) * clamp((L.len - u) / 200, 0, 1);
-    ctx.globalAlpha = k; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - ca * 16 - sa * 22, gy - sa * 16 + ca * 22); ctx.lineTo(x, gy); ctx.lineTo(x - ca * 16 + sa * 22, gy - sa * 16 - ca * 22); ctx.stroke();
-    ctx.globalAlpha = k * 0.55; ctx.lineWidth = 3; for (const s of [-1, 1]) { const ex = x - sa * L.half * s, ey = gy + ca * L.half * s; ctx.beginPath(); ctx.moveTo(ex - ca * 26, ey - sa * 26); ctx.lineTo(ex + ca * 26, ey + sa * 26); ctx.stroke(); }
-  }
-  ctx.restore();
-}
 function evtMiniLane(L, from, c, k, col) { const ca = Math.cos(L.ang), sa = Math.sin(L.ang); c.save(); c.strokeStyle = col; c.globalAlpha = 0.35; c.lineWidth = Math.max(3, L.half * 2 * k); c.beginPath(); c.moveTo((L.x0 + ca * from) * k, (L.y0 + sa * from) * k); c.lineTo((L.x0 + ca * L.len) * k, (L.y0 + sa * L.len) * k); c.stroke(); c.restore(); }
-function evtBarBox(wx, wy, h, f, col) { // screen space, over something h tall
-  const x = w2sx(wx), y = w2sy(wy, V25.on ? groundZ(wx, wy) + h : 0) - (V25.on ? 0 : h * 0.55 * SCALE); ctx.fillStyle = 'rgba(8,10,14,.72)'; ctx.fillRect(x - 24, y, 48, 6); ctx.fillStyle = col; ctx.fillRect(x - 23, y + 1, 46 * clamp(f, 0, 1), 4); }
 function evtFree(e) { // drop the event's own siege targets
   for (const T of e.own) { T.dead = true; const i = MX.siege.indexOf(T); if (i >= 0) MX.siege.splice(i, 1); }
 }
@@ -111,10 +99,9 @@ evtAdd({
   draw(e, vis) {
     if (vis(e.x, e.y, 120)) v25Put(evDrawWreck, e);
     if (e.c.st !== 'gone' && vis(e.c.x, e.c.y, 60)) v25Put(drawColonist, e.c);
-    if (vis(e.lz.x, e.lz.y, 340)) { if (e.st === 'hold' && EV.live === e) { evRing(e.lz.x, e.lz.y, 52, '#8fdcff', 0.5, 1 - e.hold / PILOT.wait); } if (V25.on || e.E.lift.st === 'down') evDrawLifter(e.E); }
+    if (vis(e.lz.x, e.lz.y, 340) && (V25.on || e.E.lift.st === 'down')) evDrawLifter(e.E);
   },
   air(e) { if (!V25.on && e.E.lift.st !== 'down') evDrawLifter(e.E); },
-  marks(e) { if (EV.live === e && e.st === 'down' && inView(e.x, e.y, 0)) evLabel('PILOT', e.c.x, e.c.y, 62, '#8fdcff'); },
   lights(e, L, E) { L(e.x, e.y, 110, '255,140,60', 0.45); E(e.x - 8, e.y + v25Lift(16), 20 + Math.random() * 5, '255,130,50', 0.5); },
 });
 function evtPuff(x, y) { const col = 'rgba(' + hexRgb(G.world.pal.ground) + ',.5)'; for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, q = part(x + Math.cos(a) * 40, y + Math.sin(a) * 40, Math.cos(a) * rand(60, 130), Math.sin(a) * rand(60, 130), rand(0.7, 1.2), rand(9, 15), col, 0.94, 18); q.kind = 3; } }
@@ -153,10 +140,9 @@ evtAdd({
   solid: e => e.st === 'open' ? [[e.x, e.y, 38]] : [],
   draw(e, vis) {
     if (e.never || !vis(e.x, e.y, 170)) return;
-    if (e.st === 'fall') { evRing(e.x, e.y, 100, '#ff6a4a', 0.7, 1 - e.fall / 9); return; }
-    v25Put(evDrawVault, e);
+    if (e.st === 'fall') { if (!e.shot && e.fall < 6) dangerSpot(e.x, e.y, 100, 1 - e.fall / 6); return; } // from e.shot on the strike itself warns
+    v25Put(evDrawVault, e); if (EV.live === e && evtNear(e, 86) && !G.termPanel) wPrompt(e.x, e.y - (V25.on ? 0 : 62) + v25Lift(groundZ(e.x, e.y) + 104));
   },
-  marks(e) { if (EV.live !== e || !inView(e.x, e.y, 0)) return; if (e.st === 'fall') evLabel('IMPACT', e.x, e.y, 10, '#ff8a6a'); else { evLabel(evtNear(e, 86) && !G.termPanel ? usePrompt() + ' OPEN THE CORE' : 'SATELLITE CORE', e.x, e.y, 96, '#ffcf5a'); if (e.T.hp < e.T.max) evtBarBox(e.x, e.y, 88, e.T.hp / e.T.max, e.hitT > 0 ? '#ff7a5a' : '#ffcf5a'); } },
   lights(e, L) { if (e.st === 'open') L(e.x, e.y, 150, '255,170,80', 0.45 + 0.1 * Math.sin(G.t * 9)); },
 });
 
@@ -188,7 +174,6 @@ evtAdd({
   sub: e => e.st === 'fly' ? 'Dropping in ' + Math.ceil(e.fly) + ' s' : WEAPONS[e.gun].name,
   points(e, out) { evtPts(e, out, e.x, e.y, 'CARGO'); },
   bot: e => ({ x: e.x, y: e.y, why: 'cargo', take: true }),
-  draw(e, vis) { if (EV.live === e && vis(e.x, e.y, 90)) evRing(e.x, e.y, 46, '#6fc8ff', 0.5, e.st === 'fly' ? 1 - e.fly / 13 : null); },
   lights(e, L) { if (e.st === 'land') L(e.x, e.y, 130, '90,180,255', 0.4 + 0.15 * Math.sin(G.t * 5)); },
 });
 
@@ -217,7 +202,6 @@ evtAdd({
   points(e, out) { if (e.u < 1e8) evtPts(e, out, e.x, e.y, 'SHELLS'); },
   mini(e, c, k) { if (e.u < 1e8) evtMiniLane(e.L, e.u, c, k, e.d.col); },
   bot: () => null,
-  draw(e) { if (EV.live === e && e.u < 1e8) evtArrows(e.L, e.u, '#ff7a3a', 0.6); },
 });
 
 /* ---------- the pack that has your scent ---------- */
@@ -315,7 +299,6 @@ evtAdd({
   points(e, out) { if (e.go > 0) return evtPts(e, out, e.x, e.y, 'HERD'); let x = 0, y = 0, n = 0; for (const a of e.out) if (!a.mad) { x += a.x; y += a.y; n++; } if (n) evtPts(e, out, x / n, y / n, 'HERD'); },
   mini(e, c, k) { evtMiniLane(e.L, 0, c, k, e.d.col); c.fillStyle = '#ffd98a'; for (const a of e.out) c.fillRect(a.x * k - 1, a.y * k - 1, 2, 2); },
   bot(e) { const p = G.player, a = e.out.reduce((b, q) => !b || d2(q.x, q.y, p.x, p.y) < d2(b.x, b.y, p.x, p.y) ? q : b, null); return a ? { x: a.x, y: a.y, why: 'herd', hunt: a } : null; },
-  draw(e) { if (EV.live === e && e.left > 0) evtArrows(e.L, 0, '#e0b46e', 0.5); },
 });
 
 /* ---------- a wounded titan going home ---------- */
@@ -398,10 +381,8 @@ evtAdd({
   solid: e => e.dead ? [] : [[e.x, e.y, 13]],
   draw(e, vis) {
     if (e.dead || !vis(e.x, e.y, 130)) return;
-    const f = (G.t * 0.7) % 1, gy = e.y + v25Lift(groundZ(e.x, e.y)); ctx.save(); ctx.strokeStyle = '#ff5a48'; ctx.lineWidth = 3; for (const o of [0, 0.5]) { const k = (f + o) % 1; ctx.globalAlpha = (1 - k) * 0.5; ctx.beginPath(); ctx.arc(e.x, gy, 14 + k * 90, 0, TAU); ctx.stroke(); } ctx.restore();
     v25Put(evDrawMast, e);
   },
-  marks(e) { if (EV.live !== e || !inView(e.x, e.y, 0)) return; evLabel('JAMMER', e.x, e.y, 128, '#ff7a68'); if (e.hp < e.max) evtBarBox(e.x, e.y, 120, e.hp / e.max, e.flash > 0 ? '#fff' : '#ff5a48'); },
   lights(e, L, E) { if (!e.dead) { const k = 0.4 + 0.3 * Math.sin(G.t * 8); L(e.x, e.y, 140, '255,80,60', k); E(e.x, e.y + v25Lift(groundZ(e.x, e.y) + 96), 16, '255,80,60', k); } },
 });
 function evMast25(q) { if (!pl25Ok('obj-post')) return false; pl25Begin(q.x, q.y); if (q.flash > 0) PL25.fl = 0.7; pl25Cell('obj-post', 2, 0, 0, 0, null, 1.9); pl25End(); }

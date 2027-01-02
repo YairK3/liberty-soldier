@@ -255,9 +255,9 @@ function drawArsGround(vis) {
   for (const t of ARS.towers) {
     if (!vis(t.x, t.y, 80)) continue;
     if (V25.on && pl25TowerQ(t)) continue; // 2.5D (07p-machines25)
-    const D = TOWER_DEF[t.kind], up = t.deploy > 0 ? 1 - t.deploy / 0.8 : 1, h = 26 * up, glow = t.zapT > 0 ? 1 : 0.35 + 0.25 * Math.sin(G.t * 8);
+    const D = TOWER_DEF[t.kind], up = t.deploy > 0 ? 1 - t.deploy / 0.8 : 1, h = 26 * up, glow = t.zapT > 0 ? 1 : t.warned && Math.sin(G.t * 14) > 0 ? 0.05 : 0.35 + 0.25 * Math.sin(G.t * 8); // blinks in its last seconds
     const near = !p.dead && d2(p.x, p.y, t.x, t.y) < (D.selfR + 70) ** 2;
-    if (near) { ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,90,60,' + (0.45 + 0.25 * Math.sin(G.t * 10)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(t.x, t.y, D.selfR, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    if (near) dangerSpot(t.x, t.y, D.selfR, 0); // too close: it zaps you
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(t.x + 4, t.y + 4, 17, 11, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#2b3036'; ctx.beginPath(); ctx.moveTo(t.x - 15, t.y + 7); ctx.lineTo(t.x - 9, t.y - 5); ctx.lineTo(t.x + 9, t.y - 5); ctx.lineTo(t.x + 15, t.y + 7); ctx.closePath(); ctx.fill(); // tripod base
     ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
@@ -269,7 +269,6 @@ function drawArsGround(vis) {
     ctx.globalAlpha = glow; ctx.drawImage(lightSprite('150,225,255'), t.x - 18, t.y - 4 - h - 18, 36, 36); ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = go;
     ctx.fillStyle = t.zapT > 0 ? '#ffffff' : '#bfefff'; ctx.beginPath(); ctx.arc(t.x, t.y - 4 - h, 4.5, 0, TAU); ctx.fill(); // the ball on top
-    const f = t.life / t.maxLife; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(t.x - 14, t.y + 12, 28, 3); ctx.fillStyle = f < 0.15 ? '#ff6a4a' : '#9fe8ff'; ctx.fillRect(t.x - 14, t.y + 12, 28 * f, 3);
   }
 }
 function drawArsAir(vis) {
@@ -281,31 +280,20 @@ function drawArsAir(vis) {
     ctx.strokeStyle = 'rgba(255,180,90,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(a) * fl, b.y - Math.sin(a) * fl); ctx.stroke();
     if (m.tgt && m.tgt.hp > 0) { ctx.fillStyle = 'rgba(255,90,60,' + (0.5 + 0.5 * Math.sin(G.t * 30)) + ')'; ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, TAU); ctx.fill(); } // seeker blink
   }
-  if (!g25On()) for (const L of ARS.lances) { // the rail shot: a white-hot core, a blue sheath, a ring on the ground
+  if (!g25On()) for (const L of ARS.lances) { // the rail shot: a white-hot core, a blue sheath
     const f = 1 - L.t / 0.6, top = viewTopY(60), ly = L.y + v25Flat(L.x, L.y);
     ctx.fillStyle = 'rgba(150,210,255,' + 0.35 * f + ')'; ctx.fillRect(L.x - 22 * f, top, 44 * f, ly - top);
     ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * f + ')'; ctx.fillRect(L.x - 5 * f, top, 10 * f, ly - top);
-    ctx.strokeStyle = 'rgba(190,230,255,' + f + ')'; ctx.lineWidth = 4 * f; ctx.beginPath(); ctx.arc(L.x, ly, 30 + (1 - f) * 120, 0, TAU); ctx.stroke();
   }
   ctx.globalCompositeOperation = go;
 }
-/* screen space, after the world: brackets on the locked heavy and a ring that fills while the lock builds */
+/* screen space, after the world: a soft glow on the heavy being locked, amber while the lock builds, red once it holds */
 function drawLockOn() {
   const p = G.player, L = ARS.lock, w = !p.dead && curWeapon();
   if (!w || !w.def.lock || !L.t || L.t.hp <= 0 || G.t - L.seen > 0.2) return;
-  const a = L.t, Z = SCALE, x = w2sx(a.x), y = w2sy(a.y, v25Z(a) + a.r * 0.5), R = (a.r + 12) * Z, on = L.k >= 1;
-  const col = on ? '#ff4a2a' : '#ffc85a', c = R * 0.45, s = on ? 1 : 1.35 - 0.35 * L.k;
-  ctx.save(); ctx.translate(x, y); if (!on) ctx.rotate((1 - L.k) * 0.8);
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath();
-  for (const [ux, uy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const cx = ux * R * s, cy = uy * R * s; ctx.moveTo(cx - ux * c, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy - uy * c); }
-  ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(0, 0, R * 0.6, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(0, 0, R * 0.6, -Math.PI / 2, -Math.PI / 2 + TAU * L.k); ctx.stroke();
-  ctx.restore();
-  ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.fillStyle = col;
-  const txt = on ? 'LOCKED' : 'LOCKING'; ctx.strokeText(txt, x, y - R * s - 8); ctx.fillText(txt, x, y - R * s - 8);
+  const a = L.t, on = L.k >= 1, R = (a.r + 10) * SCALE, x = w2sx(a.x), y = w2sy(a.y, v25Z(a) + a.r * 0.5), go = ctx.globalCompositeOperation, ga = ctx.globalAlpha;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * (on ? 0.6 : 0.15 + 0.3 * L.k); ctx.drawImage(lightSprite(on ? '255,70,40' : '255,200,90'), x - R, y - R, R * 2, R * 2); ctx.globalAlpha = ga; ctx.globalCompositeOperation = go;
 }
-/* drawPlayer (local frame, facing +x): the Kestrel's tube and seeker head */
 function drawLockGun(p, w, bx, long, gh) {
   ctx.fillStyle = '#4a5a6a'; ctx.fillRect(-6, 1.5, long + 6, 9); ctx.fillStyle = 'rgba(210,230,250,.3)'; ctx.fillRect(-6, 1.5, long + 6, 2);
   ctx.fillStyle = '#1a1d22'; ctx.fillRect(long - 4, 0.5, 5, 11);

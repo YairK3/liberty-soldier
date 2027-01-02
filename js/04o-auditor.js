@@ -193,7 +193,6 @@ special('auditor', { name: 'Auditor', r: 12, hp: 95, speed: 104, dmg: 42, atk: 1
     const lens = auAiming(a) && !quiet && pen != null && Math.abs(angDiff(a.ang, Math.atan2(-ky, -kx))) < 0.55; a.open = lens;
     if (auAiming(a) && !quiet) a.auHurt += dmg * (lens ? 2 : 1); return dmg;
   },
-  marked: a => auAiming(a) || a.state === AU_ST.RECOIL, // the beam and the edge wedge say it: no SPOTTER plate over the lens
   die(a) { auHush(a); if (auDeployed(a)) AU.play('fracture', 0, a.x, a.y); },
   ground() {},
   lights(L, E, vis) { auLights(L, E, vis); }, marks() { auMarks(); },

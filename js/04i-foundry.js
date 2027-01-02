@@ -3,7 +3,7 @@
    One big attack at a time (BOSS_ATK.foundry through bossPick / bossStep), with FDRY.gap seconds between two:
      stomp    lifts its front (B.rearUp 0..1) and drops it: a disc under the front feet, then a ring to dive through. Twice in phase 3.
               Gone once both front legs are broken.
-     beam     "Audit": the furnace mask charges (B.beamTell 1..0, aim line at B.beamA), then sweeps toward B.beamDir (B.beamOn, B.beamL =
+     beam     "Audit": the furnace mask charges (B.beamTell 1..0, starts at B.beamA), then sweeps toward B.beamDir (B.beamOn, B.beamL =
               length, B.beamX/Y = where it ends). Rocks, props, walls, gun bodies, shield domes and (2.5D) cliffs stop it; a dive
               ducks under it. There and back again in phase 3.
      mortar   "Final notice", phase 2+: the chimneys lob shells that walk to the soldier. B.salvo = { x0, y0, h0, x, y, t, T, k: chimney }.
@@ -529,10 +529,8 @@ function foundryBeamDraw(B) {
   const P = foundryPose(B), [x0, y0] = foundryXY(B, P, 72, 0, 4), x1 = B.beamX, y1 = B.beamY, t = G.t, ln = (w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
   if (x1 == null || B.beamX0 == null) return;
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  if (!B.beamOn) { // the thin aim line
-    const f = 1 - B.beamTell, a = f > 0.5 ? 0.75 + 0.25 * Math.sin(t * 34) : 0.35 + f * 0.6;
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ln(5 + f * 5, 'rgba(255,60,20,' + a * 0.22 + ')'); ctx.globalCompositeOperation = 'source-over'; ln(2.6, 'rgba(255,60,24,' + a + ')'); ctx.globalCompositeOperation = 'lighter'; ln(1, 'rgba(255,190,130,' + a + ')'); fdGlow(x1, y1, 14 + f * 8, a);
-    ctx.globalCompositeOperation = 'lighter'; // sparks drawn into the mask
+  if (!B.beamOn) { const f = 1 - B.beamTell;
+    // sparks drawn into the mask
     for (let i = 0; i < 7; i++) { const an = i * 2.4 + 1, k = (t * 1.7 + i * 0.37) % 1, r = (1 - k) * 62; ctx.strokeStyle = 'rgba(255,170,80,' + k * f + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x0 + Math.cos(an) * r, y0 + Math.sin(an) * r); ctx.lineTo(x0 + Math.cos(an) * (r + 11), y0 + Math.sin(an) * (r + 11)); ctx.stroke(); }
     ctx.restore(); return;
   }
@@ -557,17 +555,12 @@ function foundryShellDraw(s, vis) {
   ctx.fillStyle = '#5a646e'; ctx.fillRect(-9, -4.4, 12, 8.8); ctx.fillStyle = 'rgba(230,238,246,.5)'; ctx.fillRect(-9, -3.8, 12, 1.5); ctx.fillStyle = '#c49a1e'; ctx.fillRect(-3, -4.6, 3, 9.2); ctx.fillStyle = '#2a3036'; for (const s2 of [-1, 1]) ctx.fillRect(-14, s2 * 5 - 1.2, 6, 2.4);
   fdGlow(-12, 0, 11, 1); fdGlow(8, 0, 6, 0.6); ctx.restore();
 }
-/* screen space (from coloMarks), both views: the drop ring and the ground the beam is about to sweep */
+/* screen space (from coloMarks), both views: the ground the beam is about to sweep, one red fan that is strongest where the beam starts */
 function foundryMarks(B) {
-  const z = SCALE, x = w2sx(B.x), y = w2sy(B.y, groundZ(B.x, B.y)), pulse = 0.5 + 0.5 * Math.sin(G.t * 18);
-  if (B.beamTell > 0 && B.beamX0 != null) { // a fading fan with arrows running the way it will turn
-    const f = 1 - B.beamTell, an = FDRY.beamSpin[B.phase - 1] * FDRY.beamT, R = FDRY.reach * z, mx = w2sx(B.beamX0), my = w2sy(B.beamY0, groundZ(B.beamX0, B.beamY0)), n = 7;
-    ctx.save(); ctx.translate(mx, my); ctx.scale(1, V25.KY); ctx.rotate(B.beamA); ctx.scale(1, B.beamDir);
-    for (let i = 0; i < n; i++) { ctx.fillStyle = 'rgba(255,90,30,' + (0.05 + 0.12 * f) * (1 - i / n) + ')'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, an * i / n, an * (i + 1) / n); ctx.closePath(); ctx.fill(); }
-    ctx.lineWidth = Math.max(2, 4 * z); ctx.lineCap = 'round';
-    for (const r of [0.34, 0.6, 0.86]) for (let i = 0; i < 4; i++) { const k = (i / 4 + G.t * 0.7) % 1, a = k * an, q = r * R, s = 13 * z; ctx.save(); ctx.rotate(a); ctx.translate(q, 0); ctx.strokeStyle = 'rgba(255,190,110,' + (0.25 + 0.55 * f) * Math.sin(k * Math.PI) + ')'; ctx.beginPath(); ctx.moveTo(-s, -s * 0.6); ctx.lineTo(0, s * 0.5); ctx.lineTo(s, -s * 0.6); ctx.stroke(); ctx.restore(); }
-    ctx.restore();
-  }
+  if (!(B.beamTell > 0) || B.beamX0 == null) return; const an = FDRY.beamSpin[B.phase - 1] * FDRY.beamT, n = 14, a = dangerK(1 - B.beamTell);
+  ctx.save(); ctx.translate(w2sx(B.beamX0), w2sy(B.beamY0, groundZ(B.beamX0, B.beamY0))); ctx.scale(1, V25.KY); ctx.rotate(B.beamA); ctx.scale(1, B.beamDir);
+  for (const k of [1, 0.97, 0.94, 0.91, 0.88]) for (let i = 0; i < n; i++) { ctx.fillStyle = 'rgba(' + DANGER_RGB + ',' + (a * 0.26 * (1 - 0.75 * i / n)).toFixed(3) + ')'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, FDRY.reach * SCALE * k, an * i / n, an * (i + 1) / n); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
 }
 function foundryLights(B, L, E) {
   const P = foundryPose(B), hot = B.hot || 0, c = foundryXY(B, P, -58, 0, 0), m = foundryXY(B, P, 70, 0, 4), ch = B.beamTell > 0 ? 1 - B.beamTell : B.beamOn ? 1 : 0;

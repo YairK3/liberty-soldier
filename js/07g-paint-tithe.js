@@ -111,7 +111,6 @@ function paintFab(n) {
     ctx.strokeStyle = 'rgba(255,60,40,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + Math.cos(an) * 26, ey + Math.sin(an) * 26); ctx.stroke();
     ctx.globalAlpha = 0.12 + 0.1 * Math.sin(n.pulse || 0); ctx.drawImage(lightSprite('255,110,40'), n.x - 4 - 24, n.y - 2 - 24, 48, 48); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go;
   }
-  for (const h of n.holes) if (!h.dead && h.hp < h.max) bar(h.x, h.y - h.r - 12, 34, h.hp / h.max, '#d59cff');
   return true;
 }
 /* Collector dropship: shadow on the ground and the hull at height (s = dropShip(d)) */

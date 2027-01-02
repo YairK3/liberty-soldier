@@ -162,7 +162,7 @@ async function view(query, on) {
     o.bad = names.filter(n => !PAINT.img[n].ok); o.miss = [];
     const S = G.world.outposts.filter(q => q.fac === 'bugs'); o.kinds = [...new Set(S.map(q => q.k))].sort().join();
     for (const q of S) for (const state of ['alive', 'dead']) { const was = q.dead; if (q.k !== 'fort') q.dead = state === 'dead';
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); worldMul(ctx, 0, 0); if (!site25Draw(q, 1e4, () => true)) o.miss.push(q.k + ' ' + state); v25Flush(); ctx.restore(); q.dead = was; }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); worldMul(ctx, 0, 0); if (!site25Draw(q, () => true)) o.miss.push(q.k + ' ' + state); v25Flush(); ctx.restore(); q.dead = was; }
     // every wall segment of a fort has standing parts along its whole length, and none in the gate gap
     o.off = 0; for (const q of S) if (q.k === 'fort') { const P = site25Parts(q), dist = (s, x, y) => { const f = clamp(((x - s.x0) * (s.x1 - s.x0) + (y - s.y0) * (s.y1 - s.y0)) / ((s.x1 - s.x0) ** 2 + (s.y1 - s.y0) ** 2), 0, 1); return Math.hypot(x - lerp(s.x0, s.x1, f), y - lerp(s.y0, s.y1, f)); };
       for (const p of P) o.off = Math.max(o.off, Math.min(...q.walls.map(s => dist(s, p.x, p.y))));

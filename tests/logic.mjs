@@ -1869,14 +1869,6 @@ try {
   console.log('Planet terrain, round-6 hazards and boosters');
   {
     const r = await page.evaluate(() => {
-      const chain = Array.from({ length: 6 }, (_, i) => ({ x: i * 34, y: (i % 2) * 12, r: 30 })), same = [{ x: 0, y: 0, r: 30 }, { x: 0, y: 0, r: 30 }, { x: 5, y: 0, r: 10 }];
-      const inside = chain.some(q => COMBAT.openArcs(chain, q).some(([a, b]) => { for (let k = 1; k < 20; k++) { const t = a + (b - a) * k / 20, x = q.x + Math.cos(t) * q.r, y = q.y + Math.sin(t) * q.r; if (chain.some(o => o !== q && Math.hypot(o.x - x, o.y - y) < o.r - 0.2)) return true; } return false; }));
-      return { inside, drawn: chain.every(q => COMBAT.openArcs(chain, q).length > 0), same: same.map(q => COMBAT.openArcs(same, q).length).join(), lone: COMBAT.openArcs([chain[0]], chain[0]).join() === '0,' + TAU };
-    });
-    check(!r.inside && r.drawn && r.same === '1,0,0' && r.lone, 'overlapping fire patches are outlined as one zone, not as a chain of rings (' + JSON.stringify(r) + ')');
-  }
-  {
-    const r = await page.evaluate(() => {
       const o = {}, keep = JSON.stringify(SAVE);
       // hazard pick by biome
       const sn = hazardKeys('snow'), sp = hazardKeys('spores'), as = hazardKeys('ash');
@@ -2197,12 +2189,12 @@ try {
       const a = t('uplink', 2, 500), b = t('uplink', 2, 480); o.keep = navPick([a, b], a) === a && navPick([a, b], null) === b;
       const keep = MRK.rects.slice(); MRK.rects.length = 0; MRK.rects.push({ left: VW - 200, right: VW, top: 0, bottom: VH });
       const A = navPlace(VW / 2, VH / 2, VW + 900, VH / 2, 20); o.wall = !A.in && Math.abs(A.x - (VW - 220)) < 1; o.view = navPlace(VW / 2, VH / 2, VW / 2 + 60, VH / 2, 20).in; MRK.rects.length = 0; MRK.rects.push(...keep);
-      const q = wlParse('OATHKEEPER [E] BOARD'), z = wlParse('[E] PLANT CHARGE'), c = wlParse('WARDEN RELAY 1/3'); o.parse = q.use && q.pre === 'OATHKEEPER' && q.act === 'BOARD' && z.act === 'PLANT CHARGE' && !c.use && Math.abs(c.f - 1 / 3) < 1e-9 && q.rank < z.rank && z.rank < wlParse('[E] OPEN CACHE').rank;
+      WL.n = 0; const P = G.player, had = [P.mech, P.car, P.emp]; P.mech = P.car = P.emp = null; wPrompt(P.x + 9, P.y, 4); wPrompt(P.x + 30, P.y, 0); drawWorldLabels(0, 1); o.key = WL.on && !WL.n && Math.abs(WL.x - w2sx(P.x + 30)) < 1; drawWorldLabels(0, 1); o.key = o.key && !WL.on; [P.mech, P.car, P.emp] = had;
       o.text = navText({ kind: 'nest', icon: 'nest' }, '', '90 m', 3) === '3 NESTS  90 m' && navText({ kind: 'nest', icon: 'fab' }, '', '', 2) === '2 FABS' && navText({ kind: 'uplink' }, '', '50 m', 1) === '50 m';
       return o;
     });
     check(r.pick && r.keep, 'the marked target is the ping, then what is in progress, then the nearest main objective, and does not flip between two at the same distance');
-    check(r.wall && r.view && r.parse && r.text, 'edge markers stop at HUD panels; labels and prompts are read into key, action and progress; crowded markers say how many');
+    check(r.wall && r.view && r.key && r.text, 'edge markers stop at HUD panels; one keycap, over the thing E tries first; crowded markers say how many');
   }
   // ===== Menu and HUD size, the war table's animation (10a-scale, 10b-warscene) =====
   {

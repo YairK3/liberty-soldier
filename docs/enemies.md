@@ -46,7 +46,7 @@
 - **Bailiffs** work in two teams that take turns (`M.turn`, `titheBound`): one runs to its next place on an arc in front of the soldier, the other shoots from cover, from high ground, or from behind a Surety (`suretyCover`) or an Assessor. Runners never shoot. If he is out of sight, one or two fire at the spot where he was last seen (`titheSuppress`, `a.sup`; the aim laser points at that spot, `machAim` in 04f). Never on Easy.
 - **Shears** hold behind the line until at least two shooters have him in view (or he reloads, or stands behind an Assessor), go in together from both sides (`M.wave`), and pull back. `TITHE.REST` is the gap to push in.
 - **Assessors** as a pair take a corner each, so each sees the other's back. **Levies** shell his last known place and back away from a rush.
-- **Liens** that see him tell every squad within 640 (`titheTick`): red light on him, a tone from the drone, one message per mission. Shoot the drone down and they lose him.
+- **Liens** that see him tell every squad within 640 (`titheTick`): the drone pulses red and sounds a tone, one message per mission. Shoot the drone down and they lose him.
 - **Hurt light units** hide behind a heavy. A **broken squad** (60% lost) falls back behind a fabricator, else to friends. Not on Easy.
 - **Smoke** between them: they spread out and hold fire for up to 7 s (`c.linkT` keeps them from searching on their own meanwhile), then look for a way round.
 

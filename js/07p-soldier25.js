@@ -95,14 +95,14 @@ function sol25Flames(a, bob) {
     g.addColorStop(0, 'rgba(255,240,190,.95)'); g.addColorStop(0.35, 'rgba(255,160,60,.75)'); g.addColorStop(1, 'rgba(255,80,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 3.2, y); ctx.quadraticCurveTo(x - 3.6, y + l * 0.5, x, y + l); ctx.quadraticCurveTo(x + 3.6, y + l * 0.5, x + 3.2, y); ctx.closePath(); ctx.fill(); }
   ctx.globalCompositeOperation = go;
 }
-/* what floats round him: the guard dog and the shield bubble */
+/* what floats round him: the guard dog, and the shield pack's flash */
 function sol25Pack(p, z) {
   const k = p.pack; if (!k) return;
   if (k.id === 'dog' && pl25Ok('kit-dog')) { const x = p.x + Math.cos(k.dogA) * 34, y = p.y + Math.sin(k.dogA) * 34, a = k.target ? Math.atan2(k.target.y - y, k.target.x - x) : k.dogA + Math.PI / 2;
     pl25Begin(x, y, 6 + Math.sin(G.t * 3) * 2); if (k.ammo <= 0) PL25.ga = 0.2; pl25Cell('kit-dog', pl25Yaw(a, 32), 0, 0, 0); pl25End(); }
-  if (k.id === 'shieldpack' && k.sh > 0 && !PL25.shade) { const f = k.sh / k.maxSh, hit = k.hitT > 0; pl25Begin(p.x, p.y, z); const y = -(z + 28) * V25.KZ, R = 36;
-    const g = ctx.createRadialGradient(-8, y - 12, 4, 0, y, R); g.addColorStop(0, 'rgba(110,200,255,.02)'); g.addColorStop(0.72, 'rgba(110,200,255,' + (0.05 + 0.05 * f + (hit ? 0.12 : 0)) + ')'); g.addColorStop(1, 'rgba(150,220,255,' + (0.22 + 0.2 * f + (hit ? 0.35 : 0)) + ')');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, y, R, 0, TAU); ctx.fill(); ctx.strokeStyle = hit ? 'rgba(220,245,255,.9)' : 'rgba(130,210,255,' + (0.25 + 0.3 * f) + ')'; ctx.lineWidth = hit ? 2 : 1; ctx.stroke(); pl25End(); }
+  if (k.id === 'shieldpack' && k.sh > 0 && k.hitT > 0 && !PL25.shade) { // the shield lights up only when it stops a hit
+    pl25Begin(p.x, p.y, z); const y = -(z + 28) * V25.KZ, R = 36, h = Math.min(1, k.hitT / 0.15), g = ctx.createRadialGradient(-8, y - 12, 4, 0, y, R); g.addColorStop(0, 'rgba(110,200,255,.02)'); g.addColorStop(0.8, 'rgba(150,220,255,' + 0.35 * h + ')'); g.addColorStop(1, 'rgba(150,220,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, y, R, 0, TAU); ctx.fill(); pl25End(); }
 }
 function pl25Dead(p) {
   const n = 'sol-dead-' + sol25Wt(); if (!pl25Ok(n)) return false; const k = Math.min(1, (G.t - p.deadT) / 0.25);

@@ -28,7 +28,7 @@ const SHOW_NUM = ['', 'I', 'II', 'III', 'IV'];
 const SHOW_K = { wake: 3.5, card: 1.15, inn: 0.6, out: 0.55, noSkip: 0.6, grace: 1, max: 9, slow: 0.3, blow: 0.13, bar: 0.11 };
 const SHOW = {
   w: null, k: '', B: null, t: 0, T: 0, wt: 0, cam: false, noCam: false, skip: false, e: 0, e0: 0, mul: 1, owe: 0, rdt: 0, safeT: 0, slowT: 0, slowD: 1, slowK: 1,
-  base: { x: 0, y: 0, z: 0 }, pose: { x: 0, v: 0, s: 0, on: false }, box: { x0: 0, x1: 0, v0: 0, v1: 0 }, seen: {}, rings: [], ban: null, card: null, staged: null, stagedT: 0, rag: 0,
+  base: { x: 0, y: 0, z: 0 }, pose: { x: 0, v: 0, s: 0, on: false }, box: { x0: 0, x1: 0, v0: 0, v1: 0 }, seen: {}, ban: null, card: null, staged: null, stagedT: 0, rag: 0,
   bar: { B: null, tr: 1, hold: 0, last: 1, arm: 0, weak: 0, hit: 0, fill: 1, fade: 0, t: 0, leg: [] }, barOn: 0, cine: false, y0: 58, msgY: 0, rectT: -1, wpnR: 0, barW: 0, mg: '', pads: null // pads: buttons already held when it began don't skip it
 };
 const SHOW_NONE = { sub: '', ph: [], line: {} };
@@ -43,7 +43,7 @@ function bossShowCine() { return SHOW.k !== '' && SHOW.w === G.world && !G.playe
 function bossShowSafe() { return SHOW.w === G.world && (SHOW.k !== '' || SHOW.safeT > 0); }
 function showReset() { // a new mission, or back on the ship: nothing carries over
   bossCamOff(); const S = SHOW, b = S.bar;
-  S.w = G.world; S.k = ''; S.B = S.ban = S.card = S.staged = null; S.t = S.e = S.owe = S.rdt = S.safeT = S.slowT = 0; S.seen = {}; S.rings.length = 0; S.skip = false; S.pose.on = false;
+  S.w = G.world; S.k = ''; S.B = S.ban = S.card = S.staged = null; S.t = S.e = S.owe = S.rdt = S.safeT = S.slowT = 0; S.seen = {}; S.skip = false; S.pose.on = false;
   b.B = null;
 }
 
@@ -61,7 +61,6 @@ function bossShowPhase(B, n) {
   if (SHOW.w !== G.world) showReset();
   const T = showTxt(B), at = showAt(B), kick = SAVE.acc.kick, p = G.player, d = Math.hypot(at.x - p.x, at.y - p.y) || 1;
   showBanner(B, SHOW_NUM[n] || '', showPh(B, n) || 'Phase ' + n, showName(B));
-  showRing(at, 760, 0.9, showCol(B)); showRing(at, 460, 0.7, '#fff2d8');
   coloDirt(at.x, at.y, 16, 260); addLight(at.x, at.y, 420, showRgb(showCol(B)), 0.5, 0.9);
   if (!SHOW.k) { SHOW.slowT = SHOW.slowD = 0.75; SHOW.slowK = 0.25; SHOW.owe = Math.max(SHOW.owe, STEP * 3); }
   G.shake = Math.max(G.shake, 16); G.kick.x = clamp(G.kick.x + (p.x - at.x) / d * 12 * kick, -14, 14); G.kick.y = clamp(G.kick.y + (p.y - at.y) / d * 12 * kick, -14, 14); // the roar shoves the camera
@@ -72,7 +71,7 @@ function bossShowPhase(B, n) {
 function bossShowStagger(B, sec, why) { // the bar itself cracks open (bossBar): that is the message
   if (SHOW.w !== G.world) showReset();
   const at = showAt(B); B.stagTxt = (why || '').toUpperCase(); B.stagMax = sec || B.stag || 1; B.stagEnd = G.t + B.stagMax;
-  showRing(at, 420, 0.6, '#ffd75a'); G.shake = Math.max(G.shake, 10); addLight(at.x, at.y, 360, '255,215,110', 0.5, 0.9);
+  G.shake = Math.max(G.shake, 10); addLight(at.x, at.y, 360, '255,215,110', 0.5, 0.9);
   if (!SHOW.k) { SHOW.slowT = SHOW.slowD = 0.35; SHOW.slowK = 0.35; SHOW.owe = Math.max(SHOW.owe, STEP * 3); }
   AU.play('shieldbreak', 0, at.x, at.y); AU.play('fracture', 0, at.x, at.y); AU.play('stagger', 0, at.x, at.y); AU.play('sting');
 }
@@ -84,7 +83,7 @@ function bossShowDown(B) {
     const id = (B.kind || '').replace(/[^a-z]/g, '').slice(0, 16) + clamp(G.diffIdx | 0, 0, 3), was = (SAVE.bossBest || (SAVE.bossBest = {}))[id];
     foot = 'TIME ' + fmtTime(sec) + (was && was <= sec ? '   ·   BEST ' + fmtTime(was) : was ? '   ·   NEW BEST' : ''); if (!was || sec < was) SAVE.bossBest[id] = sec;
   }
-  showRing(at, 900, 1, showCol(B)); SHOW.slowT = 0; SHOW.staged = null;
+  SHOW.slowT = 0; SHOW.staged = null;
   if (!showBig(B) || G.state !== 'play' || G.result || p.dead || p.dropT > 0) { showBanner(B, '', showName(B) + ' ' + (T.down || 'down').toLowerCase(), foot); return; }
   showBegin('down', B, SHOW_K.max); SHOW.card = { at: 99, a: showName(B).toUpperCase(), b: (T.down || 'down').toUpperCase(), sub: '', foot, col: showCol(B) };
 }
@@ -111,7 +110,7 @@ function showScale() { // how fast the game runs now
   else if (S.slowT > 0) s = lerp(1, S.slowK, clamp(S.slowT / S.slowD * 1.6, 0, 1));
   return s;
 }
-function showBusy() { const S = SHOW; return S.k !== '' || S.slowT > 0 || S.safeT > 0 || !!S.ban || S.rings.length > 0; }
+function showBusy() { const S = SHOW; return S.k !== '' || S.slowT > 0 || S.safeT > 0 || !!S.ban; }
 function bossShowTime(real, dt) { // from frame(): real = the frame's length, dt = after hitstop; returns the simulation time to add
   if (SHOW.w !== G.world || (G.state !== 'play' && G.state !== 'pause' && showBusy())) showReset();
   if (dt <= 0 || G.state !== 'play' || !showBusy()) return dt;
@@ -130,7 +129,6 @@ function updateBossShow(dt) { // every simulation step
 function showTick(dt) { // real seconds
   const S = SHOW, p = G.player; S.rdt += dt; S.safeT = Math.max(0, S.safeT - dt); S.slowT = Math.max(0, S.slowT - dt);
   if (S.ban && (S.ban.t += dt) > S.ban.T) S.ban = null;
-  for (let i = S.rings.length - 1; i >= 0; i--) if ((S.rings[i].t += dt) > S.rings[i].T) S.rings.splice(i, 1);
   if (!S.k) return;
   G.flash = Math.max(0, Math.min(G.flash || 0, 0.25) - dt * 2.2); // the blasts' own flash would hang in the air at this speed
   const t0 = S.t, B = S.B; S.t += dt;
@@ -138,7 +136,7 @@ function showTick(dt) { // real seconds
   for (const k of SHOW_PADS) if (BIND.down.has(k) && !S.pads.has(k)) bossShowSkip(); // pressed since it began
   if (S.k === 'wake' && S.card && t0 < S.card.at && S.t >= S.card.at && !S.skip) { const at = showAt(B); AU.play('bigboom', 0, at.x, at.y); AU.play(B.kind === 'foundry' ? 'mstep' : 'roar', 1, at.x, at.y); G.shake = Math.max(G.shake, 9); }
   if (S.k === 'down' && !S.wt && !S.skip && (S.t > 3.6 || (S.t > 1.5 && (B.deadT == null || B.deadT >= (B.kind === 'foundry' && V25.on ? 2.2 : 1.55))))) { // the last blast: white, then quiet
-    const at = showAt(B); S.wt = S.t; S.card.at = S.t + 0.45; S.T = S.t + 3.5; blastFx(at.x, at.y, 150); showRing(at, 1000, 1.1, '#fff2d8'); G.shake = Math.max(G.shake, 22); AU.play('bigboom', 0, at.x, at.y); AU.play('heavy', 0, at.x, at.y); AU.muffle(3);
+    const at = showAt(B); S.wt = S.t; S.card.at = S.t + 0.45; S.T = S.t + 3.5; blastFx(at.x, at.y, 150); G.shake = Math.max(G.shake, 22); AU.play('bigboom', 0, at.x, at.y); AU.play('heavy', 0, at.x, at.y); AU.muffle(3);
   }
   if (S.k === 'down' && S.card && t0 < S.card.at && S.t >= S.card.at && !S.skip) AU.play('sting');
   const inn = showEase(S.t / SHOW_K.inn), out = showEase((S.T - S.t) / SHOW_K.out); S.e = S.noCam ? 0 : Math.min(Math.max(S.e0, inn), out);
@@ -178,7 +176,6 @@ function showAt(B) { // where it stands: the worm's middle while it is out of th
 /* ---------- drawing ---------- */
 const SHOW_RGB = {};
 function showRgb(c) { return SHOW_RGB[c] || (SHOW_RGB[c] = '' + hexRgb(c)); }
-function showRing(at, R, T, col) { if (SHOW.rings.length < 8) SHOW.rings.push({ x: at.x, y: at.y, z: groundZ(at.x, at.y), R, T, t: 0, col: showRgb(col) }); }
 function showBanner(B, num, txt, sub) { SHOW.ban = { t: 0, T: 2.5, num, txt: txt.toUpperCase(), sub: (sub || '').toUpperCase(), col: showCol(B) }; }
 /* spaced capitals, letter by letter (canvas letterSpacing isn't in GLX). f = how far the word has come in, 0..1. Returns its width */
 const SHOW_W = {};
@@ -204,7 +201,7 @@ function drawBossShow() { // last thing draw() does
   const cine = on && bossShowCine(); if (cine !== S.cine) { S.cine = cine; $('hud').classList.toggle('cine', cine); }
   showMsgRoom(on);
   if (!on || !showBusy()) return;
-  const g = ctx; g.save(); drawShowRings();
+  const g = ctx; g.save();
   if (S.k === 'down' && S.wt && !S.skip) { const f = S.t - S.wt, a = Math.min(f / 0.07, clamp(1 - (f - 0.22) / 1.1, 0, 1)) * 0.85 * SAVE.acc.flash; if (a > 0) { g.fillStyle = 'rgba(255,248,236,' + a.toFixed(3) + ')'; g.fillRect(0, 0, VW, VH); } }
   if (S.k && !G.player.dead) {
     const e = S.skip ? S.e : Math.max(S.e, showEase(S.t / 0.35) * showEase((S.T - S.t) / 0.4)), h = VH * SHOW_K.bar * e;
@@ -237,18 +234,6 @@ function drawShowBanner(b) { // a phase's name: short, clear of the middle of th
   showLine(cx, y + sz * 0.27, Math.max((w + nw) * 0.65, 160), clamp(b.t / 0.4, 0, 1), b.col, al);
   if (b.sub) { const s2 = Math.max(12, sz * 0.27), fn = showFont(s2, 600), t2 = s2 * 0.3; showWord(b.sub, cx - showWidth(b.sub, fn, t2) / 2, y + sz * 0.27 + s2 * 1.35, fn, t2, '#c3cbd6', 1, al); }
 }
-function drawShowRings() { // shock rings running out over the ground
-  const g = ctx; g.globalCompositeOperation = 'lighter';
-  for (const r of SHOW.rings) {
-    const f = r.t / r.T, R = r.R * (1 - (1 - f) ** 3) * SCALE, a = (1 - f) ** 1.5; if (R < 4 || a <= 0.01) continue;
-    const x = w2sx(r.x), y = w2sy(r.y, r.z), w = 1 - Math.min(0.5, 90 * SCALE / R); if (x < -R || y < -R || x > VW + R || y > VH + R) continue;
-    g.save(); g.translate(x, y); g.scale(1, V25.KY); const gr = g.createRadialGradient(0, 0, R * w, 0, 0, R);
-    gr.addColorStop(0, 'rgba(' + r.col + ',0)'); gr.addColorStop(0.7, 'rgba(' + r.col + ',' + (0.4 * a).toFixed(3) + ')'); gr.addColorStop(0.93, 'rgba(255,244,222,' + (0.75 * a).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,244,222,0)');
-    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill(); g.restore();
-  }
-  g.globalCompositeOperation = 'source-over';
-}
-
 /* the camera of both views: 09c-camfeel follows the soldier, and a boss's entrance and death borrow the picture */
 function camFollow(dt) { bossCamOff(); camFollowSoldier(dt); bossCamOn(); }
 

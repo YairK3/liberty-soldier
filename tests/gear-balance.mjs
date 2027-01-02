@@ -21,7 +21,7 @@ const r = await page.evaluate(() => {
   p = arena(); { // a shield pack that breaks pushes small enemies off
     p.pack = makePack('shieldpack'); p.pack.sh = 1; const a = put('skitter', 1840, 1800); buildAlienGrid(); hurtPlayer(5, false, 1840, 1800); updatePack(p, STEP); o.burst = a.x > 1875 && a.stun > 1 && !p.pack.burst; }
   p = arena(); { // the rocket sentry's direct hit goes through a brute's plate
-    const t = { type: 'rsentry', x: 1700, y: 1800, ang: 0, ammo: 5, maxAmmo: 5, life: 50, maxLife: 50, fireT: 0, target: null, retarget: 0, losT: 0, ringT: 3 }; G.turrets.push(t); p.x = 1400;
+    const t = { type: 'rsentry', x: 1700, y: 1800, ang: 0, ammo: 5, maxAmmo: 5, life: 50, maxLife: 50, fireT: 0, target: null, retarget: 0, losT: 0 }; G.turrets.push(t); p.x = 1400;
     const a = put('brute', 2000, 1800); let n = 0; while (a.hp > 0 && n++ < 240) { a.x = 2000; a.y = 1800; a.ang = Math.PI; a.stun = 9; simulationStep(); } o.rocket = a.hp <= 0 && t.ammo >= 3; }
   for (const k of ['hmgnest', 'atnest']) { p = arena(); // mounted guns hit what stands against the barrel
     EMP.list.length = 0; const e = spawnEmplace(k, 1800, 1800, 0) || EMP.list[0]; e.deploy = 0; const a = put('brute', 1846, 1800, 5000); p.emp = e; e.man = true; const h = a.hp;

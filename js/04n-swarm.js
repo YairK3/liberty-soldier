@@ -217,7 +217,7 @@ function swarmHome(a, p) {
   a.swM = null; swPress(a); a.lastX = SWM.seenX; a.lastY = SWM.seenY; a.unseen = 0;
   if (!there) return;
   let n = swD('home'); // friends who believe it come along
-  for (const b of G.aliens) if (n > 0 && b.hp > 0 && !b.aggro && !b.tut && !b.guard && swSmall(b) && !b.d.sp && d2(a.x, a.y, b.x, b.y) < 220 * 220) { n--; b.aggro = b.spotted = true; b.alertT = 0.8; b.lastX = SWM.seenX; b.lastY = SWM.seenY; b.unseen = 0; }
+  for (const b of G.aliens) if (n > 0 && b.hp > 0 && !b.aggro && !b.tut && !b.guard && swSmall(b) && !b.d.sp && d2(a.x, a.y, b.x, b.y) < 220 * 220) { n--; b.aggro = b.spotted = true; b.lastX = SWM.seenX; b.lastY = SWM.seenY; b.unseen = 0; }
 }
 
 /* ---------- one bug ---------- */
@@ -279,23 +279,6 @@ function swarmLane(a, spd) {
   }
   return false;
 }
-/* ---------- what you see: jaws snapping over the skitters that are about to surge, eyes of the hunters that are coming ---------- */
-SPECIALS.swarm = { id: 'swarm', n: 0, fac: 'none', ready: false, start: swarmStart, tick: swarmTick, marks: swarmMarks }; // no unit: only borrows the clock and the drawing hook of 04n-specials
+/* ---------- hooks into the shared clock ---------- */
+SPECIALS.swarm = { id: 'swarm', n: 0, fac: 'none', ready: false, start: swarmStart, tick: swarmTick }; // no unit: only borrows the clock of 04n-specials
 const SWARM_P = tactPolicy('bugs', { tokens: { melee: SWM.D.bite.slice(), fire: [2, 3, 5, 7], heavy: [1, 1, 2, 3] }, ring: 100, plan: swarmPlan, steer: swarmSteer });
-function swarmMarks() {
-  if (!swarmOn()) return;
-  const W = SWM.warn;
-  if (W <= 0 && !SWM.wave) return;
-  ctx.save(); ctx.lineCap = 'round';
-  if (W > 0) {
-    const k = clamp(1 - W / 0.45, 0, 1), s = 5 * SCALE;
-    ctx.beginPath();
-    for (const a of SWM.sk) if (a.hp > 0 && a.swD < 360) { const x = w2sx(a.x), y = w2sy(a.y, v25Z(a)) - (a.r * 1.9 + 8) * SCALE, o = s * (1.1 - 0.8 * k); ctx.moveTo(x - o - s * 0.5, y - s); ctx.lineTo(x - o * 0.3, y + s * 0.4); ctx.moveTo(x + o + s * 0.5, y - s); ctx.lineTo(x + o * 0.3, y + s * 0.4); }
-    ctx.strokeStyle = 'rgba(10,15,20,.75)'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = 'rgba(255,190,70,.95)'; ctx.lineWidth = 2.2; ctx.stroke();
-  }
-  if (SWM.wave) for (const a of SWM.hu) if (a.hp > 0 && a.swM === 'rush' && a.state === 0 && !(a.stalk && !stalkerSeen(a))) { // two red eyes over a hunter that is on its way
-    const x = w2sx(a.x), y = w2sy(a.y, v25Z(a)) - (a.r * 2 + 7) * SCALE, s = SCALE; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue;
-    for (const c of ['rgba(10,15,20,.75)', '#ff5a3c']) { ctx.fillStyle = c; const g = c[0] === '#' ? 0 : 1.4 * s; ctx.beginPath(); for (const k of [-1, 1]) { ctx.moveTo(x + k * (1.2 * s - g * 0.5), y + 1.6 * s + g); ctx.lineTo(x + k * (6 * s + g), y - 2.4 * s - g); ctx.lineTo(x + k * (5 * s + g), y + 1.4 * s + g); ctx.closePath(); } ctx.fill(); }
-  }
-  ctx.restore();
-}

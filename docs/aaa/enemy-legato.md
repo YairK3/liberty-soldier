@@ -4,8 +4,8 @@ Rules and effects `js/04o-legato.js` (its header is the short description), art 
 
 ## How it plays
 - **Perch**: every 1.5-2.4 s it scores nine places 190-340 units from the soldier (`legScore`: high ground at an edge, a rock to stand by, his flank, short way) and walks to the best one. `d.climb` lets it cross cliffs at 55% speed (`h25Climbs`, `h25BugMul` in 04m).
-- **Strand**: 0.55 s wind-up (tail curls over the head, spinneret lights up, ring and dashed line), then a strand at 430 units/s at the spot where the soldier stands. Sidestep, dive, cover, shield domes, a melee swing or a stagger beat it.
-- **Snare** `LEG.sn`, one at a time: 2.5 s, 40% speed, no sprint, pulled at 24 units/s. A dive, melee swing, stim (also at full health), jump pack or getting into a hull ends it, and so does stunning, staggering or killing the Legato, or getting 540 away. Then 4.2 s without strands.
+- **Strand**: 0.55 s wind-up (tail curls over the head, spinneret lights up), then a strand at 430 units/s at the spot where the soldier stands. Sidestep, dive, cover, shield domes, a melee swing or a stagger beat it.
+- **Snare** `LEG.sn`, one at a time: 2.5 s, 40% speed, no sprint, pulled at 24 units/s. A dive, melee swing, stim (also at full health), jump pack or getting into a hull ends it, and so does stunning, staggering or killing the Legato, or getting 540 away. Then 4.2 s without strands. While snared a bare melee key stands over the soldier (`wPrompt`).
 - **Resin** `LEG.pt`: at most 4 patches each (12 on the map), 12 s, speed x0.62, laid on the way between it and the soldier, never within 85 of him. Fire, flames and blasts burn it off, and fire spreads between touching patches.
 - **Rushed** (within 135): runs along the slope or to the side; one weak nip.
 

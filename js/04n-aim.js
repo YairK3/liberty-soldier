@@ -5,15 +5,16 @@
    What the shot will do: aimLook(p, dt), once per step after p.ang is known, walks the line of fire to the first rock, cliff or building and
      the first enemy on it. The laser ends there (aimLaser) and the crosshair says so.
    Crosshair: the gap is the real spread cone at the cursor's distance (aimCone); recoil (G.bloom) pushes the arms out on top of it.
-     Cross = rifles and small arms, ring = shotgun and flamethrower, dot with side ticks = precision, three ticks and a ring on the
-     ground = explosives (the ring is the blast radius where the round goes off). Dim = out of range or something is in the way (a
+     Cross = rifles and small arms, ring = shotgun and flamethrower, dot with side ticks = precision, three ticks =
+     explosives. Dim = out of range or something is in the way (a
      small X marks where the shot stops). Red = the blast would reach you, or colonists stand in the line of fire. The centre dot turns
      amber on an enemy the shot will reach, hollow when his armour there would stop it.
    Hit marks: aimHit(a, kind) for one hit, aimBlast(x, y, r, kills) after a blast of your own. One mark per kind that pops again on
      every hit, so 15 hits a second pulse instead of piling up. Shapes differ, not only colours: X hit, slash half damage, barred ring
      ricochet, diamond weak point; a kill adds four red wedges that fly apart, a ring on top for heavies. A thin arc on the left shows
      the health of the heavy you are hitting and the chunk just taken.
-   Damage direction: aimHurt(sx, sy, dmg) fills HITDIR; hits from the same side join into one arrow that grows with the damage.
+   Damage direction: aimHurt(sx, sy, dmg) fills HITDIR; hits from the same side join into one. It is drawn as the red screen edge
+     leaning to that side (09-render, aimHurtFrom), no arrows.
    Pad: aimPad(ax, ay): dead zone, and the reticle turns slower across enemies (SAVE.controls.assist). */
 const AIM = {
   k: 0, e: 0, w: null, p: null,   // steady aim (eased, and the raw timer), the mission and soldier this state belongs to
@@ -38,7 +39,7 @@ function aimStep(p, dt) {
   for (const q in AIM_MARK) { const m = AIM_MARK[q]; if (m.t > 0) { m.t -= dt; m.pop *= 1 - 15 * dt; } }
   if (A.tgT > 0) { A.tgT -= dt; const a = A.tg; if (a) A.tgHp += (Math.max(0, a.hp) - A.tgHp) * (A.tgT < 0.75 ? 8 * dt : 0); } // the chunk just taken stays white for a moment
   for (const h of HITDIR) if (h.t > 0) {
-    h.t -= dt; h.age += dt;
+    h.t -= dt;
     const dx = h.x - p.x, dy = h.y - p.y; if (dx * dx + dy * dy > 1600) h.ang = Math.atan2(dy, dx); // keeps pointing there while you run
   }
   return 1 + (AIMK.zoom - 1) * A.k;
@@ -133,26 +134,12 @@ function aimBlast(x, y, r, k0) {
 function aimHurt(sx, sy, dmg) {
   const p = G.player, ang = Math.atan2(sy - p.y, sx - p.x); let q = null;
   for (const h of HITDIR) if (h.t > 0 && Math.abs(angDiff(h.ang, ang)) < 0.6) { q = h; break; }
-  if (q) { const f = clamp(q.t / q.max, 0, 1); q.amt = Math.min(80, q.amt * f + dmg); if (dmg > 2) q.age = Math.min(q.age, 0.05); }
-  else { for (const h of HITDIR) if (!q || h.t < q.t) q = h; q.amt = dmg; q.age = 0; } // a free one, else the oldest
+  if (q) { const f = clamp(q.t / q.max, 0, 1); q.amt = Math.min(80, q.amt * f + dmg); }
+  else { for (const h of HITDIR) if (!q || h.t < q.t) q = h; q.amt = dmg; } // a free one, else the oldest
   q.ang = ang; q.x = sx; q.y = sy; q.max = q.t = 0.7 + Math.min(0.6, q.amt / 60);
 }
-/* red arrows round the soldier toward whatever hurt him: they land with a snap, are wider for more damage and fade out */
-function drawHitMarkers(dt, sx = 0, sy = 0) {
-  const p = G.player; let px, py;
-  for (const h of HITDIR) {
-    if (h.t <= 0) continue;
-    if (px == null) { px = w2sx(p.x, sx); py = w2sy(p.y, v25Z(p), sy); }
-    const s = clamp(h.amt / 40, 0, 1), f = clamp(h.t / h.max, 0, 1), a = Math.atan2(Math.sin(h.ang) * V25.KY, Math.cos(h.ang)), hw = 0.13 + 0.25 * s;
-    const R = 84 + 22 * Math.max(0, 1 - h.age / 0.09), tip = R + 13 + 12 * s;
-    ctx.globalAlpha = Math.min(1, f * 1.7) * (0.65 + 0.35 * s);
-    ctx.beginPath(); ctx.arc(px, py, R, a - hw, a + hw); ctx.lineTo(px + Math.cos(a) * tip, py + Math.sin(a) * tip); ctx.closePath();
-    ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#090d14'; ctx.stroke();
-    ctx.fillStyle = s > 0.6 ? '#ff2a1c' : '#ff4a38'; ctx.fill();
-    if (h.age < 0.12) { ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffe3cc'; ctx.stroke(); }
-  }
-  ctx.globalAlpha = 1;
-}
+/* the strongest live hit, or null: 09-render leans the red screen edge to that side */
+function aimHurtFrom() { let q = null, s = 0; for (const h of HITDIR) { const v = h.t > 0 ? h.amt * h.t / h.max : 0; if (v > s) { s = v; q = h; } } return q; }
 
 /* ---------- crosshair ---------- */
 function aimShape(d) { return d.blast ? 'blast' : d.pellets || d.flame ? 'ring' : !d.arc && (d.spread || 0) <= 0.02 ? 'dot' : 'cross'; }
@@ -182,7 +169,7 @@ function drawCrosshair() {
       const r = Math.max(9, cone) + bl * 0.5; R = Math.max(R, r + 7);
       for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; ctx.moveTo(x + Math.cos(a - 0.42) * r, y + Math.sin(a - 0.42) * r * V25.KY); ctx.ellipse(x, y, r, r * V25.KY, 0, a - 0.42, a + 0.42); }
     } else if (kind === 'dot') { const o = 10 + bl; aimTicks(x, y, o, o, 6, false); }
-    else if (kind === 'blast') { const o = 7 + bl; if (live) aimRing(bad, A.block); ctx.beginPath(); aimTicks(x, y, o, o, 6, false); }
+    else if (kind === 'blast') { const o = 7 + bl; aimTicks(x, y, o, o, 6, false); }
     else { const len = d.oneHand ? 5 : 8; aimTicks(x, y, g + bl, g * V25.KY + bl, len, !d.heavy); R = Math.max(R, g + bl + len + 5); }
     aimStroke(col, w, al);
     const on = live && A.foe && !A.block; aimDot(x, y, bad ? col : on ? A.hard ? '#aeb9c6' : '#ffb347' : '#fff', kind === 'dot' || on ? 1.6 : 1, on && A.hard);
@@ -198,11 +185,6 @@ function drawCrosshair() {
 function aimDot(x, y, col, r, hollow) {
   ctx.globalAlpha = 1; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - r - 1, y - r - 1, 2 * r + 2, 2 * r + 2); ctx.fillStyle = col;
   if (hollow) { ctx.fillRect(x - 3, y - 3, 6, 6); ctx.fillStyle = '#0a0e14'; ctx.fillRect(x - 1.7, y - 1.7, 3.4, 3.4); } else ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-}
-/* the blast radius on the ground where the round will go off */
-function aimRing(bad, block) {
-  const A = AIM, r = curWeapon().def.blast.r * SCALE, cx = w2sx(A.bx), cy = w2sy(A.by, groundZ(A.bx, A.by));
-  ctx.beginPath(); ctx.ellipse(cx, cy, r, r * V25.KY, 0, 0, TAU); ctx.globalAlpha = bad ? 0.9 : 0.3; ctx.lineWidth = bad ? 2.5 : 1.5; ctx.strokeStyle = bad ? '#ff4a38' : block ? '#ffb07a' : '#ffe2b8'; ctx.stroke();
 }
 /* magazine or reload arc on the right of the crosshair, filling bottom to top */
 function aimAmmo(x, y, R, p, wp) {

@@ -13,7 +13,7 @@
    Hooks: damageAlien (coloHit), updateAliens (parts skip the AI), spawnAlien (parts don't count against the bug cap),
    drawAlien (parts aren't drawn there), genObjectives (genColossus), objStart (coloStart), updateObjectives (updateColossi),
    objPoints (coloPoints), objLights (coloLights), 09-render draw (drawColoGround, drawColoAir) and drawTelegraphs (coloMarks:
-   lanes, rings and the boss health bar), 10-hud (coloCard, coloBrief, ocIcon), 11-main musicMood (boss music via a.big).
+   ground about to be hit, and the boss health bar), 10-hud (coloCard, coloBrief, ocIcon), 11-main musicMood (boss music via a.big).
    Debug/tests: spawnColossus(kind, x, y); window.__colossus = 'worm' | 'foundry' | 'fermata' | 'off' forces or blocks it. */
 const COLO = {
   worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 19000, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55,
@@ -281,7 +281,7 @@ function updateFermata(B, dt, p, alive) {
   B.ang += angDiff(B.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 2);
   // keeps every Coda near it at full shield
   B.shT = (B.shT || 0) - dt;
-  if (B.shT <= 0) { B.shT = 0.5; B.links = []; queryAliens(B.x, B.y, d.shieldR); for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.d.coda && a.shMax > 0 && d2(a.x, a.y, B.x, B.y) < d.shieldR * d.shieldR) { a.shp = Math.min(a.shMax, a.shp + a.shMax * 0.25); a.shT = 0; B.links.push(a); } } }
+  if (B.shT <= 0) { B.shT = 0.5; queryAliens(B.x, B.y, d.shieldR); for (let n = 0; n < nearN; n++) { const a = G.aliens[NEAR[n]]; if (a.hp > 0 && a.d.coda && a.shMax > 0 && d2(a.x, a.y, B.x, B.y) < d.shieldR * d.shieldR) { a.shp = Math.min(a.shMax, a.shp + a.shMax * 0.25); a.shT = 0; } } }
   if (B.awake && alive) {
     if (B.open > 0) { B.open -= dt; if (B.open <= 0) B.volT = rand(3.5, 5); }
     else if (B.vol > 0) { B.volT -= dt; if (B.volT <= 0) { B.volT = 0.35; B.vol--; const ba = Math.atan2(dy, dx); for (let k = -2; k <= 2; k++) { const b = fireBullet(B.x + Math.cos(ba) * 30, B.y - B.h * 0.5 + Math.sin(ba) * 30, ba + k * 0.22, 260, d.dmg, 1, 3, null, ORB_COL); if (b) b.src = 'a Fermata orb'; } AU.play('orb', 0, B.x, B.y); if (B.vol <= 0) { B.open = 3.2; AU.play('cpop', 0, B.x, B.y); } } }
@@ -376,7 +376,6 @@ function drawColoAir(vis) {
 }
 function drawFermata(B) {
   const h = B.h || 0, x = B.x, y = B.y - h, fl = B.flash > 0 && !B.dead, op = B.open > 0 ? Math.min(1, (3.2 - B.open) * 4, B.open * 3) : 0;
-  if (!B.dead && B.links) { ctx.strokeStyle = 'rgba(214,140,255,' + (0.25 + 0.15 * Math.sin(G.t * 6)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -G.t * 30; ctx.beginPath(); for (const a of B.links) if (a.hp > 0) { ctx.moveTo(x, y + 10); ctx.lineTo(a.x, a.y); } ctx.stroke(); ctx.setLineDash([]); }
   ctx.save(); ctx.translate(x, y);
   ctx.fillStyle = '#2a1e40'; for (let k = 0; k < 3; k++) { const an = B.t * 0.6 + k * TAU / 3; ctx.beginPath(); ctx.ellipse(Math.cos(an) * 40, Math.sin(an) * 18 + 16, 6, 14, an, 0, TAU); ctx.fill(); } // trailing vanes
   const g = ctx.createRadialGradient(-12, -16, 4, 0, 0, 52); g.addColorStop(0, fl ? '#fff' : '#efe2ff'); g.addColorStop(0.5, fl ? '#ddd' : '#9a86c8'); g.addColorStop(1, '#2a1e40');
@@ -398,11 +397,9 @@ function coloLights(L, E) {
     else if (B.kind === 'fermata') { L(B.x, B.y - (B.h || 0), 180, '214,140,255', 0.45); E(B.x, B.y - (B.h || 0), 18, '230,170,255', B.open > 0 ? 1 : 0.6); }
   }
 }
-/* screen space, after the lighting (from drawTelegraphs): the worm's lane and burst ring, the factory's drop ring, the boss bar */
+/* screen space, after the lighting (from drawTelegraphs): ground that is about to be hit, and the boss bar */
 function coloMarks() {
-  const L = G.colossi;
-  if (L) for (const B of L) if (!B.dead) drawBossTells(B); // 09c-boss-marks: the worm's burst and lane, the factory's drop ring
-  if (L) for (const B of L) if (!B.dead && B.kind === 'foundry') foundryMarks(B); // the beam's fan
-  if (BOSS_Z.length || MK.cracks.length) { const k = miniMask(); drawBossZones(); if (k) ctx.restore(); } // 04o: the marks go round a mini-boss, not over it
+  for (const B of G.colossi || []) if (!B.dead) { if (B.kind === 'foundry') foundryMarks(B); else drawBossTells(B); } // the beam's fan; 09c-boss-marks: the worm's lane
+  if (BOSS_Z.length || MK.cracks.length) drawBossZones();
   bossBar(); // a mini-boss has one too (09c-boss-show)
 }

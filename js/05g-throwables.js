@@ -168,8 +168,8 @@ gearOn('ground', vis => {
   const ok = thwOk();
   for (const s of THW.sinks) if (vis(s.x, s.y, s.r)) { thwWell(s); if (ok) V25Q.add(v25Key(s.y, 14), thwSink25, s); else thwPaint('sinkOpen', s.x, V25.on ? thwUp(s.x, s.y, 14) : s.y, s.t * 3 + s.a, 1.25 + 0.06 * Math.sin(s.t * 30)); }
   for (const b of THW.burns) if (vis(b.x, b.y, 80)) { if (!b.a) thwScorch(b); if (ok) V25Q.add(v25Key(b.a ? b.a.y + b.a.r * 0.8 + 1 : b.y, b.z), thwLimpet25, b); }
-  for (const q of THW.lures) if (vis(q.x, q.y, 200)) { thwSong(q); if (ok) V25Q.add(v25Key(q.y, 0), thwChoir25, q); else { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(q.x + 4, thwUp(q.x, q.y) + 4, 13, 9, 0, 0, TAU); ctx.fill(); thwPaint('choirUp', q.x + thwJig(q), V25.on ? thwUp(q.x, q.y, 9) : q.y, q.a, 1.25 * thwRise(q)); thwChoirBar(q, V25.on ? 32 : 24); } }
-  for (const q of THW.stuck) if (vis(q.x, q.y, 20)) { thwGlint(q); if (ok) V25Q.add(v25Key(q.y, 0), thwStuck25, q); else thwPaint('knifeStuck', q.x, thwUp(q.x, q.y), q.ang, 1); }
+  for (const q of THW.lures) if (vis(q.x, q.y, 200)) { if (ok) V25Q.add(v25Key(q.y, 0), thwChoir25, q); else { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(q.x + 4, thwUp(q.x, q.y) + 4, 13, 9, 0, 0, TAU); ctx.fill(); thwPaint('choirUp', q.x + thwJig(q), V25.on ? thwUp(q.x, q.y, 9) : q.y, q.a, 1.25 * thwRise(q)); } }
+  for (const q of THW.stuck) if (vis(q.x, q.y, 20)) { if (ok) V25Q.add(v25Key(q.y, 0), thwStuck25, q); else thwPaint('knifeStuck', q.x, thwUp(q.x, q.y), q.ang, 1); }
 });
 gearOn('air', vis => {
   for (const s of THW.sinks) if (vis(s.x, s.y, s.r)) thwDebris(s);
@@ -181,22 +181,17 @@ function thwSink25(s) {
 }
 function thwLimpet25(b) { pl25Begin(b.x, b.y, b.z); PL25.ga = 0.8 + 0.2 * Math.sin(G.t * 31 + b.yaw); thwCell('limpetOn', b.yaw, b.a ? 1.35 : 1.25); pl25End(); }
 const thwRise = q => Math.min(1, 0.4 + q.ph * 4), thwJig = q => q.hit > 0 ? Math.sin(G.t * 90) * 2 : 0;
-function thwChoir25(q) { const b = Math.abs(Math.sin(q.ph * TAU)) * 1.6; pl25Begin(q.x + thwJig(q), q.y, 0); PL25.ga = 0.7 + 0.3 * Math.sin(q.ph * TAU * 2); if (q.hit > 0) PL25.fl = q.hit * 3; thwCell('choirUp', q.a, 1.35 * thwRise(q) * (1 + b * 0.012)); pl25End(); if (!PL25.shade) thwChoirBar(q, 38); }
+function thwChoir25(q) { const b = Math.abs(Math.sin(q.ph * TAU)) * 1.6; pl25Begin(q.x + thwJig(q), q.y, 0); PL25.ga = 0.7 + 0.3 * Math.sin(q.ph * TAU * 2); if (q.hit > 0) PL25.fl = q.hit * 3; thwCell('choirUp', q.a, 1.35 * thwRise(q) * (1 + b * 0.012)); pl25End(); }
 function thwStuck25(q) { pl25Begin(q.x, q.y, 0); thwCell('knifeStuck', q.ang - Math.PI / 4, 1.15); pl25End(); }
-function thwChoirBar(q, z) { const w = 26, x = q.x - w / 2, y = V25.on ? thwUp(q.x, q.y, z) : q.y - z; ctx.fillStyle = 'rgba(8,12,16,.75)'; ctx.fillRect(x - 1, y - 1, w + 2, 5); ctx.fillStyle = '#7ff0dc'; ctx.fillRect(x, y, w * clamp(q.hp / THW.choir.hp, 0, 1), 1.6); ctx.fillStyle = '#ffd27a'; ctx.fillRect(x, y + 2.1, w * clamp(q.life / q.max, 0, 1), 1); }
 
-/* the Sinkhole's well on the ground: a dark pit with light bent round it, arms winding inward, and the edge of the collapse in red */
+/* the Sinkhole's well on the ground: a dark pit with light bent round it, and red only while you stand in the coming collapse */
 function thwWell(s) {
   const y = thwUp(s.x, s.y), k = Math.min(1, s.t / 0.25), j = s.t / s.max, R = s.r * k, go = ctx.globalCompositeOperation;
   let g = ctx.createRadialGradient(s.x, y, 0, s.x, y, R); g.addColorStop(0, 'rgba(4,2,12,.94)'); g.addColorStop(0.16, 'rgba(10,5,26,.86)'); g.addColorStop(0.45, 'rgba(24,14,52,.42)'); g.addColorStop(1, 'rgba(24,14,52,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, y, R, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  for (let i = 0; i < 9; i++) { // arms: each a short arc sliding inward as it turns
-    const f = ((i / 9 + s.t * 0.9) % 1), r = R * (1 - f) * 0.96 + 8, a0 = i * 2.4 + s.t * (2 + 5 * f), al = Math.sin(f * Math.PI) * (0.3 + 0.3 * j);
-    ctx.strokeStyle = 'rgba(' + (i % 3 ? '150,120,255' : '215,190,255') + ',' + al + ')'; ctx.lineWidth = 1 + 3 * f; ctx.beginPath(); ctx.arc(s.x, y, r, a0, a0 + 1.1 - f * 0.3); ctx.stroke();
-  }
+  ctx.globalCompositeOperation = 'lighter';
   const rr = 26 - 8 * j; g = ctx.createRadialGradient(s.x, y, rr * 0.5, s.x, y, rr * 1.7); g.addColorStop(0, 'rgba(190,160,255,0)'); g.addColorStop(0.35, 'rgba(225,205,255,' + (0.3 + 0.45 * j) * k + ')'); g.addColorStop(1, 'rgba(110,70,230,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, y, rr * 1.7, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = go; ctx.lineCap = 'butt';
-  ctx.strokeStyle = 'rgba(255,90,60,' + (0.25 + 0.35 * j + 0.15 * Math.sin(G.t * 14)) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.arc(s.x, y, s.br, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  ctx.globalCompositeOperation = go;
+  const p = G.player; if (!p.dead && d2(p.x, p.y, s.x, s.y) < (s.br + p.r) ** 2) dangerSpot(s.x, s.y, s.br, j); // you stand where it will collapse
 }
 function thwDebris(s) { // stones and dust winding up into it
   const col = G.world.pal.pebble || '#463428', n = fxOn() ? 34 : 16;
@@ -213,15 +208,12 @@ function thwFlare(b) { // the white-hot jet out of its top
   const y = V25.on ? thwUp(b.x, b.y, b.z + 7) : b.y, go = ctx.globalCompositeOperation, f = 0.8 + 0.2 * Math.sin(G.t * 47) * Math.sin(G.t * 31), k = Math.min(1, (b.max - b.t) / 0.4); ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.5 * k; let r = 30 * f; ctx.drawImage(lightSprite('255,140,50'), b.x - r, y - r, r * 2, r * 2); ctx.globalAlpha = k; r = 6.5 * f; ctx.drawImage(lightSprite('255,240,205'), b.x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = go;
 }
-function thwSong(q) { // rings of sound running out over the ground
-  const y = thwUp(q.x, q.y); for (let i = 0; i < 3; i++) { const f = (q.ph * 0.9 + i / 3) % 1; if (q.ph < f * 1.1) continue; ctx.strokeStyle = 'rgba(' + (i % 2 ? '255,214,130' : '130,240,222') + ',' + 0.42 * (1 - f) * (1 - f) + ')'; ctx.lineWidth = 3.2 - 2 * f; for (let k = 0; k < 3; k++) { const a = q.a + k * TAU / 3; ctx.beginPath(); ctx.arc(q.x, y, 14 + f * 130, a - 0.62, a + 0.62); ctx.stroke(); } }
-}
-function thwGlint(q) { const p = G.player, near = d2(p.x, p.y, q.x, q.y) < 220 * 220, y = thwUp(q.x, q.y); ctx.strokeStyle = 'rgba(190,230,255,' + (near ? 0.45 + 0.25 * Math.sin(G.t * 5 + q.x) : 0.18) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(q.x, y, 10, 0, TAU); ctx.stroke(); }
 
 gearOn('lights', (L, E, vis) => {
   for (const s of THW.sinks) if (vis(s.x, s.y, 200)) { const j = s.t / s.max; L(s.x, s.y, 150 + 40 * Math.sin(s.t * 20), '150,120,255', 0.55 + 0.4 * j); E(s.x, thwUp(s.x, s.y, 16), 13 + 16 * j * j, '190,165,255', 0.45 + 0.5 * j * j); }
   for (const b of THW.burns) if (vis(b.x, b.y, 160)) { const f = 0.85 + 0.15 * Math.sin(G.t * 40); L(b.x, b.y, 190 * f, '255,165,80', 0.95); E(b.x, thwUp(b.x, b.y, b.z + 7), 13 * f, '255,195,115', 0.8); }
   for (const q of THW.lures) if (vis(q.x, q.y, 120)) { const f = 0.5 + 0.5 * Math.sin(q.ph * TAU * 2); L(q.x, q.y, 100, '130,240,222', 0.35 + 0.25 * f); E(q.x, thwUp(q.x, q.y, 25), 7, '140,245,228', 0.5 + 0.4 * f); }
+  { const p = G.player; for (const q of THW.stuck) if (d2(p.x, p.y, q.x, q.y) < 220 * 220 && vis(q.x, q.y, 20)) E(q.x, thwUp(q.x, q.y, 6), 6, '190,230,255', 0.3 + 0.25 * Math.sin(G.t * 5 + q.x)); } // your knives glint when you are near
   if (!V25.on) for (const n of G.nades) if (n.k === 'sinkhole') E(n.x, n.y - (n.h || 0), 9, '170,140,255', 0.7);
 });
 

@@ -3,7 +3,7 @@
 Rules in `js/04o-notary.js` (numbers in `NT`), drawing in `js/07t-notary25.js`, model in `tools/bake/p25/notary.js`, test `node tests/enemies/notary.mjs`.
 
 ## How it plays
-- The Notary stays behind the biggest machine near it. Every 6.5 s or so it walks to a spot and hammers in a Writ: 1.6 s, red corners and a ring on the ground. A hard hit (stagger) or a stun stops the work; so does standing on the spot. At most 2 Writs per Notary, 4 in all.
+- The Notary stays behind the biggest machine near it. Every 6.5 s or so it walks to a spot and hammers in a Writ: 1.6 s, shown only by the hammer and its sparks. A hard hit (stagger) or a stun stops the work; so does standing on the spot. At most 2 Writs per Notary, 4 in all.
 - `ntFind` picks the spot: sight line to the soldier, better his way ahead too (`ntRoute`), beside a rock, or on a ledge above him where the map has heights. Never within 190 of him or 300 of the drop and landing pads, never in rocks, nests or doorways.
 - It welds hurt heavies and Sureties (12 HP/s, white arc) as long as the soldier is over 210 away from them. Under 180 it backs off; in arm's reach it spits a torch flame (0.4 s warning).
 - A Writ is a unit of its own (`writ`, 110 HP, no armour): 0.8 s to unfold, a sweeping red line, 0.5 s of bright aim line, then two bolts. It needs line of sight, so cover and smoke stop it. It never moves (`tick` pins it), never comes from the unit mixes, lasts 40 s, and shuts down within a second when its Notary dies. Only Writs the soldier shoots count as kills.
