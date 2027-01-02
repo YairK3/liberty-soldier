@@ -196,6 +196,48 @@ function controlsHtml() {
     grp('Actions', [[k('Space') + ' + ' + k('Arrows'), 'Stratagem'], [k('E'), 'Use / board / exit'], [k('F'), 'Heal'], [k('X'), 'Backpack'], [k('Z'), 'Ping'], [k('Esc'), 'Pause']]) +
   '</div>';
 }
+/* Keep tooltips outside the scrolling panel and inside the viewport. */
+const MTIP = (() => {
+  const el = document.createElement('div'); el.id = 'mtip'; el.className = 'hidden'; document.body.appendChild(el);
+  el.setAttribute('role', 'tooltip');
+  let cur = null;
+  const hide = () => { cur = null; el.classList.add('hidden'); };
+  const show = e => {
+    const t = e.target.closest && e.target.closest('#screen [data-tip]');
+    if (!t || !t.dataset.tip) return hide();
+    if (t === cur && el.textContent === t.dataset.tip) return;
+    cur = t; el.textContent = t.dataset.tip; el.classList.remove('hidden');
+    const b = t.getBoundingClientRect(), r = { left: uiLocal(b.left), width: uiLocal(b.width), top: uiLocal(b.top), bottom: uiLocal(b.bottom) }, w = el.offsetWidth, h = el.offsetHeight, W = innerWidth / uiK(), H = innerHeight / uiK(); // tip and menus share the zoom (10a-scale)
+    el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, W - w - 8)) + 'px';
+    el.style.top = (r.bottom + 8 + h <= H - 8 ? r.bottom + 8 : Math.max(8, r.top - 8 - h)) + 'px';
+  };
+  addEventListener('mouseover', show);
+  addEventListener('focusin', e => requestAnimationFrame(() => {
+    if (document.activeElement === e.target) show(e);
+  }));
+  addEventListener('focusout', hide);
+  addEventListener('scroll', hide, true); addEventListener('mousedown', hide, true);
+  const hideAll = () => {
+    hide();
+    for (const id of ['lo-tip']) $(id)?.classList.add('hidden');
+  };
+  addEventListener('resize', hideAll);
+  function prepare() {
+    for (const t of document.querySelectorAll('#screen [data-tip]')) {
+      if (t.tabIndex < 0 && !t.closest('button, label')) t.tabIndex = 0;
+    }
+  }
+  return { hide: hideAll, prepare };
+})();
+const PURPOSE = {
+  mission: 'Review objectives and deploy',
+  war: 'Choose a planet to liberate',
+  loadout: 'Choose gear and stratagems',
+  ship: 'Spend samples on upgrades',
+  controls: 'Check your controls',
+  settings: 'Adjust graphics, sound and play',
+};
+const BRIEF_TABS = [['mission', 'Mission'], ['war', 'War map'], ['loadout', 'Loadout'], ['ship', 'Ship'], ['controls', 'Controls'], ['settings', 'Settings']];
 const missionLevel = () => (G.daily ? dailyLevel(dayKey()) : SAVE.level); // the mission that Deploy starts
 /* a save nobody has won a mission on */
 function isRookie() { return !SAVE.wins && (SAVE.best || 1) <= 1 && !(SAVE.samples && (SAVE.samples.c || SAVE.samples.r)); }
