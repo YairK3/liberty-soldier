@@ -201,7 +201,8 @@ mxAdd({
   cards(w, card) {
     const e = EV.w === w && EV.live; if (!e) return '';
     const [text, n = Math.max(0, e.t)] = e.d.card(e);
-    return card('y opt ev' + (e.hot && !EV.hold ? ' act' : ''), text, typeof n === 'number' ? fmtTime(n + 0.99) : n, '', e.d.prog ? e.d.prog(e) : null);
+    const P = []; if (e.d.points && !e.d.flee) e.d.points(e, P); // where the marker leads while this has the row
+    return card('y opt ev' + (e.hot && !EV.hold ? ' act' : ''), text, typeof n === 'number' ? fmtTime(n + 0.99) : n, '', e.d.prog ? e.d.prog(e) : null, P[0] ? { x: P[0][0], y: P[0][1] } : null);
   },
   icon(cls) { return EV.live && /\bev\b/.test(cls) ? EV.live.d.icon : null; },
   points(w, out) { const e = EV.w === w && EV.live; if (e && e.d.points) e.d.points(e, out); },

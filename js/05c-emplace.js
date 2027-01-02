@@ -90,7 +90,7 @@ function empInteract(p) {
     const dd = d2(p.x, p.y, e.x, e.y); if (dd < (e.d.r + 30) ** 2 && dd < bd) { bd = dd; best = e; }
   }
   if (!best) return false;
-  if (!reachableSeat(p.x,p.y,best)) { msg('Blocked. Try another side', '#ffb351', 'warn'); return true; }
+  if (!reachableSeat(p.x,p.y,best)) { msg('Blocked', '#ffb351', 'warn'); return true; }
   manOn(p, best); return true;
 }
 function manOn(p, e) {

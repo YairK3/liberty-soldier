@@ -78,7 +78,7 @@ function defFenceAt(x, y, ang) {
     F.spans.push({ F, a: A, b: B, e: DEF_FN.energy, max: DEF_FN.energy, hit: 0, snap: 0, on: true });
   }
   F.posts = F.posts.filter(Boolean); DEF.fences.push(F); AU.play('wallup', 0, x, y);
-  if (!F.spans.length) { msg('No room for the fence', '#ff9a3a', 'warn'); F.life = 0.7; }
+  if (!F.spans.length) F.life = 0.7;
   return F;
 }
 function defClear(A, B) { for (let k = 1; k < 6; k++) if (rockHit(lerp(A.x, B.x, k / 6), lerp(A.y, B.y, k / 6), 0)) return false; return true; }

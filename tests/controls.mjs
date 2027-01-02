@@ -141,7 +141,7 @@ try {
         updateHUD(step);o[type+'HUD']=$('wpn').className.includes('mech')&&$('hpNum').textContent===String(v.hp);
       }
       rocksAt=()=>[{x,y,r:62}];exit();
-      o[type+'Blocked']=seated()&&G.msgs.some(m=>m.text.startsWith('Exit blocked'));
+      o[type+'Blocked']=seated()&&G.msgs.some(m=>m.text.startsWith('Blocked'));
       rocksAt=save;exit();o[type+'Exit']=!seated()&&freeSpot(p.x,p.y,p.r);
       enter();o[type+'Reentry']=seated();
       if(mech) {

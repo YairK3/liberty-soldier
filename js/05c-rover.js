@@ -51,7 +51,7 @@ function roverInteract(p) {
   let best = null, bd = ROVER.board ** 2;
   for (const c of G.rovers) if (c.deploy <= 0 && roverAlive(c) && roverSpeed(c) < 90) { const d = d2(p.x, p.y, c.x, c.y); if (d < bd) { bd = d; best = c; } }
   if (!best) return false;
-  if (!reachableSeat(p.x,p.y,best)) { msg('Blocked. Try another side', '#ffb351', 'warn'); return true; }
+  if (!reachableSeat(p.x,p.y,best)) { msg('Blocked', '#ffb351', 'warn'); return true; }
   boardRover(p, best);
   return true;
 }

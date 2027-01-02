@@ -100,7 +100,7 @@ mxAdd({
   foeBullet: (w, b) => w.depot.tanks.some(t => !t.gone && d2(b.x, b.y, t.x, t.y) < t.r * t.r),
   keep: w => [[w.depot.x, w.depot.y, 165], [w.depot.drum0.x, w.depot.drum0.y, 45]], solid: w => w.depot.tanks.filter(t => !t.gone).map(t => [t.x, t.y, t.r]),
   carried: w => (w.depot.drum && w.depot.drum.carried ? w.depot.drum : null), busy: w => w.depot.lit && sdLive(w.depot), kill(w, a) { const D = w.depot; if (D.blown && D.st !== 'won' && d2(a.x, a.y, D.x, D.y) < 420 * 420) D.got++; },
-  cards(w, card) { const D = w.depot, o = D.drum; return sdCard(card, w, 'depot', D.heat >= 0 ? Math.ceil(D.heat) + ' s' : '', D.heat >= 0 || D.lit ? 'GET CLEAR' : o.set ? 'SHOOT THE FUEL LINE' : o.carried ? 'DRUM TO THE TANKS' : 'FETCH THE FUEL DRUM', D.lit || D.heat >= 0); },
+  cards(w, card) { const D = w.depot, o = D.drum; return sdCard(card, w, 'depot', D.heat >= 0 ? Math.ceil(D.heat) : '', D.heat >= 0 || D.lit ? 'GET CLEAR' : o.set ? 'SHOOT THE FUEL LINE' : o.carried ? 'DRUM TO THE TANKS' : 'FETCH THE FUEL DRUM', D.lit || D.heat >= 0); },
   points(w, out) { const D = w.depot, o = D.drum; if (!sdLive(D)) return; if (o.carried || o.set) out.push([D.x, D.y, SD.col.depot, 'DEPOT', 2, 'opt']); else out.push([o.x, o.y, SD.col.depot, 'DRUM', 2, 'opt']); },
   ...sdUi('depot', 'Fuel depot'), draw: (w, vis) => depotDraw(w, vis), air: (w, vis) => depotAir(w, vis), lights: (w, L, E) => depotLights(w, L, E), sheets: (w, L) => L.push('prop-barrels', 'prop-bags', 'camp-crate')
 });
@@ -194,7 +194,7 @@ function bountyKill(w, a) {
 }
 mxAdd({
   id: 'bounty', kind: 'opt', gen: bountyGen, start: bountyStart, update: bountyUpdate, kill: bountyKill, busy: w => w.bounty.st === 'here',
-  cards(w, card) { const B = w.bounty, f = B.st === 'here' && B.a ? B.a.hp / B.a.max : B.hp; return sdCard(card, w, 'bounty', B.round || B.st === 'here' ? Math.ceil(f * 100) + '%' : '', SD.task.bounty, B.st === 'here' || B.warned, B.round || B.st === 'here' ? f : null); },
+  cards(w, card) { const B = w.bounty, f = B.st === 'here' && B.a ? B.a.hp / B.a.max : B.hp; return sdCard(card, w, 'bounty', B.round || B.st === 'here' ? Math.ceil(f * 100) + '%' : '', SD.task.bounty, B.st === 'here' || B.warned, B.round || B.st === 'here' ? f : null, B.st === 'here' ? B.a : null); },
   points(w, out) { const B = w.bounty; if (B.st === 'here') out.push([B.x, B.y, SD.col.bounty, B.who.toUpperCase(), 3, 'opt']); },
   ...sdUi('bounty', 'The bounty'), draw: (w, vis) => bountyDraw(w, vis), lights: (w, L, E) => { const B = w.bounty; if (B.st === 'here') { L(B.x, B.y, 150, '255,80,60', 0.4); } },
   sheets: () => {}
@@ -243,7 +243,7 @@ function triUse(w, p) {
 mxAdd({
   id: 'triangle', kind: 'opt', gen: triGen, start: triStart, update: triUpdate, interact: triUse, busy: w => w.triangle.st === 'run',
   keep: w => w.triangle.m.map(o => [o.x, o.y, 55]), solid: w => w.triangle.m.map(o => [o.x, o.y, 17]),
-  cards(w, card) { const T = w.triangle, on = T.st === 'run'; return sdCard(card, w, 'triangle', on ? fmtTime(Math.max(0, T.t) + 0.99) : '', 'TUNE MAST ' + (T.k + 1), on && T.t < 12, T.cur ? T.cur.prog : on ? T.k / 3 : null); },
+  cards(w, card) { const T = w.triangle, on = T.st === 'run'; return sdCard(card, w, 'triangle', on ? fmtTime(Math.max(0, T.t) + 0.99) : '', 'TUNE MAST ' + (T.k + 1), on && T.t < 12, T.cur ? T.cur.prog : on ? T.k / 3 : null, T.m.filter(o => !o.on)); },
   points(w, out) { const T = w.triangle; if (T.st === 'won') return; if (!T.seen) out.push([T.x, T.y, SD.col.triangle, 'MASTS', 2, 'opt']); else for (const o of T.m) if (!o.on) out.push([o.x, o.y, SD.col.triangle, 'MAST ' + o.n, o.n === T.k + 1 ? 2 : 1, 'opt']); },
   ...sdUi('triangle', 'Storm masts'), draw: (w, vis) => triDraw(w, vis), air: (w, vis) => triAir(w, vis), lights: (w, L, E) => triLights(w, L, E), sheets: (w, L) => L.push('prop-mast', 'prop-dish')
 });
@@ -299,7 +299,7 @@ function capGuns(w, K) {
 mxAdd({
   id: 'captives', kind: 'opt', fac: ['tithe'], room: () => 4, gen: capGen, start: capStart, update: capUpdate, interact: capUse, busy: w => w.captives.st === 'march',
   keep(w) { const K = w.captives, out = [[K.sx, K.sy, 75]]; for (let s = 0; s <= K.L; s += 75) { const q = capAt(K, s); out.push([q.x, q.y, 62]); } return out; },
-  cards(w, card) { const K = w.captives, n = K.pt ? capGuards(K) : 0, eta = Math.max(0, (K.L - K.s) / (K.loud ? SD.RUSH : SD.MARCH)); return sdCard(card, w, 'captives', K.st === 'march' ? (n ? (eta > 0 ? fmtTime(eta + 0.99) : 4 - K.gone + '/4') : '') : '', K.st === 'march' && n ? 'KILL THE GUARDS' : SD.task.captives, K.st === 'march' && n && eta < 12, K.st === 'march' && n ? 1 - K.s / K.L : null); },
+  cards(w, card) { const K = w.captives, n = K.pt ? capGuards(K) : 0, eta = Math.max(0, (K.L - K.s) / (K.loud ? SD.RUSH : SD.MARCH)); return sdCard(card, w, 'captives', K.st === 'march' ? (n ? (eta > 0 ? fmtTime(eta + 0.99) : 4 - K.gone + '/4') : '') : '', K.st === 'march' && n ? 'KILL THE GUARDS' : SD.task.captives, K.st === 'march' && n && eta < 12, K.st === 'march' && n ? 1 - K.s / K.L : null, capAt(K, K.s)); },
   points(w, out) { const K = w.captives; if (sdLive(K)) { const h = capAt(K, K.s || 0); out.push([h.x, h.y, SD.col.captives, 'PRISONERS', 2, 'opt']); } },
   ...sdUi('captives', 'Chain gang'), draw: (w, vis) => capDraw(w, vis), sky: (w, vis) => capSky(w, vis), lights: (w, L, E) => capLights(w, L, E), sheets: (w, L) => L.push('obj-colonist', 'ti-ship', 'tur-base', 'tur-sentry', 'tb-lamp')
 });
@@ -350,7 +350,7 @@ mxAdd({
 });
 
 /* ---------- shared HUD and maps ---------- */
-function sdCard(card, w, id, cnt, step, hot, f) { const q = w[id], ok = q.st === 'won', no = q.st === 'lost'; return card('y opt side side_' + id + (ok ? ' ok' : hot ? ' act' : ''), ok || no ? SD.task[id] : step, ok ? '✔' : no ? '✖' : cnt, '', ok || no ? null : f); }
+function sdCard(card, w, id, cnt, step, hot, f, at = null) { const q = w[id], ok = q.st === 'won', no = q.st === 'lost'; return card('y opt side side_' + id + (ok ? ' ok' : hot ? ' act' : ''), ok || no ? SD.task[id] : step, ok ? '✔' : no ? '✖' : cnt, '', ok || no ? null : f, at); }
 function sdUi(id, title) { // the hooks that look the same for all six
   return {
     label: title.toLowerCase(), icon: cls => (cls.includes('side_' + id) ? (sdIcons(), 'side_' + id) : null),
@@ -368,7 +368,7 @@ function sdIcons() {
   Object.assign(OBJ_ICON, {
     side_depot: '<path d="M5 20a8 4 0 0 1 16 0v22H5zM27 20a8 4 0 0 1 16 0v22H27z"/><path class="h" d="M24 3c5 6 7 9 7 13a7 7 0 0 1-14 0c0-3 2-4 3-7 2 1 4-2 4-6z"/>',
     side_hoard: '<path d="M4 26h11l-4 5 6 4-3 9h20l-3-9 6-4-4-5h11v5l-6 13H10L4 31z"/><path class="h" d="M24 4l9 10-9 13-9-13z"/>',
-    side_bounty: '<path d="M9 4h30v40H9z"/><path class="h" d="M24 11a9 9 0 0 1 9 9c0 4-2 6-4 7v5H19v-5c-2-1-4-3-4-7a9 9 0 0 1 9-9zM15 36h18v3H15z"/>',
+    side_bounty: '<path fill-rule="evenodd" d="M9 4h30v40H9zM24 11a9 9 0 0 1 9 9c0 4-2 6-4 7v5H19v-5c-2-1-4-3-4-7a9 9 0 0 1 9-9zM15 36h18v3H15z"/>',
     side_triangle: '<path d="M24 6l20 36H4zM24 16L13 36h22z" fill-rule="evenodd"/><path class="h" d="M26 18l-7 11h4l-2 8 8-12h-4z"/>',
     side_captives: '<path d="M10 14a6 6 0 1 1 0 .1zM4 42c0-14 4-18 9-18s9 4 9 18zM26 14a6 6 0 1 1 0 .1zM27 42c0-14 3-18 8-18s9 4 9 18z"/><path class="h" d="M14 32a4 3 0 0 1 8 0h4a4 3 0 0 1 8 0h-3a1 1 0 0 0-2 0h-1v2h-8v-2h-1a1 1 0 0 0-2 0z"/>',
     side_choir: '<path d="M6 30c0-14 8-22 16-22 5 0 8 3 8 8 0 7-6 6-6 14 0 7-4 12-9 12S6 38 6 30z"/><path class="h" d="M32 12a16 16 0 0 1 0 24l-3-3a12 12 0 0 0 0-18zM38 6a24 24 0 0 1 0 36l-3-3a20 20 0 0 0 0-30z"/>'

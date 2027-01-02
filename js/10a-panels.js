@@ -185,7 +185,7 @@ function panelStrat(p, dt) {
     rowSet(r, 'p', wait && max > 0 ? Math.min(1, cd / max).toFixed(3) : 0);
     rowSet(r, 'cds', wait ? cd > 99 ? fmtTime(cd + 0.99) : Math.ceil(cd) : '');
     rowSet(r, 'badge', left == null || wait || st === 'cool' ? '' : left);
-    rowSet(r, 'cls', 'ci ' + st + (c.bonus ? ' bonus' : '') + (held === c ? ' held' : '') + (!on ? ' tuck' : '') + (CM.flashT > 0 && CM.flashId === c.id && held === c ? ' flash' : ''));
+    rowSet(r, 'cls', 'ci ' + st + (c.bonus ? ' bonus' : '') + (held === c ? ' held' : '') + (st === 'ready' && alertCall() === c.id ? ' call' : '') + (!on ? ' tuck' : '') + (CM.flashT > 0 && CM.flashId === c.id && held === c ? ' flash' : ''));
   }
   HUD.set('strat', 'cls', (vis ? 'open' : '') + (S.bad > 0 && CM.open ? ' err' : ''));
 }

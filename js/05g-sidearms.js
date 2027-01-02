@@ -151,7 +151,7 @@ function sdaDocketShot(b, p) { // called for each pellet: the shove comes once, 
 }
 
 /* ---------- hooks ---------- */
-gearOn('reset', () => { SDA.hold = SDA.go = SDA.sw = SDA.hat = null; SDA.flares.length = SDA.rings.length = 0; SDA.cw = SDA.mc = false; });
+gearOn('reset', () => { SDA.hold = SDA.go = SDA.sw = SDA.hat = null; SDA.flares.length = SDA.rings.length = 0; SDA.mc = false; });
 gearOn('melee', id => id === 'hatchet' && SDA.hat ? 'fists' : id); // empty hand while it is out
 gearOn('speed', () => SDA.hold && SDA.hold.id === 'maul' && SDA.hold.t > 0.12 ? SDA_C.holdSpd : 1);
 gearOn('tick', dt => {
@@ -185,7 +185,6 @@ gearOn('tick', dt => {
   }
   sdaFlares(dt);
   for (let i = SDA.rings.length - 1; i >= 0; i--) if ((SDA.rings[i].t += dt) > 0.7) SDA.rings.splice(i, 1);
-  const cw = !!(carrying() && curWeapon().def.both); if (cw && !SDA.cw) msg('Needs both hands', '#ffd23c', 'warn'); SDA.cw = cw;
 });
 gearOn('flareLit', (v, x, y) => { for (const f of SDA.flares) { const d = Math.hypot(x - f.x, y - f.y); if (d < SDA_C.flareR) v = Math.max(v, sdaFlareI(f) * Math.min(1, (1 - d / SDA_C.flareR) * 2.5)); } return v; });
 gearOn('lights', (L, E, vis) => {

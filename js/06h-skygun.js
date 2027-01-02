@@ -187,7 +187,6 @@ function sgAttack(D, i, p) {
   if (k === 'shells') { A.N = 6 + sgDi(); A.end = 1 + A.N * 0.5 + 1.2; }
   else if (k === 'line') { A.a = a; A.x = p.x; A.y = p.y; A.L = 660; A.warn = 2.1; A.N = 13; A.end = A.warn + A.N * 0.11 + 0.8; }
   else { const b = a + rand(-0.5, 0.5); A.a = b; A.L = 620; A.x = p.x - Math.cos(b) * 250; A.y = p.y - Math.sin(b) * 250; A.warn = 1.9; A.v = 190; A.end = A.warn + A.L / A.v; }
-  msg('Spotted! Keep moving', '#ff5a3c', 'danger');
 }
 const SG_SRC = "the warship's guns";
 function sgStrike(x, y, r, dmg, t) { G.strikes.push({ x, y, r, dmg, t, warn: true, src: SG_SRC, sentry: true, ffMul: 1 }); }
@@ -318,7 +317,6 @@ function sgUpdate(w, dt, alive) {
   if (D.st === 'done') { D.doneT += dt; const S = D.sh; if (D.doneT < 90 && Math.random() < dt * 7 && inView(S.x, S.y, 420)) { const k = (Math.random() * 3) | 0, q = part(S.x + [-190, 20, 200][k] + rand(-20, 20), S.y + sgUp(S, 60), rand(-6, 12), -rand(26, 46), rand(2, 3.2), rand(12, 20), 'rgba(26,24,26,.5)', 0.985, 24); q.kind = 3; } return; }
   sgJob(D, dt, p, alive); sgLight(w, D, dt, p, alive); sgAtk(D, dt, p, alive); sgShip(w, D, dt, p); sgAim(D, dt, p, alive);
   if (D.shot) { D.shot.t += dt; if (D.shot.t >= D.shot.T) sgHit(D); }
-  if (!D.seen && D.t > 3) { D.seen = true; msg('Avoid the searchlight', '#ffb21e', 'warn'); }
   if (D.st === 'prep') {
     const P = D.pw; if (!P.on && P.left > 0) { const b = P.left; P.left -= dt; if (Math.ceil(b) !== Math.ceil(P.left) && P.left < 6) AU.play('tick'); if (P.left <= 0) { for (const q of P.br) q.up = false; AU.play('shielddown', 0, P.x, P.y); } }
     const T = D.tg; if (T.run) {

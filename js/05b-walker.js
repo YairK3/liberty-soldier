@@ -31,7 +31,7 @@ function walkerInteract(p) {
   let best = null, bd = (WALKER.r + 36) ** 2;
   for (const wk of G.walkers) if (wk.deploy <= 0 && walkerAlive(wk)) { const d = d2(p.x, p.y, wk.x, wk.y); if (d < bd) { bd = d; best = wk; } }
   if (!best) return false;
-  if (!reachableSeat(p.x,p.y,best)) { msg('Blocked. Try another side', '#ffb351', 'warn'); return true; }
+  if (!reachableSeat(p.x,p.y,best)) { msg('Blocked', '#ffb351', 'warn'); return true; }
   boardWalker(p, best);
   return true;
 }
@@ -80,7 +80,7 @@ function walkerHurt(wk, dmg, quiet, sx, sy) {
 function walkerDown(wk) {
   wk.hp = 0; wk.doom = WALKER.doom;
   if (G.player.mech === wk) exitWalker(G.player, true);
-  msg('Get clear!', '#ff5a3c', 'danger'); AU.play('wbreach', 0, wk.x, wk.y);
+  AU.play('wbreach', 0, wk.x, wk.y);
 }
 function walkerBlast(x, y, r, dmg) { // explode() hook: parked walkers take blast damage like a soldier would
   if (!G.walkers) return;

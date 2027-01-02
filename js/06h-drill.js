@@ -343,7 +343,7 @@ function dkIcons() {
 }
 /* the one thing to do now, for the card: [text, seconds or null] */
 /* the one thing to do now: [order, count, where]. The objective row, the marker and nothing else tell the player what to do, so both read this */
-const dkSec = t => Math.max(0, Math.ceil(t)) + ' s', dkPct = f => Math.floor(clamp(f, 0, 1) * 100) + '%';
+const dkSec = t => Math.max(0, Math.ceil(t)), dkPct = f => Math.floor(clamp(f, 0, 1) * 100) + '%';
 function dkStep(D) {
   const p = G.player, far = !dkNear(D, p, DRILL.NEAR) && !p.dead;
   if (D.st === 'idle') return [dkNear(D, p, 260) ? 'START THE DRILL' : 'REACH THE DRILL', '', D];
@@ -352,7 +352,7 @@ function dkStep(D) {
   if (D.st === 'payload') return !D.pay.unlocked ? ['HOOK UP THE BOMB', '', D] : [D.held || !D.low ? 'STAY AT THE DRILL' : 'RETURN TO THE DRILL', dkPct(D.low), D];
   if (D.st === 'armed') { // the place to run to is straight out, past the ring; once out there is nowhere to go
     const l = Math.hypot(p.x - D.x, p.y - D.y) || 1, R = DRILL.BLAST + 150;
-    return l < DRILL.BLAST + p.r + 20 ? ['RUN FROM THE BLAST', dkSec(D.stopT), { x: D.x + (p.x - D.x) / l * R, y: D.y + (p.y - D.y) / l * R }] : ['KEEP AWAY', dkSec(D.stopT), null];
+    return l < DRILL.BLAST + p.r + 20 ? ['RUN FROM THE BLAST', dkSec(D.stopT), { x: D.x + (p.x - D.x) / l * R, y: D.y + (p.y - D.y) / l * R }] : ['GET CLEAR', dkSec(D.stopT), null];
   }
   if (D.brk) return ['RESTART THE DRILL', '', D];
   if (far) return ['RETURN TO THE DRILL', '', D];

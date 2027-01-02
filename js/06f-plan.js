@@ -111,3 +111,68 @@ function planMain(level) {
   const id = pick(level); return level % 7 && id !== pick(level - 1) ? id : null;
 }
 /* the plan's own words for a mission, only in the first sector (later ones have no names) */
+/* how many nests still have to go before extraction opens */
+function nestNeed(w) { return w.nestFree ? 0 : Math.min(w.nests.length, w.nestNeed == null ? 99 : w.nestNeed); }
+function nestsToGo() { const w = G.world; return Math.max(0, nestNeed(w) - (w.nests.length - nestsLeft())); }
+
+/* ---------- sieges: enemies that go for a thing instead of the soldier ----------
+   target T = { x, y, r, hp, max, dead, hurt(dmg, a) }. siegeSend(T, enemies) or siegePull(T, R, n) hand it attackers. They turn on the
+   soldier when he gets in their face and go back to T when he leaves. Flyers and tunnellers never siege. */
+const SIEGE = { x: 0, y: 0, s: 0 };
+function siegeSend(T, list) { let n = 0; for (const a of list) if (a && a.hp > 0 && !a.d.fly && !a.d.under && !a.d.sp && !a.colo && !a.alpha && !a.tut && !a.big) { a.siege = T; a.rally = a.prey = null; n++; } return n; }
+function siegePull(T, R, max) { // idle, rallied and hunting enemies within R of T, nearest first, until `max` are on it
+  let on = 0; const free = [];
+  for (const a of G.aliens) {
+    if (a.hp <= 0 || a.emerge > 0) continue;
+    if (a.siege === T) { on++; continue; }
+    if (a.siege || a.prey || a.lure || a.calling > 0 || (a.state | 0) || (!a.aggro && !a.rally)) continue;
+    const d = d2(a.x, a.y, T.x, T.y); if (d < R * R && d < d2(a.x, a.y, G.player.x, G.player.y)) free.push([d, a]);
+  }
+  free.sort((p, q) => p[0] - q[0]);
+  return on + siegeSend(T, free.slice(0, Math.max(0, max - on)).map(q => q[1]));
+}
+const siegeRange = a => ({ spitter: 300, bailiff: 300, spewer: 420, levy: 440, assessor: 260 })[a.type] || 0;
+/* from updateAliens: writes SIEGE and returns true while the unit is busy with its target */
+function siegeMove(a, dt) {
+  const T = a.siege, p = G.player;
+  if (!T || T.dead || T.hp <= 0 || G.result != null) { a.siege = null; return false; }
+  a.siegeRest = Math.max(0, (a.siegeRest || 0) - dt);
+  if (a.siegeRest > 0) return false;
+  if (!p.dead && p.dropT <= 0 && d2(a.x, a.y, p.x, p.y) < (a.r + 85) ** 2) { a.siegeRest = 3; a.aggro = true; return false; }
+  const dx = T.x - a.x, dy = T.y - a.y, d = Math.hypot(dx, dy) || 1, keep = siegeRange(a), heavy = tdHeavy(a);
+  a.state = 0;
+  if (heavy) heavyTurn(a, dx, dy, dt, HEAVY_TURN * 1.5); else a.ang += angDiff(a.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 8);
+  SIEGE.x = dx / d; SIEGE.y = dy / d; SIEGE.s = a.d.speed * G.diff.speed;
+  if (keep && d < keep + T.r && lineOfSight(a.x, a.y, T.x, T.y)) {
+    SIEGE.s = 0;
+    if (a.atkT <= 0) {
+      a.atkT = Math.max(1.4, a.d.atk) * rand(0.85, 1.15);
+      const an = Math.atan2(dy, dx), mach = a.d.mach;
+      fireBullet(a.x + Math.cos(an) * a.r * 1.3, a.y + Math.sin(an) * a.r * 1.3, an, mach ? 560 : 380, a.d.dmg, 1, 1.8, null, mach ? BOLT_COL : '#c8ff3a');
+      AU.play(mach ? 'bolt' : 'acid', 0, a.x, a.y);
+    }
+  } else if (!keep && d < a.r + T.r + 8) {
+    SIEGE.s = 0;
+    if (a.atkT <= 0) { a.atkT = a.d.atk; T.hurt(a.d.dmg * G.diff.dmg, a); burst(a.x + dx / d * a.r, a.y + dy / d * a.r, 4, '#ffb060', 70, 0.3, 2); }
+  }
+  return true;
+}
+/* an enemy round that flies into a siege target hurts it (updateBullets) */
+function siegeBullet(b) {
+  for (const T of MX.siege) if (!T.dead && T.hp > 0 && d2(b.x, b.y, T.x, T.y) < T.r * T.r) { T.hurt(b.dmg, null); burst(b.x, b.y, 5, '#ffb060', 80, 0.3, 2); return true; }
+  return false;
+}
+
+/* ---------- runtime glue (called from the shared files) ---------- */
+function mxStart(w) {
+  MX.siege.length = 0; // a module pushes its siege target here in start()
+  mxRun('start', w);
+}
+function mxUpdate(w, dt, alive) {
+  mxRun('update', w, dt, alive);
+  for (const q of mxSolid(w)) if (d2(q[0], q[1], G.player.x, G.player.y) < 1400 * 1400) solidRing(q[0], q[1], q[2]);
+}
+function mxNear(o, p, r) { return d2(o.x, o.y, p.x, p.y) < r * r; }
+/* the arrow-code panel for any object: give it .code, .head and .unlocked first */
+function mxCode(n) { let s = ''; for (let i = 0; i < n; i++) s += 'UDLR'[(Math.random() * 4) | 0]; return s; }
+function mxPanel(t) { G.termPanel = { t, input: '', err: 0 }; AU.play('beep', 0); return true; }

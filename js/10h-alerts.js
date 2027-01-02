@@ -24,17 +24,15 @@ function alertStrip() {
   const h = G.hz, rain = h && h.k === 'acidrain' ? h : null, w = G.world, lim = missionLimit(), left = lim - (G.clock || 0), C = w.camp;
   if (G.player.dead || G.result != null || G.tut) return null;
   if (G.oob) return { k: 'danger', ic: 'hazard', t: 'Turn back', n: Math.ceil(G.oobT), f: G.oobT / 10 };
-  if (rain && rain.on > 0 && TERR.exposed) return { k: 'danger', ic: 'hazard', t: 'Get under cover', n: Math.ceil(rain.on), f: rain.on / 22 };
-  if (G.extractT >= 0 && EX.phase !== 'flak') return EX.warn > 0 ? { k: 'danger', ic: 'hazard', t: 'Run to the pad', n: Math.ceil(EX.warn), f: EX.warn / EXB.warn } :
+  if (rain && rain.on > 0 && TERR.exposed) return { k: 'danger', ic: 'hazard', t: 'Find cover', n: Math.ceil(rain.on), f: rain.on / 22 };
+  if (G.extractT >= 0 && EX.phase !== 'flak') return EX.warn > 0 ? { k: 'danger', ic: 'hazard', t: '', n: Math.ceil(EX.warn), f: EX.warn / EXB.warn } :
     { k: G.extractT <= 10 ? 'go' : 'ex', ic: 'extract', t: '', n: fmtTime(G.extractT + 0.99), f: 1 - G.extractT / (G.extractMax || 60) };
   if (C && C.st === 'on' && !C.done && C.t < 60) return { k: 'danger', ic: 'hazard', t: C.need - C.kills + ' kills to go', n: Math.ceil(C.t), f: C.t / 60 };
   if (!G.range && !G.arcade) { // the destroyer's clock: a reminder at five minutes, then the whole last minute
     if (left <= 0 && left > -5) return { k: 'danger', ic: 'clock', t: 'Last life, no stratagems', n: '', f: 0 };
     if (left > 0 && (left <= 60 || left <= 300 && left > 294)) return { k: left <= 60 ? 'danger' : 'warn', ic: 'clock', t: 'Destroyer leaves', n: fmtTime(Math.ceil(left)), f: left <= 60 ? left / 60 : 0 };
   }
-  if (h && h.k === 'ion' && h.on > 0) return { k: 'warn', ic: 'hazard', t: 'Storm: no stratagems', n: Math.ceil(h.on), f: h.on / 15 };
-  if (rain && rain.on > 0) return { k: 'ok', ic: 'hazard', t: 'Stay under cover', n: Math.ceil(rain.on), f: rain.on / 22 };
-  if (rain && rain.t <= 8) return { k: 'warn', ic: 'hazard', t: 'Acid rain: find cover', n: Math.ceil(rain.t), f: rain.t / 8 };
+  if (rain && !(rain.on > 0) && rain.t <= 8) return { k: 'warn', ic: 'hazard', t: 'Find cover', n: Math.ceil(rain.t), f: rain.t / 8 };
   return null;
 }
 const AL_IC = {
@@ -60,24 +58,14 @@ function drawSlot() {
 /* ---------- the order of the moment: { text, cnt, icon } ---------- */
 const alertNear = (o, r) => d2(o.x, o.y, G.player.x, G.player.y) < r * r;
 function alertNearest(L) { let b = null, bd = 1e18; for (const o of L) { const d = d2(o.x, o.y, G.player.x, G.player.y); if (d < bd) { bd = d; b = o; } } return b; }
-function alertClassic(w) { // the mains without a module of their own (06b, 06c, 06e, 12-mission)
-  const pc = f => Math.floor(f * 100) + '%';
-  if (w.sabotage) { const s = w.sabotage, h = s.hub; return !s.active ? { text: 'CUT BOTH FUSES', cnt: s.count + '/2', icon: 'relay' } : { text: h.inside ? 'HOLD THE HUB' : 'RETURN TO THE HUB', cnt: h.inside ? pc(h.progress) : Math.ceil(s.left) + ' s', icon: 'relay' }; }
-  if (w.main === 'uplink') {
-    const i = w.terminals.find(t => t.inside && !t.done), half = w.terminals.find(t => !t.done && t.unlocked && !t.inside);
-    return i ? { text: i.unlocked ? 'HOLD THE UPLINK' : 'OPEN THE UPLINK', cnt: i.unlocked ? pc(i.progress) : '', icon: 'uplink' } : half ? { text: 'RETURN TO THE UPLINK', cnt: pc(half.progress), icon: 'uplink' } : { text: 'GO TO AN UPLINK', cnt: doneCount() + '/3', icon: 'uplink' };
-  }
-  if (w.main === 'cells') { const g = w.gen, c = carrying(); return g.active ? { text: g.inside ? 'HOLD THE RELAY' : 'RETURN TO THE RELAY', cnt: pc(g.spin), icon: 'relay' } : { text: c && c !== w.blackbox && !c.shell ? 'CARRY CORE TO RELAY' : 'FETCH A CORE', cnt: g.cells + '/3', icon: 'relay' }; }
-  if (w.main === 'alpha') return { text: G.alphaSeen ? 'KILL THE BOSS' : 'FIND THE BOSS', cnt: '', icon: 'cantor' };
-  if (w.main === 'boss') return { text: bossOrder(), cnt: '', icon: coloIconKey() };
-  if (w.main === 'evac') { const E = w.evac; return { text: !E.open ? 'OPEN THE SHELTER' : E.hot ? 'CLEAR THE DOOR' : E.waiting ? 'RETURN TO THE DOOR' : 'GUARD THE COLONISTS', cnt: E.open ? E.saved + '/' + E.need : '', icon: 'evac' }; }
-  if (w.main === 'demo') { const C = G.charge; return { text: C ? C.armed ? 'GET CLEAR' : 'ARM THE CHARGE' : alertNear(w.heart, 600) ? 'CALL IN THE CHARGE' : 'GO TO THE HEART', cnt: C && C.armed ? Math.ceil(Math.max(0, C.t)) + ' s' : '', icon: 'heart' }; }
-  if (w.main === 'erad') { const C = w.camp; return { text: C.st === 'idle' ? 'GO TO THE CAMP' : 'HOLD THE CAMP', cnt: C.st === 'idle' ? '' : C.kills + '/' + C.need, icon: 'camp' }; }
-  return null;
+function alertClassic(w) { // the two mains whose card is not the order itself (04i, 12-mission)
+  if (w.sabotage) { const s = w.sabotage, h = s.hub; return !s.active ? { text: 'CUT BOTH FUSES', cnt: s.count + '/2', icon: 'relay' } : { text: h.inside ? 'HOLD THE HUB' : 'RETURN TO THE HUB', cnt: h.inside ? Math.floor(h.progress * 100) + '%' : Math.ceil(s.left), icon: 'relay' }; }
+  return w.main === 'boss' ? { text: bossOrder(), cnt: '', icon: coloIconKey() } : null;
 }
 function alertNest(w) { // at a nest the row says what opens it: bullets don't
   const n = alertNearest(w.nests.filter(n => !n.dead)); if (!n) return null;
-  if (alertNear(n, 450)) return { text: n.spire ? 'BLAST THE PRONGS' : n.fab ? 'GRENADE THE VENTS' : 'GRENADE THE HOLES', cnt: n.holes.filter(h => !h.dead).length, icon: 'nade' };
+  const at = alertNear(n, AL.nest === n ? 550 : 450); AL.nest = at ? n : null; // in and out at different distances, or the row flickers at the edge
+  if (at) return { text: n.spire ? 'BLAST THE PRONGS' : n.fab ? 'GRENADE THE VENTS' : 'GRENADE THE HOLES', cnt: n.holes.filter(h => h.dead).length + '/' + n.holes.length, icon: 'nade' };
   const of = nestNeed(w) || w.nests.length; return { text: 'DESTROY ' + nestWord(w, 2).toUpperCase(), cnt: Math.min(of, w.nests.length - nestsLeft()) + '/' + of, icon: n.fab ? 'fab' : n.spire ? 'spire' : 'nest' };
 }
 const alertOpen = o => !/\b(ok|sub|op)\b/.test(o.cls), alertAct = o => /\bact\b/.test(o.cls) && !/\bok\b/.test(o.cls);
@@ -86,19 +74,21 @@ function alertTask() { // needs fresh AL.cards; marks the card it speaks for wit
   if (G.result != null) return null;
   if (G.phase !== 'obj' || G.arcade) {
     const o = of('main').find(alertOpen) || null;
-    return say(o, G.phase !== 'obj' && !G.arcade && !G.shuttle && G.extractT < 0 && !alertNear(w.extract.term, 260) ? { text: 'GO TO EXTRACTION', cnt: '', icon: 'extract' } : null);
+    return say(o, G.phase !== 'obj' && !G.arcade && !G.shuttle && G.extractT < 0 && !inExtractZone() && !(EX.id === 'flak' && exFlak().length) ? { text: 'GO TO EXTRACTION', cnt: '', icon: 'extract' } : null);
   }
   const main = of('main'), classic = !mainDone() && !mxMain(w) ? alertClassic(w) : null;
-  let head = mainDone() && w.main !== 'blitz' ? null : main.find(o => alertAct(o) && !/\bop\b/.test(o.cls)) || main.find(alertOpen), busy = classic ? /^(HOLD|RETURN|OPEN|CARRY|GET|ARM)/.test(classic.text) : head && alertAct(head);
+  let head = mainDone() && w.main !== 'blitz' ? null : main.find(o => alertAct(o) && !/\bop\b/.test(o.cls)) || main.find(alertOpen), now = classic || head, busy = now && (/^(HOLD|RETURN|OPEN|CARRY|GET|ARM|SHOOT)/.test(now.text) || head && alertAct(head));
   if (!busy) { const o = L.find(o => (o.grp === 'opt' || o.grp === 'poi') && alertAct(o)); if (o) return say(o); } // a side job that runs on a clock right now
   if (w.main !== 'blitz' && !mainDone()) return say(head, classic);
   return say(of('nest')[0], nestsToGo() || w.main === 'blitz' ? alertNest(w) : null);
 }
 
-/* ---------- the cards behind it ---------- */
+/* ---------- the cards behind it ----------
+   card(class, order, count, , , at): `at` belongs to side cards: the place the marker leads to while that card has the row
+   (an array = the nearest of them, null = no marker, undefined = the marker of the main objective stays). */
 function missionCards() {
   const w = G.world, L = []; let grp = 'main';
-  const card = (cls, text, cnt) => { L.push({ grp, cls, text, cnt: cnt == null ? '' : String(cnt), icon: ocIcon(cls, text) }); return ' '; }, none = () => ''; // truthy: callers test whether a card was drawn
+  const card = (cls, text, cnt, sub, f, at) => { L.push({ grp, cls, text, cnt: cnt == null ? '' : String(cnt), icon: ocIcon(cls, text), at }); return ' '; }, none = () => ''; // truthy: callers test whether a card was drawn
   if (G.arcade) Arcade.cards(card);
   if (G.arcade && G.arcade.prep > 0) { /* the pad link replaces campaign objectives */ }
   else if (G.phase === 'obj') {
@@ -114,6 +104,8 @@ function missionCards() {
   } else if (G.result !== 'win') exCards(card); // 06g-exits: each way out has its own
   AL.cards = L;
 }
+/* the stratagem the row asks for: its icon pulses with the arrows beside it (10a-panels) */
+function alertCall() { const t = AL.task && AL.task.text; return t === 'CALL THE HERON' ? 'extract' : t === 'CALL IN THE CHARGE' ? 'sunder' : ''; }
 const AL_NADE = '<svg viewBox="0 0 16 16"><path d="M8 4.2a5.4 5.4 0 1 1 0 10.8A5.4 5.4 0 0 1 8 4.2zM6.2 1h3.6v2.6H6.2zM10.5 1.6l3 1.4-.8 1.4-2.6-1z"/></svg>';
 function drawRow() {
   const T = AL.task, el = $('objectives'), tone = T ? (/\b[bgyor]\b/.exec(T.cls || '') || ['y'])[0] : '', ic = T ? T.icon || 'order' : '', key = T ? tone + ic + T.text : '';

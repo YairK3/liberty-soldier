@@ -479,15 +479,15 @@ function siteBlast(w, x, y, r) {
 /* ---------- HUD, maps ---------- */
 const SITE_CARD = {};
 function siteCards(w, card) {
-  let h = ''; const p = G.player, c = (s, cls, text, cnt, f) => { SITE_CARD[text] = 'site_' + s.k; h += card(cls + ' poi', text, cnt, '', f); };
+  let h = ''; const p = G.player, c = (s, cls, text, cnt, f, at) => { SITE_CARD[text] = 'site_' + s.k; h += card(cls + ' poi', text, cnt, '', f, at); };
   for (const s of w.sites) {
-    if (s.kit && s.kit.carried) c(s, 'o act', 'PLACE THE SENTRY', '');
+    if (s.kit && s.kit.carried) c(s, 'o act', 'PLACE THE SENTRY', '', null, null);
     if (s.cell && s.cell.carried) c(s, 'b act', 'CELL TO THE ARMOURY', '');
-    if (s.on && !s.done) { if (s.k === 'chest') c(s, 'y act', 'SURVIVE', Math.ceil(s.t) + ' s', 1 - s.t / CHEST_T); else c(s, 'y act', 'STAY CLOSE', Math.floor(s.prog * 100) + '%', s.prog); }
-    if (s.k === 'sleepers' && !s.woke && s.units.length && d2(p.x, p.y, s.x, s.y) < 330 * 330) c(s, s.noise > 0.55 ? 'r act' : 'y act', 'SNEAK', Math.round(s.noise * 100) + '%', s.noise);
-    if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) c(s, s.c.down ? 'r act' : 'g', s.c.down ? 'HELP THE SURVIVOR' : 'PROTECT THE SURVIVOR', s.c.down ? '' : Math.round(s.c.hp / SURV_HP * 100) + '%');
+    if (s.on && !s.done) { if (s.k === 'chest') c(s, 'y act', 'SURVIVE', Math.ceil(s.t), 1 - s.t / CHEST_T, s); else c(s, 'y act', 'STAY CLOSE', Math.floor(s.prog * 100) + '%', s.prog, s); }
+    if (s.k === 'sleepers' && !s.woke && s.units.length && d2(p.x, p.y, s.x, s.y) < 330 * 330) c(s, s.noise > 0.55 ? 'r act' : 'y act', 'SNEAK', Math.round(s.noise * 100) + '%', s.noise, null);
+    if (s.k === 'survivor' && s.c && s.c.with && !s.c.home) c(s, s.c.down ? 'r act' : 'g', s.c.down ? 'HELP THE SURVIVOR' : 'PROTECT THE SURVIVOR', s.c.down ? '' : Math.round(s.c.hp / SURV_HP * 100) + '%', null, s.c.down ? s.c : undefined);
   }
-  if (SI.hunt) c({ k: 'shrine' }, 'r act', 'SURVIVE THE HUNT', SI.hunt.n + '/3');
+  if (SI.hunt) c({ k: 'shrine' }, 'r act', 'SURVIVE THE HUNT', SI.hunt.n + '/3', null, null);
   return h;
 }
 function sitePoints(w, out) { // edge markers only for what the soldier has taken on

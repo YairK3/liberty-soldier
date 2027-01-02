@@ -129,7 +129,7 @@ function qmWin(w) { const C = w.camp; if (C) { C.done = true; C.st = 'done'; C.k
 /* E at the camp crate: a full refill of ammo and grenades, then it restocks for 45 s */
 function qmInteract(p) {
   const C = G.world.camp; if (!C || !C.crate || d2(p.x, p.y, C.crate.x, C.crate.y) > 42 * 42) return false;
-  if (C.crateT > 0) { msg('Restocking: ' + Math.ceil(C.crateT) + ' s', '#9fb6c8', 'info'); AU.play('err'); return true; }
+  if (C.crateT > 0) { msg(String(Math.ceil(C.crateT)), '#9fb6c8', 'info'); AU.play('err'); return true; }
   for (const wp of p.weapons) if (wp) wp.mags = wp.def.maxMags;
   if (p.pack && p.pack.maxAmmo) p.pack.ammo = p.pack.maxAmmo;
   p.nades = maxNades(); C.crateT = 45;

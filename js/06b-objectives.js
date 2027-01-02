@@ -225,7 +225,7 @@ function updateObjectives(dt) {
   const po = w.post;
   if (po && po.planting && !po.done) {
     const left = !alive || d2(p.x, p.y, po.x, po.y) > 50 * 50, seen = !left && G.aliens.some(a => a.aggro && a.hp > 0 && d2(a.x, a.y, p.x, p.y) < 450 * 450);
-    if (left || seen) { po.planting = false; po.prog = 0; if (seen) msg('Lose the enemies first', '#ff9a6a', 'warn'); }
+    if (left || seen) { po.planting = false; po.prog = 0; if (seen) msg('Enemies near', '#ff9a6a', 'warn'); }
     else {
       const before = po.prog; po.prog = Math.min(1, po.prog + dt / 6);
       if (((before * 10) | 0) !== ((po.prog * 10) | 0)) AU.play('upload');
@@ -317,7 +317,7 @@ function extraOptCard(card) {
   const w = G.world;
   { const m = MX.by[w.optional]; if (m && m.kind === 'opt') return m.cards ? m.cards(w, card) : ''; }
   if (w.clutch && !w.clutch.hatched) { const cl = w.clutch; return card('g opt' + (cl.done ? ' ok' : ''), 'BURN THE BROOD FARM', cl.done ? '' : fmtTime(Math.max(0, Math.ceil(cl.hatchAt - (G.clock || 0))))); }
-  if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : po.planting ? ' act' : ''), 'PLANT THE LISTENING POST', po.planting && !po.done ? Math.floor(po.prog * 100) + '%' : '', '', po.planting ? po.prog : null); }
+  if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : po.planting ? ' act' : ''), 'PLANT THE LISTENING POST', po.planting && !po.done ? Math.floor(po.prog * 100) + '%' : '', '', po.planting ? po.prog : null, po); }
   return '';
 }
 
@@ -341,7 +341,7 @@ function objPoints() {
   qmPoints(out); // 06e: the field camp
   const cl = w.clutch; if (cl && !cl.done && !cl.hatched) out.push([cl.x, cl.y, '#c8ff6a', 'BROOD FARM', 1, 'eggs']);
   const po = w.post; if (po && !po.done) out.push([po.x, po.y, '#9fd0ff', 'LISTENING POST', 1, 'post']);
-  const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'BELFRY', 1, 'roost']);
+  const ro = w.roost; if (ro && !ro.dead) out.push([ro.x, ro.y, '#ff8a5a', 'TOWER', 1, 'roost']);
   coloPoints(out); // 04i
   mxRun('points', w, out); // 06f
   arenaPoints(out); // 06f
@@ -504,7 +504,7 @@ function damageRoost(dmg) {
 }
 function roostCard(card) {
   const ro = G.world.roost; if (!ro) return '';
-  return card('o opt' + (ro.dead ? ' ok' : ''), 'DESTROY THE BELFRY', '', '', !ro.dead && ro.hp < ro.max ? ro.hp / ro.max : null);
+  return card('o opt' + (ro.dead ? ' ok' : ''), 'DESTROY THE TOWER', '', '', !ro.dead && ro.hp < ro.max ? ro.hp / ro.max : null);
 }
 function drawRoost(ro) {
   if (V25.on && brood25Hook(brood25Roost, ro)) return; // 2.5D (07r-brood25)

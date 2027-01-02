@@ -160,7 +160,7 @@ function outAirBlock(b) {
     G.outFlak.push({ x: b.x + ca * o - sa * side, y: b.y + sa * o + ca * side, h: rand(170, 260) * OUT_HK, t: -rand(0, 0.7), max: 0.7, big: false });
   }
   G.outFlak.push({ x: b.x + ca * 60, y: b.y + sa * 60, h: 210 * OUT_HK, t: -0.42, max: 1.3, big: true, cx: b.x + ca * 380, cy: b.y + sa * 380 });
-  msg('Flak shot the jet down', '#ff6a4a', 'warn'); AU.play('err');
+  AU.play('err');
   return true;
 }
 

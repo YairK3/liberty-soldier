@@ -223,8 +223,8 @@ function poiCard(card) {
   let h = '';
   const s = poiCarried(); if (s) { const q = P.find(o => o.shells && o.shells.includes(s)); h += card('y poi act', 'LOAD THE BATTERY GUN', q.loaded + '/' + SHELLS); }
   for (const q of P) {
-    if (q.k === 'mast' && q.on && !q.done) h += card('b poi act', d2(G.player.x, G.player.y, q.x, q.y) < MAST_HOLD * MAST_HOLD ? 'HOLD THE RADAR' : 'RETURN TO THE RADAR', Math.floor(q.prog * 100) + '%', '', q.prog);
-    if (q.k === 'wreck' && q.on && !q.done) h += card('g poi act', 'STAY AT THE WRECK', Math.floor(q.prog * 100) + '%', '', q.prog);
+    if (q.k === 'mast' && q.on && !q.done) h += card('b poi act', d2(G.player.x, G.player.y, q.x, q.y) < MAST_HOLD * MAST_HOLD ? 'HOLD THE RADAR' : 'RETURN TO THE RADAR', Math.floor(q.prog * 100) + '%', '', q.prog, q);
+    if (q.k === 'wreck' && q.on && !q.done) h += card('g poi act', 'STAY AT THE WRECK', Math.floor(q.prog * 100) + '%', '', q.prog, q);
   }
   return h;
 }

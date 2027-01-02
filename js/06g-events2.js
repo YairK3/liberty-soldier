@@ -195,7 +195,7 @@ evtAdd({
     e.u += e.sp; e.x = L.x0 + ca * e.u; e.y = L.y0 + sa * e.u;
   },
   kill(e, a) { if (G.blastSrc === EVT_BARRAGE) { e.n++; } },
-  card: e => ['LEAVE THE SHELL LANE', e.go > 0 ? e.go : ''],
+  flee: true, card: e => ['LEAVE THE SHELL LANE', e.go > 0 ? e.go : ''],
   points(e, out) { if (e.u < 1e8) evtPts(e, out, e.x, e.y, 'SHELLS'); },
   mini(e, c, k) { if (e.u < 1e8) evtMiniLane(e.L, e.u, c, k, e.d.col); },
   bot: () => null,

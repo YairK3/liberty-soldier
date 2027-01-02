@@ -10,9 +10,7 @@
 #tut .tut-l kbd:last-of-type { margin-right: .3em; }
 #tut .ms svg { height: 1.15em; fill: #ffd23c; } #tut .ms .b { fill: none; stroke: currentColor; stroke-width: 1.5; }
 #tut .code { display: inline-flex; gap: .1em; padding: 0; margin: 0 .25em 0 .05em; } #tut .code .ar { width: .95em; height: .95em; fill: #ffd23c; } #tut .code .ar.hit { fill: #7dff8a; }
-#tut .tut-f { display: flex; align-items: center; gap: .9em; font-size: .76em; color: #c3ccd6; text-shadow: 0 1px 2px #000; }
-#tut .tut-f i { display: flex; gap: 5px; }
-#tut .tut-f u { width: 6px; height: 6px; border-radius: 50%; background: rgba(200,210,220,.35); } #tut .tut-f u.on { background: #ffd23c; } #tut .tut-f u.cur { background: #fff; }
+#tut .tut-f { padding: .2em .7em; background: rgba(10,14,20,.78); font-size: .8em; color: #c3ccd6; }
 #tut .tut-f kbd { font-size: .92em; }
 /* only what the step needs: the map and objectives arrive with the last step */
 #hud[data-tut] :is(#strat, #wpn, #mini, #objectives) { transition: opacity .3s; }

@@ -357,7 +357,7 @@ function cvStep(C) {
   if (q && q.k === 'leak' && q.here && q.cut == null) return ['CUT THE FUEL TRAIL', dkSec((C.s - CONVOY.CART + 20 - q.fire) / 13.5), cvAt(C, Math.max(q.fire + 30, Math.min(q.fire + 130, C.s - CONVOY.CART - 40)), q.spot || (q.spot = {}))];
   if (hp < (C.job && C.job.k === 'fix' ? 0.6 : 0.35)) return ['REPAIR THE HAULER', dkPct(hp), C];
   if (q && (q.here || q.s - C.s < 420)) {
-    if (q.k === 'block') return q.armed > 0 ? ['GET BACK', dkSec(q.armed), null] : ['CLEAR THE ROADBLOCK', '', cvBlockAt(C, q)];
+    if (q.k === 'block') return q.armed > 0 ? ['GET CLEAR', dkSec(q.armed), null] : ['CLEAR THE ROADBLOCK', '', cvBlockAt(C, q)];
     if (q.k === 'part' && q.here) return q.fit > 0 ? ['DEFEND THE HAULER', dkSec(q.fit), C] : q.part && q.part.carried ? ['BRING THE WHEEL BACK', '', C] : ['FETCH THE SPARE WHEEL', '', q.part || q.stash];
     if (q.k === 'ambush' && q.sprung) return ['DEFEND THE HAULER', q.left || '', C];
     if (q.k === 'ambush' && q.foes) { const b = q.foes.filter(a => a.hp > 0); if (b.length) return ['KILL THE AMBUSHERS', q.left || '', alertNearest(b), b]; }

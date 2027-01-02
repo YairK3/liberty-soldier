@@ -115,7 +115,7 @@ function usePack() {
   } else if (k.id === 'supplypack') {
     if (k.charges <= 0) { AU.play('err'); return; }
     const need = p.weapons.some(w => reserveGain(w, 1)) || p.nades < maxNades() || p.stims < maxStims();
-    if (!need) { msg('Already full', '', 'info'); return; }
+    if (!need) { AU.play('err'); return; }
     k.charges--;
     replenish(p, 0.5);
     p.nades = Math.min(maxNades(), p.nades + 1); p.stims = Math.min(maxStims(), p.stims + 1);
@@ -237,7 +237,7 @@ function killPlayer() {
   decal(p.x, p.y, 26, 'rgba(120,10,10,.55)', 1);
   G.menu.open = false; G.menu.ready = null; G.menu.input = '';
   COMBAT.dropGear(p);
-  if (G.departed) { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Killed after the destroyer left orbit'; }
+  if (G.departed) { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'No lives left'; }
   else if (G.lives > 0) { G.lives--; p.respawnT = hasModule('hellpod', 3) ? 2 : 4; }
   else { p.respawnT = 999; G.overT = 2.5; G.result = 'lose'; G.failWhy = 'Out of reinforcements'; }
 }

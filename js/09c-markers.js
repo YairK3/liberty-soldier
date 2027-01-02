@@ -63,6 +63,8 @@ function navNext() {
     for (const q of w.pois || []) if (q.shells && q.shells.includes(c)) return navStep('battery', 'poibat', [q]);
     for (const q of w.sites || []) if (q.cell === c) return navStep('site', 'site_' + q.k, [q]);
   }
+  const T = AL.task, side = T && /\b(side|ev|poi|opt)\b/.test(T.cls || ''); // a side job has the row: the marker goes with it (10h-alerts)
+  if (side && T.at !== undefined) return T.at ? navStep('side', T.icon, [].concat(T.at)) : null;
   return w.main !== 'blitz' && !mainDone() ? navMain(w, p, c) : navStep('nest', isMach() ? 'fab' : isCoda() ? 'spire' : 'nest', nestsToGo() || w.main === 'blitz' ? w.nests.filter(n => !n.dead) : []);
 }
 function navMain(w, p, c) {
@@ -74,13 +76,15 @@ function navMain(w, p, c) {
   if (w.main === 'alpha') return navStep('alpha', 'cantor', G.alpha && G.alphaSeen && !G.alphaLost ? [G.alpha] : G.alphaPing ? [G.alphaPing] : []); // in sight: itself; else where it was last heard
   if (w.main === 'evac') { // the door until a group is out, then along with it to the lifter
     const E = w.evac; if (!E.open) return navStep('shelter', 'evac', [E.con]);
-    return E.cols.some(q => q.st === 'run') ? navStep('evacpad', 'evac', [E.pad]) : navStep('shelter', 'evac', [E.path[0]]);
+    return !E.waiting && E.cols.some(q => q.st === 'run') ? navStep('evacpad', 'evac', [E.pad]) : navStep('shelter', 'evac', [E.path[0]]);
   }
   if (w.main === 'demo') return G.charge ? G.charge.armed ? null : navStep('charge', 'sunder', [G.charge]) : navStep('heart', 'heart', [w.heart]);
   if (w.main === 'erad') return navStep('camp', 'camp', [w.camp]);
   if (w.main === 'boss' && w.colo) {
     const B = (G.colossi || []).find(q => !q.dead); if (!B) return navStep('colo', w.colo.kind, [w.colo]);
     if (!B.awake) return navStep('colo', B.kind, [B.lair || w.colo]);
+    if (w.arena && /^(START|BLAST)/.test(arenaOrder(B))) return navStep('machine', B.kind, arenaUse(B));
+    if (/^LEAVE/.test(arenaOrder(B))) return null;
     if (coloSurfaced(B)) return navStep('colo', B.kind, [B.kind === 'worm' ? { x: B.head.x, y: B.head.gy } : B]);
     const A = w.arena || w.colo; return d2(A.x, A.y, p.x, p.y) > 1100 * 1100 ? navStep('colo', B.kind, [A]) : null; // under the ground: nowhere to go, unless he has left the arena
   }
@@ -91,6 +95,7 @@ function navExit(w, p) {
   if (s && s.state === 'wait' && !s.shut) return to('board', { x: X.x - 79, y: X.y });
   if (EX.phase === 'fix') return navStep('engine', 'extract', EX.patch.filter(f => f.f < 1));
   if (EX.id === 'flak' && exFlak().length) return navStep('flak', 'oaa', exFlak());
+  if (EX.guns && G.extractT >= 0 && !s && !EX.plan[0].sent) return p.emp ? null : navStep('guns', 'extract', EMP.list.filter(e => e.k === 'hmgnest'));
   return G.extractT < 0 && !s && EX.id !== 'burn' ? to('call', X.term) : to('pad', X);
 }
 /* the nearest of them; the one already shown counts as a bit nearer, so it doesn't flip while you walk between two */

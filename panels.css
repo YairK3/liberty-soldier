@@ -54,7 +54,8 @@
 #callins .ci.tuck { height: 0; margin: 0; opacity: 0; overflow: hidden; }
 #callins .ib { width: 36px; height: 36px; border-width: 2px; outline: 1px solid rgba(0,0,0,.45); } #callins .ib svg { width: 26px; height: 26px; }
 #callins .badge { min-width: 16px; padding: 0 3px; right: -6px; bottom: -4px; font-size: 14px; line-height: 16px; letter-spacing: 0; text-shadow: none; z-index: 2; } #callins .badge:empty, #callins .cds:empty { display: none; }
-#callins .sq { display: flex; align-items: center; gap: 5px; } #strat:not(.open) .sq { display: none; }
+#callins .sq { display: flex; align-items: center; gap: 5px; } #strat:not(.open) .ci:not(.call) .sq { display: none; }
+#callins .ci.call:not(.held) .ib { animation: heldGlow .5s infinite alternate; } /* the stratagem the objective row asks for */
 #callins .ar { width: 17px; height: 17px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000); } #callins .ar.dim { fill: #aab4c0; opacity: .45; }
 #callins .ar.nx { width: 24px; height: 24px; animation: none; }
 /* cooling: dark, a sweep and the seconds over the icon */

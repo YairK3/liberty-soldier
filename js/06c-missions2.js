@@ -460,7 +460,7 @@ function updateDemo(dt, alive) {
   // A beacon already thrown or a deployed charge is still usable after departure.
   if (G.departed && !H.dead && !C && G.result == null &&
       !G.pods.some(o => o.kind === 'sunder') && !G.beacons.some(b => b.c.id === 'sunder')) {
-    G.result = 'lose'; G.failWhy = 'Destroyer departed without a Sunder Charge in the field'; G.overT = 3;
+    G.result = 'lose'; G.failWhy = 'Out of time'; G.overT = 3;
     AU.play('alarm');
   }
   if (!C) return;
@@ -502,16 +502,16 @@ function m2Cards(card) {
   if (w.main === 'evac') {
     const E = w.evac, n = E.saved + '/' + E.need;
     if (E.done) return card('b ok', 'GUARD THE COLONISTS', n);
-    const h = card('b', !E.open ? 'OPEN THE SHELTER' : E.hot ? 'CLEAR THE SHELTER DOOR' : E.waiting ? 'RETURN TO THE SHELTER' : E.cut ? 'CLEAR THE ROAD' : 'GUARD THE COLONISTS', n, '', E.saved / E.need);
+    const h = card('b', !E.open ? 'OPEN THE SHELTER' : E.hot ? 'CLEAR THE DOOR' : E.waiting ? 'RETURN TO THE DOOR' : E.cut ? 'CLEAR THE ROAD' : 'GUARD THE COLONISTS', n, '', E.saved / E.need);
     return E.open ? h + card('b sub', 'COLONISTS LOST', E.dead + '/' + (evacLossMax(G.diffIdx) + 1)) : h; // the last one fails the mission
   }
   if (w.main === 'demo') {
     const H = w.heart, C = G.charge, p = G.player;
     if (H.dead) return card('o ok', 'DESTROY THE HEART', '');
-    if (C && C.armed) return card('o', Math.hypot(p.x - C.x, p.y - C.y) < SUNDER_R + p.r ? 'GET CLEAR' : 'STAY CLEAR', Math.ceil(Math.max(0, C.t)) + ' s', '', C.t / SUNDER_T);
+    if (C && C.armed) return card('o', 'GET CLEAR', Math.ceil(Math.max(0, C.t)), '', C.t / SUNDER_T);
     if (C) return card('o', C.reach ? 'ARM THE CHARGE' : 'ARM CHARGE TO RETRY', '');
     if (d2(p.x, p.y, H.x, H.y) > 600 * 600) return card('o', 'GO TO THE HEART', '');
-    return card('o', 'CALL IN THE CHARGE', G.cd.sunder > 0 ? Math.ceil(G.cd.sunder) + ' s' : '');
+    return card('o', 'CALL IN THE CHARGE', G.cd.sunder > 0 ? Math.ceil(G.cd.sunder) : '');
   }
   return '';
 }

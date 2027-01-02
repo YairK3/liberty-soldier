@@ -99,8 +99,7 @@ const TUT_STEPS = [
     tick(t) { if (G.player.hp < 60 && G.player.stims < 1 && !t.got[0]) G.player.stims = t.stims = 1; if (t.crate && !t.crate.open && tutDist(t.crate) > 600) tutCrate(t); },
     parts: [
       { text: () => '<kbd>F</kbd> Heal', done: t => G.player.healT > 0 || G.player.stims < t.stims },
-      { text: () => 'Follow the marker', done: t => !t.crate || t.crate.open || t.got[0] && tutDist(t.crate) < 55 },
-      { text: () => '<kbd>E</kbd> Use', done: t => !t.crate || t.crate.open },
+      { text: () => '<kbd>E</kbd> Open the crate', done: t => !t.crate || t.crate.open },
     ] },
   { id: 'melee',
     start(t) { tutClear(t); t.melee = 0; const c = tutSpot(110, TUT_UP, 16); if (c) t.targets = [tutBug('skitter', c.x, c.y, c.a)].filter(Boolean); t.n = 0; },
@@ -172,12 +171,11 @@ function tutLost(t) {
   const a = (t.targets || []).find(q => q.hp > 0);
   return a ? d2(a.x, a.y, G.player.x, G.player.y) > 620 * 620 : !t.n && t.stepT % 2 < 0.02;
 }
-/* #tut: the thing to do now, a dot per step, the key that skips it */
+/* #tut: the thing to do now, the key that skips it */
 function tutHtml() {
   const t = G.tut, s = TUT_STEPS[t.i], got = t.got || [], cur = s.parts.findIndex((q, j) => !got[j]), ok = cur < 0;
   return '<div class="tut-l' + (ok ? ' ok' : '') + '">' + s.parts[ok ? s.parts.length - 1 : cur].text(t) + '</div>' +
-    '<div class="tut-f"><i>' + TUT_STEPS.map((q, j) => '<u class="' + (j < t.i || j === t.i && ok ? 'on' : j === t.i ? 'cur' : '') + '"></u>').join('') + '</i>' +
-    (BIND.pad && !tutEnter() ? '' : '<span><kbd>Enter</kbd> Skip</span>') + '</div>';
+    (BIND.pad && !tutEnter() ? '' : '<div class="tut-f"><kbd>Enter</kbd> Skip</div>');
 }
 let trainShown = '';
 function trainHud() {

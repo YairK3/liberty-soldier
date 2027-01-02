@@ -107,7 +107,7 @@ function circuitInteract(p) {
   if (!s || s.done || s.active || G.tut || G.result != null) return false;
   const node = s.nodes.find(o => !o.done && d2(p.x, p.y, o.x, o.y) < 58 ** 2);
   if (!node) return false;
-  if (!node.hub && sabotageExposed(p)) msg('Lose the enemies first', '#ff975a', 'warn');
+  if (!node.hub && sabotageExposed(p)) msg('Enemies near', '#ff975a', 'warn');
   else { G.termPanel = { t: node, input: '', err: 0 }; AU.play('keyin', 0); }
   return true;
 }
@@ -126,7 +126,7 @@ function updateCircuit(w, dt, alive) {
     if (!alive || dd > 64 ** 2 || (!o.hub && sabotageExposed(p))) {
       if (coding) G.termPanel = null;
       o.unlocked = false;
-      if (alive && dd <= 64 ** 2) msg('Seen: code cancelled', '#ff975a', 'warn');
+      if (alive && dd <= 64 ** 2) msg('Enemies near', '#ff975a', 'warn');
       continue;
     }
     if (!o.unlocked) continue;
@@ -148,7 +148,7 @@ function updateCircuit(w, dt, alive) {
     if (h.inside) h.progress = Math.min(1, h.progress + dt / CIRCUIT_HOLD);
     if (before < .45 && h.progress >= .45) spawnGroup(h.x, h.y, (4 + lvlScale(G.level)) * hiveFactor(), 12);
     if (s.left <= 0 && h.progress < 1) {
-      G.result = 'lose'; G.failWhy = 'Override timed out'; G.overT = 3;
+      G.result = 'lose'; G.failWhy = 'Out of time'; G.overT = 3;
       AU.play('alarm');
       return;
     }

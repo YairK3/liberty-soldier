@@ -203,7 +203,7 @@ function arenaInteract(p) {
   for (const q of A.items) {
     if (q.k === 'tank' || d2(p.x, p.y, q.x, q.y) > (q.r + 34) ** 2) continue;
     if (q.k === 'rack') {
-      if (q.cd > 0) { msg('Ready in ' + Math.ceil(q.cd) + ' s', '#9fb6c8', 'info'); AU.play('err'); return true; }
+      if (q.cd > 0) { msg(String(Math.ceil(q.cd)), '#9fb6c8', 'info'); AU.play('err'); return true; }
       for (const wp of p.weapons) if (wp) wp.mags = Math.max(wp.mags, wp.def.maxMags);
       if (p.pack && p.pack.maxAmmo) p.pack.ammo = p.pack.maxAmmo;
       p.nades = Math.max(p.nades, maxNades()); p.stims = Math.min(maxStims(), p.stims + 1); q.cd = ARENA.RACK_CD;
@@ -211,7 +211,7 @@ function arenaInteract(p) {
     }
     if (q.dead) { AU.play('err'); return true; }
     if (q.on > 0) return true;
-    if (q.cd > 0) { msg('Ready in ' + Math.ceil(q.cd) + ' s', '#9fb6c8', 'info'); AU.play('err'); return true; }
+    if (q.cd > 0) { msg(String(Math.ceil(q.cd)), '#9fb6c8', 'info'); AU.play('err'); return true; }
     q.on = ARENA.THUMP_ON; q.beat = 0.4; AU.play('armed', 0, q.x, q.y);
     const B = arenaBoss(); if (B && !B.awake) coloWake(B);
     return true;
@@ -224,7 +224,10 @@ function arenaReady(q) { return !q.dead && !(q.cd > 0) && !(q.on > 0); }
 function arenaOrder(B) { // the objective row while the fight is on ('' = the usual order)
   const A = G.world.arena; if (B.stag > 0 || B.brittle > 0) return 'SHOOT IT NOW'; if (!A || !A.clouds) return '';
   if (A.items.some(q => q.on > 0)) return 'LEAVE THE THUMPER';
-  return A.items.some(q => q.k !== 'rack' && arenaReady(q)) ? A.kind === 'worm' ? 'START A THUMPER' : 'BLAST A COOLANT TANK' : '';
+  return arenaUse(B).length ? A.kind === 'worm' ? 'START A THUMPER' : 'BLAST THE COOLANT TANK' : '';
+}
+function arenaUse(B) { // the machines that help right now: a thumper while the worm is under the ground, a tank the factory stands next to
+  return G.world.arena.items.filter(q => q.k !== 'rack' && arenaReady(q) && (q.k === 'thumper' ? !coloSurfaced(B) : d2(q.x, q.y, B.x, B.y) < 420 * 420));
 }
 const ARENA_COL = { thumper: '#7fe8ff', tank: '#a8e4ff', rack: '#e0c84a' };
 function arenaPoints(out) { // one edge marker: the nearest machine that is ready, during the fight

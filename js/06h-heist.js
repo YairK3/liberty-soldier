@@ -225,7 +225,7 @@ function hsUse(H, p) {
 }
 function hsInteract(w, p) {
   const H = w.heist, u = hsUse(H, p); if (!u) return false;
-  if (u.k === 'no') { msg(H.need - H.got > 1 ? 'Needs ' + (H.need - H.got) + ' more keys' : 'Needs 1 more key', HEIST.GOLD, 'warn'); AU.play('err'); }
+  if (u.k === 'no') AU.play('err');
   else if (u.k === 'code') return mxPanel(H);
   else if (u.k === 'lever') hsSet(H.hatchG, true);
   else if (u.k === 'drop') hsSet(H.frontG, false);
@@ -233,7 +233,7 @@ function hsInteract(w, p) {
   else if (u.k === 'turn') { H.job = { k: 'turn', o: H.pad, t: H.turned, T: HEIST.TURN * H.need }; AU.play('empmount', 0, p.x, p.y); }
   else if (u.k === 'take') { H.L.carried = true; AU.play('pickup'); hsGrab(w, H, p); }
   else if (u.k === 'smoke') hsSmoke(H, u.o);
-  else if (u.k === 'car') { const c = u.o; if (!reachableSeat(p.x, p.y, c)) { msg('Board from another side', '#ffb21e', 'warn'); return true; } H.L.carried = false; H.L.car = c; boardRover(p, c); }
+  else if (u.k === 'car') { const c = u.o; if (!reachableSeat(p.x, p.y, c)) { msg('Blocked', '#ffb21e', 'warn'); return true; } H.L.carried = false; H.L.car = c; boardRover(p, c); }
   return true;
 }
 function hsJob(H, dt, p, alive) {

@@ -11,7 +11,8 @@
 - **Room for your enemies**: a module that places units in `start` returns how many from `room(w)`; `startMission` leaves those places free under the idle cap.
 - **Enemies are not yours to change**, only where and when they appear: `spawnGroup` (calls in who is already on the map), `extractionWave`-style entries out of sight, `startBreach` (a breach or a Tithe drop), `spawnAlien`. Never drop units on top of the soldier or in view without a warning. Respect `G.maxAliens`.
 - **A thing that enemies attack**: push `{ x, y, r, hp, max, dead, hurt(dmg, a) }` onto `MX.siege` in `start` and use `siegeSend` / `siegePull`.
-- **Text**: HUD cards show live state only, a few words. Menu explanations are tips. Radio lines go through `storyLine`. Plain words, no jargon the player hasn't met.
+- **Text**: one order of at most four words, a verb first, and a count: `card(cls, text, cnt, sub, f, at)`. No radio lines, tips or explanations. Plain words, no jargon the player hasn't met.
+- **Show the way**: the one marker must lead to what the order asks for. A main objective has `next(w, p)` and returns `navStep(kind, icon, places)` (the nearest of `places`) or null when there is nowhere to go; a side card passes `at` (a place, an array, or null for no marker).
 - **Difficulty** comes from `G.diff` (`dmg`, `hp`, `group`, `wave`) and `lvlScale(G.level)`; nothing may be impossible on Hard with a plain rifle.
 - **Death**: the soldier respawns far away. Say what happens to your objective meanwhile, and never let it be lost for good because he was in the pod.
 - **2.5D cliffs**: `keep` flattens the ground under you. Moving things must follow `groundZ(x, y)`.

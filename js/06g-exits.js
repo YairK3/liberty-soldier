@@ -308,7 +308,7 @@ EXITS.burn = {
     exHold(dt);
   },
   card(card, s, T) {
-    return EX.phase === 'run' ? card('o act', 'RUN TO THE PAD', EX.warn > 0 ? Math.ceil(EX.warn) + ' s' : '', '', EX.warn > 0 ? 1 - EX.warn / EXB.warn : null) : '';
+    return EX.phase === 'run' ? card('o act', 'RUN TO THE PAD', '', '', EX.warn > 0 ? 1 - EX.warn / EXB.warn : null) : '';
   }
 };
 function exBurn(dt, alive, gap, p) {

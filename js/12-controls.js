@@ -263,7 +263,7 @@ function findSeatExit(from, facing, distance, eject) {
     }
   }
   if (eject) return G.world.start;
-  msg('Exit blocked', '#ffb351', 'warn');
+  msg('Blocked', '#ffb351', 'warn');
   return null;
 }
 function seatReset(p) {

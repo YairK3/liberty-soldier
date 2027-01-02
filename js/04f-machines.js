@@ -1,5 +1,5 @@
 /* ===================== the Tithe: a second enemy faction (war machines) =====================
-   Lore (02b-story TITHE_INTEL): collection engines the Tollmen built to strip planets. Told to collect, never told to stop.
+   Lore: collection engines the Tollmen built to strip planets. Told to collect, never told to stop.
    Machine missions reuse the alien pipeline: the units are ALIENS entries flagged `mach` (spatial grid, damageAlien, armour, kills,
    stratagems, sentries and the walker all work on them) with their own AI in updateMachine(). Nests become fabricators (n.fab: the
    same nest object, its holes are vents), breaches become Collector drops, and bug spawns are swapped by machSwap() in spawnAlien. */
