@@ -11,7 +11,7 @@
    Keys (never while a <dialog> is open, a text field or list has focus, Ctrl/Alt/Meta is held, or in play):
      Q / E or 1-5   screens           Z / C   the screen's own tabs        Esc   back to MISSION
      Arrows / WASD  move focus        Enter / Space  press                 F     DEPLOY       O   Operations
-   A held key fires once; held arrows repeat. F does nothing for the first 0.6 s (it heals in a mission).
+   A held key fires once; held arrows repeat. No key deploys in the first 0.6 s (drop()), only a click on the button.
    Gamepad (TERM.pad, from menuPad in 12-controls), through the same handler: LB/RB screens, LT/RT tabs, d-pad moves,
    A presses, B back, X DEPLOY.
 
@@ -131,8 +131,9 @@ const TERM = (() => {
   }
   /* DEPLOY: drop into the picked mission from any screen. The dark ring covers the screen (.launch), then the game starts */
   const LAUNCH_MS = 440;
-  function drop() {
+  function drop(click) {
     const t = $('shipTerm');
+    if (click !== true && performance.now() - openedAt < 600) return; // F heals and Enter leaves the results: a key meant for them doesn't start the next mission
     if (!opened || G.state !== 'menu' || !t || t.classList.contains('launch')) return;
     AU.init();
     if (!SAVE.loadout.length) { AU.play('err'); go('loadout', null, true); toast('Pick a stratagem', true); return; }
@@ -160,7 +161,6 @@ const TERM = (() => {
     if (d.bind) d.bind(body, st.tab);
     if (sc) [...body.querySelectorAll('.t-scroll')].forEach((e, i) => { if (sc[i] != null) e.scrollTop = sc[i]; });
     G.briefTab = legacyId();
-    if (typeof MTIP !== 'undefined') MTIP.prepare();
     restoreFocus(fk);
   }
   /* the old briefing tab id for the current view (G.briefTab, the guide and older code read it) */
@@ -194,11 +194,7 @@ const TERM = (() => {
     if (el && !items.includes(el) && !el.matches('input, select, textarea, button, [tabindex]')) el = null;
     if (!el && k.idx >= 0) el = items[Math.min(k.idx, items.length - 1)] || null;
     if (!el) el = firstItem(items) || $('tTabs').querySelector('.on');
-    if (el) {
-      el.focus({ preventScroll: true });
-      // a mouse user's click re-rendered the view: no tooltip popping up on the item focus landed on (MTIP shows tips on focusin)
-      if (!el.matches(':focus-visible') && typeof MTIP !== 'undefined') requestAnimationFrame(() => { if (document.activeElement === el) MTIP.hide(); });
-    }
+    if (el) el.focus({ preventScroll: true });
   }
   /* the item focus starts on: the picked one (.on) in view, else the first */
   function firstItem(items) {
@@ -351,7 +347,7 @@ const TERM = (() => {
     if (/^Digit[1-9]$/.test(k)) { const l = list(), i = +k.slice(5) - 1; if (!l[i]) return false; if (l[i].id !== st.id) go(l[i].id); return true; }
     if (k === 'KeyZ') return tab(-1);
     if (k === 'KeyC') return tab(1);
-    if (k === 'KeyF') { if (performance.now() - openedAt > 600) drop(); return true; } // F heals in a mission: a press meant for the fight doesn't start the next one
+    if (k === 'KeyF') { drop(); return true; }
     if (k === 'Escape') return back();
     if (k === 'KeyO') { if (typeof openOperations === 'function') openOperations(); return true; }
     if (inRange && (k === 'ArrowLeft' || k === 'ArrowRight')) return false; // the slider steps itself (menuPad steps it for the pad)
@@ -380,7 +376,7 @@ const TERM = (() => {
   addEventListener('keydown', onKey);
   function onClick(e) {
     const t = e.target.closest('[data-ttab],[data-term]:not(#shipTerm),#playBtn'); if (!t || !t.closest('#shipTerm')) return;
-    if (t.id === 'playBtn') drop();
+    if (t.id === 'playBtn') drop(true);
     else {
       if (t.dataset.ttab) go(st.id, t.dataset.ttab); else go(t.dataset.term);
       if (inBar()) barMove(0, 1), inBar() && barMove(0, 1); // Enter on the tab that is already open: into the screen
@@ -414,7 +410,6 @@ const TERM = (() => {
     G.state = 'menu';
     if (typeof warValidate === 'function' && warValidate()) startMission(SAVE.level);
     if (partial && opened && $('shipTerm')) { chrome(); render(true); return; }
-    if (typeof MTIP !== 'undefined') MTIP.hide();
     const s = $('screen'); s.className = 'term-bg'; s.innerHTML = shell(); s.scrollTop = 0;
     opened = true; openedAt = performance.now(); st.shown = null; lastItem = null;
     $('shipTerm').addEventListener('click', onClick);
