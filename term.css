@@ -144,9 +144,6 @@ button.kc:hover { border-color: var(--accent-amber); color: var(--accent-amber);
 /* a list that scrolls inside a screen */
 .t-scroll { min-height: 0; flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 8px 6px 4px; scrollbar-width: thin; scrollbar-color: rgba(148,163,184,.4) transparent; }
 
-/* badges */
-
-
 /* price: the sample's icon and a number, red when you are short */
 .t-costs { display: inline-flex; gap: 14px; flex-wrap: wrap; }
 .t-cost { display: inline-flex; align-items: center; gap: 7px; color: var(--text-primary); font: 700 17px/1 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -186,89 +183,9 @@ button.t-btn.big:disabled { opacity: .45; cursor: default; }
 .t-toast.bad { box-shadow: 0 8px 30px rgba(0,0,0,.6), inset 0 0 0 1px var(--accent-danger); color: #fca5a5; }
 @keyframes tToast { 0% { opacity: 0; transform: translate(-50%, 6px); } 12%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 
-/* legacy views: briefing sections shown inside a terminal until their screen is rebuilt */
-
-
-
-/* ==================================================================================================
-   Settings (js/10f-settings.js)
-   ================================================================================================== */
-/* ---------- War Table: map on the left, campaign / planet / alerts / operations on the right ---------- */
-
-#shipTerm #warMap { display: block; width: 100%; height: 100%; outline: none; }
-@keyframes wtBlink { 50% { opacity: .25; } } /* panels keep their height; the column scrolls */
-
-
-/* selected planet card: the planet itself, its state, the mission facts, what a win does */
-
-/* the two fronts (campaign paths): one line each */
-
-/* a freed sector: the war goes on elsewhere */
-
-@keyframes wtFreed { from { opacity: 0; transform: translate(-50%, -44%); } }
-
-/* defence alerts */
-
-
-/* planet orders, last report, operations */
-
-
-/* the planet tip next to the map (#wmtip lives on <body>) */
-
-
-
-
-
-
-
-
-/* ---------- keyboard focus ring: amber corner brackets that glide to the focused [data-nav] item (TERM ring()) ---------- */
-
+/* keyboard focus on things that bring no look of their own */
 #tBody [data-nav]:focus-visible { outline: none; }
 #tBody [data-nav]:focus-visible:not(.t-card):not(.t-row):not(.t-btn):not(canvas) { box-shadow: 0 0 0 1px rgba(245,184,46,.35), 0 0 12px var(--accent-amber-glow); }
-
-/* ---------- fit (TERM fit()): the header and footer drop detail level by level instead of wrapping ---------- */
-
-.t-head:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"],[data-fit="6"],[data-fit="7"],[data-fit="8"]) .t-tabs { gap: 2px; }
-.t-head:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"],[data-fit="6"],[data-fit="7"],[data-fit="8"]) .t-tab { min-width: 0; padding: 0 14px 10px; }
-.t-head:is([data-fit="3"],[data-fit="4"],[data-fit="5"],[data-fit="6"],[data-fit="7"],[data-fit="8"]) .t-cur > span { min-width: 0; }
-.t-head:is([data-fit="5"],[data-fit="6"],[data-fit="7"],[data-fit="8"]) .t-sub { display: none; }
-.t-head:is([data-fit="6"],[data-fit="7"],[data-fit="8"]) .t-cur { display: none; }
-.t-head:is([data-fit="7"],[data-fit="8"]) { gap: 12px; }
-.t-head:is([data-fit="7"],[data-fit="8"]) .t-tab { padding: 0 9px 10px; font-size: 12px; }
-/* nothing left to drop (narrow windows with five tabs): the telemetry goes, the tabs stay readable */
-.t-head.xs .t-tele { display: none; }
-.t-head.xs .t-tab { padding: 0 6px 10px; letter-spacing: .04em; }
-
-/* ---------- short windows (projects-page iframe, small laptops) ---------- */
-@media (max-height: 640px) {
-  #shipTerm { --t-head: 64px; --t-foot: 38px; }
-  .t-head { padding-top: 6px; }
-  .t-tabs, .t-tab { height: 30px; }
-  .t-tab { padding-bottom: 8px; font-size: 13px; }
-  .t-tabs > .kc { margin-bottom: 6px; }
-  .t-tele { padding-bottom: 2px; }
-  .t-body { padding: 12px 20px 10px; }
-}
-@media (max-height: 480px) {
-  #shipTerm { --t-head: 58px; --t-foot: 34px; }
-  .t-head { padding-top: 4px; }
-  .t-emb, .t-emb svg, .t-emb img { width: 22px; height: 22px; }
-  .t-tabs, .t-tab { height: 28px; }
-  .t-tab { padding-bottom: 7px; }
-  .t-tabs > .kc { margin-bottom: 5px; }
-  .t-body { padding: 10px 16px 8px; }
-  .t-hint { font-size: 12px; }
-}
-@media (max-width: 900px) {
-  #shipTerm { --t-rail: 48px; }
-  .t-head { padding-left: 12px; padding-right: 12px; }
-  .t-head { gap: 12px; }
-  .t-body { padding-left: 16px; padding-right: 16px; }
-  /* one column: the whole column list scrolls, the panels inside keep their natural height */
-
-}
-
 
 /* ---------- motion and quality ---------- */
 @media (prefers-reduced-motion: reduce) {

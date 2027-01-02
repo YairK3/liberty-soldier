@@ -61,6 +61,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; bor
 #callins .cdt { color: #ff9a6a; font-size: 13px; }
 #callins .go { color: #ffd23c; font-weight: 700; font-size: 13px; }
 .ar { width: 13px; height: 13px; fill: #e8ecf1; flex: none; }
+.ar.arR { transform: rotate(90deg); } .ar.arD { transform: rotate(180deg); } .ar.arL { transform: rotate(-90deg); }
 .ar.hit { fill: #ffd23c; filter: drop-shadow(0 0 3px #ffd23c); }
 .ar.dim { fill: #6a7480; }
 #callHint { margin-top: 9px; font-size: 13px; color: #b8c0ca; }
@@ -201,7 +202,6 @@ button.big { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% 
 .fold > summary b { color: var(--y); font-size: 13px; letter-spacing: 1px; }
 .fold > #ship { padding: 0 12px 12px; margin-top: 0; }
 
-
 /* stratagem panel: unavailable and jammed icons read as such even when collapsed */
 #callins .ci.na .ib, #callins .ci.jam .ib { filter: grayscale(.85) brightness(.55); }
 #callins .ci.jam .ib::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; background: #ff3a2a; transform: rotate(-35deg); box-shadow: 0 0 4px #ff3a2a; }
@@ -319,9 +319,6 @@ button.big.alt.armed { background: #8a2a20; color: #fff; }
 .brief .war { flex: 1; min-height: 0; align-items: stretch; }
 .brief #loadout { padding-top: 8px; }
 @media (max-width: 760px) { .panel.brief { height: auto; max-height: 100%; overflow-y: auto; display: block; } }
-/* loadout tooltip floats over the page (fixed), so showing it never resizes the scrolling tab */
-
-
 /* fewer words in the menus: compact items, details on hover (#mtip) */
 
 [data-tip] { cursor: help; }
@@ -329,7 +326,6 @@ button[data-tip], input[data-tip] { cursor: pointer; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.04); font-size: 14px; font-weight: 700; letter-spacing: .12em; color: #dfe4ea; }
 .chip.hz { border-color: var(--hz); color: var(--hz); }
 .chip.fac { border-color: var(--hz); color: var(--hz); background: rgba(255,60,40,.06); } /* enemy faction (04f-machines enemyChip) */
-
 
 .intel { margin: 8px 0 2px; padding: 6px 10px; border-left: 3px solid #4fc3ff; background: rgba(79,195,255,.07); }
 .intel b { display: block; font-size: 12px; letter-spacing: .08em; color: #4fc3ff; }
@@ -442,7 +438,6 @@ button[data-tip], input[data-tip] { cursor: pointer; }
 :root { --gm0: #0c0f13; --gm1: #161a20; --gm2: #1f252d; --gm3: #2b323b; --gm4: #4a535e; --gmhi: rgba(255,255,255,.07); --holo: 255,196,90; }
 /* backdrop: the Super Destroyer bridge (assets/bridge-bg.webp, .jpg fallback), darkened so the table text stays crisp */
 
-
 /* the gunmetal war-table frame */
 .panel.brief {
   position: relative; border: 3px solid var(--gm4); padding: 16px 26px 20px;
@@ -460,15 +455,9 @@ button[data-tip], input[data-tip] { cursor: pointer; }
 /* planet column: the projector pedestal is drawn into the planet canvas (startPlanet) */
 
 .brief .daily { background: linear-gradient(#232931, #191d23); border-color: var(--gm4); }
-/* tabs: steel keys, the active one lit */
-
 /* plates: every box on the table shares one gunmetal look */
 .brief .set { background: linear-gradient(#1b2027, #14181d); border: 1px solid var(--gm3); box-shadow: inset 0 1px 0 var(--gmhi); }
 .brief .chip { background: linear-gradient(#20252c, #171b21); border-color: var(--gm4); }
-/* MISSION tab: three clear blocks with room between them */
-
-/* SETTINGS tab: training toggle, campaign tools */
-
 /* LOADOUT tab: tighter weapon and armour blocks */
 
 .brief #attPanel { margin-top: 3px; padding-top: 3px; }
@@ -477,33 +466,23 @@ button[data-tip], input[data-tip] { cursor: pointer; }
 /* the docked stratagem tray */
 
 .brief #loadout { padding-top: 4px; margin-top: 4px; }
-/* SHIP tab: title / description / tier + cost, each on its own line */
-
-/* deploy bar */
-
-
 /* in-mission HUD: the same gunmetal plates with a bevelled top edge */
 #wpn, #strat, #objectives .oc { box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 -1px 0 rgba(0,0,0,.5); }
 #wpn { background: linear-gradient(100deg, rgba(24,29,36,.9), rgba(13,16,21,.72)); }
 #strat { background: linear-gradient(180deg, rgba(24,29,36,.82), rgba(13,16,21,.62)); }
 #objectives .oc { background: linear-gradient(90deg, rgba(24,29,36,.9), rgba(12,15,20,.86)); }
 
-/* ---------- war-table artwork (Dec 2026, pass 2) ---------- */
 /* translucent plates so the frosted frame reads through */
 .brief .set { background: linear-gradient(rgba(27,32,39,.82), rgba(20,24,29,.82)); }
 /* HOLD TO DEPLOY: bold yellow/black hazard frame */
 .brief button.deploy { border-width: 7px; border-image: repeating-linear-gradient(-45deg, #ffd23c 0 11px, #0d0f12 11px 22px) 7; background: linear-gradient(#20252c, #12151a); padding: 10px 46px; box-shadow: 0 0 0 1px #000, 0 0 22px rgba(255,210,60,.28); }
 .brief button.deploy:not(:disabled):hover { box-shadow: 0 0 0 1px #000, 0 0 30px rgba(255,210,60,.5); }
-/* MISSION objectives: corner-bracketed tactical frames around an emblem */
-
 /* LOADOUT: metallic weapon render and armour plates */
 
 .brief .arm-grid .arm { grid-template-columns: 26px 1fr auto; padding-left: 8px; }
 .brief .arm-grid .arm .arm-art { grid-row: 1 / 3; grid-column: 1; width: 26px; height: 26px; align-self: center; filter: drop-shadow(0 1px 1px rgba(0,0,0,.7)); }
 .brief .arm-grid .arm b { grid-column: 2 / -1; } .brief .arm-grid .arm em { grid-column: 2; } .brief .arm-grid .arm .arm-w { grid-column: 3; }
 .brief .arm-grid .arm.locked .arm-art { filter: grayscale(1) brightness(.7); }
-/* SHIP: cyan holographic blueprints on a technical grid */
-
 /* mission block: a soft plate fading to the left so the planet line and clock read on snow and fog (no layout change) */
 #mission { isolation: isolate; }
 #mission::before { content: ''; position: absolute; z-index: -1; inset: -4px -6px -3px -24px; pointer-events: none; background: linear-gradient(270deg, rgba(12,15,20,.8), rgba(12,15,20,.6) 55%, rgba(12,15,20,0)); -webkit-mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); mask-image: linear-gradient(transparent, #000 7px, #000 calc(100% - 7px), transparent); }
@@ -521,7 +500,6 @@ button[data-tip], input[data-tip] { cursor: pointer; }
 #hud #wpn, #hud #strat { box-shadow: inset 2px 0 #facc15; }
 #hud #objectives .oc { box-shadow: inset 2px 0 var(--oc, #94a3b8); }
 body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc, body.fx-low #hud #compass, body.fx-low #hud #mini { backdrop-filter: none; -webkit-backdrop-filter: none; }
-
 
 #fpsCounter { position: fixed; right: 8px; top: 6px; background: #000b; color: #fff; font: bold 12px monospace; padding: 3px 6px; pointer-events: none; z-index: 9999; }
 
