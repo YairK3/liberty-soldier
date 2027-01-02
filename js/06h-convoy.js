@@ -121,7 +121,6 @@ const cvHull = () => Math.round(CONVOY.HP * (1 + 0.05 * Math.min(14, Math.max(0,
 const cvLvl = () => Math.min(7, lvlScale(G.level)); // later sectors already bring tougher bugs, so the waves stop growing
 const cvNear = (o, p, r) => d2(o.x, o.y, p.x, p.y) < r * r;
 const cvNext = C => C.stops.find(q => !q.done);
-const cvFace = C => C.s + CONVOY.NOSE; // where its blade is on the road
 function cvFlank(C, x, y) { // distance from the hauler's body, and whether that is its side
   const dx = x - C.x, dy = y - C.y, a = dx * Math.cos(C.ang) + dy * Math.sin(C.ang), b = -dx * Math.sin(C.ang) + dy * Math.cos(C.ang);
   return Math.hypot(Math.max(0, Math.abs(a) - 80), Math.max(0, Math.abs(b) - 34));

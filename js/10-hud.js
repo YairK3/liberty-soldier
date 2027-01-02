@@ -339,7 +339,6 @@ function quitPenalty() {
   if (typeof warQuit === 'function') warQuit(G.level); else SAVE.lib = Math.max(0, (SAVE.lib || 0) - 3);
   SAVE.kills += G.kills; SAVE.deaths += G.deaths;
   saveGame();
-  communityRecord('quit');
 }
 /* ---------- pause: a ship-terminal overlay over the dimmed mission (styles in pause.css) ----------
    Header (PAUSED, planet / mission / difficulty, destroyer clock, samples, reinforcements), OPERATION STATUS

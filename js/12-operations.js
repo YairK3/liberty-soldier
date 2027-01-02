@@ -5,9 +5,7 @@ const OPS_ART = {
   lessons:'M22 12Q16 6 4 8v25q11-2 18 4 7-6 18-4V8q-12-2-18 4v25m-12-22 6 1m-6 6 6 1m12-7 6-1m-6 8 6-1',
   defense:'M22 4 38 10v12q0 11-16 18Q6 33 6 22V10ZM14 27l8-7 8 7m-16-7 8-7 8 7',
   duo:'M4 19h13l5 6 5-6h13l-6 10-12 6-12-6ZM22 5v10m-9-5 3 5m15-5-3 5',
-  elite:'M22 2l5 13 14 1-11 9 3 14-11-8-11 8 3-14-11-9 14-1Z',
-  war:'M5 22a17 17 0 1 0 34 0 17 17 0 1 0-34 0M22 5q-17 17 0 34 17-17 0-34M6 18h32M6 26h32',
-  cape:'M14 6l8 4 8-4 7 30-15 4-15-4ZM14 6l-4 7 12 5 12-5-4-7m-13 11-2 12m12-12 2 12'
+  elite:'M22 2l5 13 14 1-11 9 3 14-11-8-11 8 3-14-11-9 14-1Z'
 };
 const OPS_HINTS = { grid: () => DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('1–9', 'Quick launch') + DLG.hint('Enter', 'Launch', 'Enter'), lobby: () => DLG.hint('Tab', 'Next field') + DLG.hint('Enter', 'Confirm', 'Enter') };
 const OPS_GLYPH_DUO = '<path d="M2 9h7l3 3.5L15 9h7l-3.5 5.5L12 18l-6.5-3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 2v5M7 4l1.5 3M17 4l-1.5 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';

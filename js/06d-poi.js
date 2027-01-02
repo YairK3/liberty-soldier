@@ -41,7 +41,6 @@ function poiIcons() {
     OBJ_ICON.poiwreck = '<path d="M6 30l26-18 10 6-8 14-20 8z"/><path class="h" d="M30 6l4 6-4 2zM12 40l-6 4 2-8z"/>';
   }
 }
-const POI_ICON_KEY = { battery: 'poibat', mast: 'poimast', vault: 'poivault', wreck: 'poiwreck' };
 function poiIconKey(text) { const t = text.toUpperCase(), k = siteIconKey(t); if (k) return k; return /BATTERY|SHELL/.test(t) ? 'poibat' : /MAST|RADAR/.test(t) ? 'poimast' : /STRONGBOX/.test(t) ? 'poivault' : 'poiwreck'; }
 
 /* ---------- generation (end of genWorld, own RNG) ---------- */
@@ -93,7 +92,6 @@ function poiStart(w) {
     if (q.k === 'wreck') { q.on = false; q.prog = 0; }
   }
 }
-function poiLeft(w) { return (w.pois || []).filter(q => !q.done).length; }
 function poiFind(q, near) {
   if (q.found) return; q.found = true;
   if (near) { msg('Site found: ' + POI_DEF[q.k].name, POI_DEF[q.k].col); AU.play('sitefound'); }

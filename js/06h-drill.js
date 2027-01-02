@@ -338,7 +338,6 @@ function dkAfter(D, dt) { // the chain of blasts along the cracks, then the towe
 }
 
 /* ---------- smoke ---------- */
-const dkZ = z => V25.on ? v25Lift(z) : -z * DK.LZ; // world-y offset of something z high
 const dkLift = (o, z) => V25.on ? v25Lift(groundZ(o.x, o.y) + z) : -z * DK.LZ;
 function dkPuff(x, y, r, n, col, up) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = part(x + Math.cos(a) * r * Math.random(), y + Math.sin(a) * r * Math.random(), Math.cos(a) * 24, Math.sin(a) * 24 - (up || 10), rand(1.2, 2.4), rand(8, 15), col, 0.97, 16); q.kind = 3; } }
 function dkSmoke(D, dt) {
