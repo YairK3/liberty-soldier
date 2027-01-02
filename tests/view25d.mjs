@@ -220,9 +220,9 @@ await view('?webgl&view=25d', true);
   check(await load({ 'liberty.view': 'top' }), 'so does one who had switched the old preview off');
   check(!await load({ 'liberty.camera': 'top' }), 'top-down picked in Graphics stays');
   check(await load({ 'liberty.camera': 'top' }, '?view=25d'), 'the address wins over the setting');
-  await load({}); await page.evaluate(() => { document.getElementById('diffPick')?.remove(); openGraphics(); });
-  await Promise.all([page.waitForNavigation(), page.selectOption('#graphics-view', 'Top-down')]); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
-  check(await page.evaluate(() => !is25d() && localStorage.getItem('liberty.camera') === 'top'), 'Graphics, View, Top-down reloads the ship in the flat view');
+  await load({}); await page.evaluate(() => { document.getElementById('diffPick')?.remove(); setBriefTab('graphics'); });
+  await Promise.all([page.waitForNavigation(), page.click('[data-opt="view"] [data-v="1"]')]); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
+  check(await page.evaluate(() => !is25d() && localStorage.getItem('liberty.camera') === 'top'), 'Settings, Graphics, Camera, Top-down reloads the ship in the flat view');
   await fx.close();
 }
 console.log(failures.length ? `\n${failures.length} problem(s).` : '\nAll good.');

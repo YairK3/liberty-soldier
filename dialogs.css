@@ -1,6 +1,6 @@
 /* ==================================================================================================
    Dialogs opened from the ship terminal and the pause screen: How to play (#guide), Operations
-   (.ops-panel, also the co-op lobby), Graphics (#graphics) and Controls & HUD (#controlDesk).
+   (.ops-panel, also the co-op lobby).
    One shell on the term.css tokens: obsidian panel, hairline border, amber corner brackets (.t-brk on
    the <dialog>), a header strip (DLG.head in js/10c-graphics.js), a scrolling body and a footer strip of
    key hints (DLG.hint) with .t-btn actions. The loading screen and the phone note live in style.css,
@@ -63,7 +63,7 @@ dialog.t-dlg .t-btn[hidden] { display: none; }
 dialog.t-dlg .t-div { margin-bottom: 6px; }
 
 /* amber corner brackets on the focused or listening item (the same marks as .t-brk) */
-.ops-choice:enabled:focus::after, .bind-row:focus-visible::after, .bind-row.waiting::after {
+.ops-choice:enabled:focus::after {
   content: ''; position: absolute; inset: -3px; pointer-events: none; z-index: 2; --bc: var(--accent-amber); --bl: 9px;
   background:
     linear-gradient(var(--bc), var(--bc)) 0 0 / var(--bl) 2px, linear-gradient(var(--bc), var(--bc)) 0 0 / 2px var(--bl),
@@ -80,29 +80,6 @@ dialog.t-dlg select:hover { border-color: var(--border-bright); }
 dialog.t-dlg select:focus { outline: none; border-color: var(--accent-amber); color: var(--accent-amber); box-shadow: 0 0 0 1px rgba(245,184,46,.3), 0 0 14px rgba(245,184,46,.14); }
 dialog.t-dlg option { background: #11151c; color: #f1f5f9; font: 600 13px var(--font-mono); text-transform: none; }
 dialog.t-dlg option:disabled { color: #525e75; }
-.gfx-rng { flex: none; display: inline-flex; align-items: center; gap: 10px; width: 152px; }
-.gfx-rng input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 22px; margin: 0; background: transparent; cursor: pointer; }
-.gfx-rng input[type=range]:focus { outline: none; }
-.gfx-rng input[type=range]::-webkit-slider-runnable-track { height: 6px; background: repeating-linear-gradient(90deg, transparent 0 7px, #0c0f14 7px 9px), linear-gradient(90deg, var(--accent-amber) var(--v, 50%), rgba(82,94,117,.5) var(--v, 50%)); }
-.gfx-rng input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 16px; margin-top: -5px; border: 0; background: #f1f5f9; box-shadow: 0 0 0 1px #000, 0 0 8px rgba(245,184,46,.45); }
-.gfx-rng input[type=range]:focus::-webkit-slider-thumb { background: var(--accent-amber); box-shadow: 0 0 0 1px #000, 0 0 12px rgba(245,184,46,.8); }
-.gfx-rng input[type=range]::-moz-range-track { height: 6px; background: repeating-linear-gradient(90deg, transparent 0 7px, #0c0f14 7px 9px), rgba(82,94,117,.5); }
-.gfx-rng input[type=range]::-moz-range-progress { height: 6px; background: repeating-linear-gradient(90deg, transparent 0 7px, #0c0f14 7px 9px), var(--accent-amber); }
-.gfx-rng input[type=range]::-moz-range-thumb { width: 6px; height: 16px; border: 0; border-radius: 0; background: #f1f5f9; box-shadow: 0 0 0 1px #000; }
-.gfx-rng output { flex: none; width: 38px; text-align: right; font: 700 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); white-space: pre; }
-
-/* setting rows (Graphics, HUD & input): label left, control right */
-.gfx-row, .ctl-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 4px 0 12px; border-bottom: 1px solid rgba(148,163,184,.08); cursor: pointer; transition: background var(--t-ease); }
-.gfx-row:last-child, .ctl-row:last-child { border-bottom: 0; }
-.gfx-row::before, .ctl-row::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; background: transparent; transition: background var(--t-ease), box-shadow var(--t-ease); }
-.gfx-row:hover, .ctl-row:hover { background: rgba(255,255,255,.025); }
-.gfx-row:focus-within, .ctl-row:focus-within { background: linear-gradient(90deg, rgba(245,184,46,.1), rgba(245,184,46,0) 85%); }
-.gfx-row:focus-within::before, .ctl-row:focus-within::before { background: var(--accent-amber); box-shadow: 0 0 8px rgba(245,184,46,.6); }
-.gfx-n { flex: none; width: 18px; font: 700 11px/1 var(--font-mono); font-style: normal; color: var(--text-dim); }
-.gfx-k, .ctl-row > span { flex: 1; min-width: 0; font: 600 14px/1.1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color var(--t-ease); }
-.gfx-k, .ctl-row > span { padding-top: 2px; } /* Rajdhani caps sit high in their line box: line them up with the control's text */
-.gfx-row:hover .gfx-k, .ctl-row:hover > span, .gfx-row:focus-within .gfx-k, .ctl-row:focus-within > span, .gfx-row:focus-within .gfx-n { color: #fff; }
-
 /* ---------- How to play ---------- */
 #guide { --dlg-w: 740px; }
 .g-steps { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 16px; padding: 0; }
@@ -175,42 +152,6 @@ dialog.t-dlg option:disabled { color: #525e75; }
 .wing-pair [role=status] { margin-top: 14px; font: 600 12px/1.35 var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--accent-cyan); }
 .wing-pair [role=status]:empty { display: none; }
 
-/* ---------- Graphics ---------- */
-#graphics { --dlg-w: 880px; }
-.gfx-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
-.gfx-row[data-gfx="preset"] select { border-color: rgba(245,184,46,.5); }
-
-/* ---------- Controls & HUD ---------- */
-#controlDesk { --dlg-w: 980px; }
-#controlDesk .dlg-tabs { flex: none; height: 46px; padding: 0 18px; border-bottom: 1px solid var(--border-hairline); background: rgba(9,11,15,.4); }
-#controlDesk .dlg-tabs .t-tab { min-width: 150px; }
-#controlDesk .dlg-tabs .t-tab:focus-visible { outline: none; color: var(--accent-amber); }
-#controlDesk .dlg-tabs .t-tabn { font-style: normal; }
-.bind-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0 22px; }
-.bind-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.bind-row { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; margin: 0; padding: 0 6px 0 12px; border: 1px solid transparent; border-bottom-color: rgba(148,163,184,.08);
-  background: none; color: var(--text-muted); font: 600 13px/1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; text-align: left; cursor: pointer;
-  transition: background var(--t-ease), color var(--t-ease), border-color var(--t-ease); }
-.bind-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bind-row .kc { min-width: 30px; height: 22px; padding: 0 6px; font-size: 11px; transition: border-color var(--t-ease), color var(--t-ease); }
-.bind-row em { display: none; font: 700 11px/1 var(--font-mono); font-style: normal; letter-spacing: .1em; color: var(--accent-amber); white-space: nowrap; }
-button.bind-row:hover { background: var(--bg-card-hover); border-color: var(--border-hairline); color: #fff; }
-button.bind-row:hover .kc { border-color: var(--accent-amber); }
-.bind-row:focus-visible { outline: none; color: #fff; border-color: rgba(245,184,46,.7); background: linear-gradient(90deg, rgba(245,184,46,.1), var(--bg-card-hover)); }
-.bind-row.waiting { z-index: 1; color: #fff; border-color: var(--accent-amber); animation: bindPulse 1s ease-in-out infinite; }
-.bind-row.waiting em { display: inline; }
-.bind-row.waiting .kc { border-color: var(--accent-amber); color: var(--accent-amber); }
-@keyframes bindPulse { 0%, 100% { background: rgba(245,184,46,.06); box-shadow: 0 0 0 1px rgba(245,184,46,.35); } 50% { background: rgba(245,184,46,.18); box-shadow: inset 0 0 22px rgba(245,184,46,.22), 0 0 16px rgba(245,184,46,.3); } }
-.bind-row.ro { cursor: default; }
-.ctl-tip { margin: 14px 0 0; padding: 9px 12px 9px 14px; border-left: 2px solid var(--border-bright); background: rgba(9,11,15,.45); font: 500 14px/1.45 'Barlow Condensed', var(--font-head); letter-spacing: .02em; color: var(--text-muted); }
-.ctl-status { flex: none; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 18px; border-top: 1px solid var(--border-hairline); background: rgba(5,7,10,.6);
-  font: 600 12px/1 var(--font-mono); letter-spacing: .04em; color: var(--text-muted); transition: color var(--t-ease), background var(--t-ease); }
-.ctl-status::before { content: '>'; flex: none; font-weight: 700; color: var(--accent-amber); }
-#controlNote { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.dlg-ctl.listen .ctl-status { color: var(--accent-amber); background: linear-gradient(90deg, rgba(245,184,46,.13), rgba(5,7,10,.6) 70%); }
-.dlg-ctl.listen .ctl-status::after { content: ''; flex: none; width: 7px; height: 13px; margin-left: -4px; background: var(--accent-amber); animation: dlgCaret 1s steps(2, jump-none) infinite; }
-@keyframes dlgCaret { 50% { opacity: 0; } }
-
 /* ---------- small windows ---------- */
 @media (max-height: 700px) {
   .dlg-head { min-height: 50px; padding-top: 6px; padding-bottom: 6px; }
@@ -222,30 +163,19 @@ button.bind-row:hover .kc { border-color: var(--accent-amber); }
   .g-title { font-size: 28px; margin: 7px 0 8px; } .g-line { font-size: 16px; }
   .g-steps { margin-bottom: 12px; }
   .ops-choice { min-height: 70px; padding-top: 9px; padding-bottom: 9px; }
-  .gfx-row, .ctl-row { min-height: 34px; }
-  .bind-row { height: 30px; }
-  .ctl-tip { margin-top: 10px; padding-top: 6px; padding-bottom: 6px; }
-  #controlDesk .dlg-tabs { height: 40px; }
-}
-@media (max-height: 640px) {
-  .bind-row { height: 28px; }
-  .ctl-tip { margin-top: 8px; padding-top: 5px; padding-bottom: 5px; line-height: 1.3; }
-  #controlDesk .dlg-tabs { height: 38px; }
 }
 @media (max-width: 860px) {
-  .gfx-cols, .bind-grid, .bind-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-steps li { font-size: 0; } .g-steps li i { font-size: 11px; margin: 0; }
   .dlg-keys .t-hint > span { display: none; }
 }
 @media (max-width: 640px) {
-  .gfx-cols, .bind-grid, .bind-grid.two, .ops-grid { grid-template-columns: minmax(0, 1fr); }
+  .ops-grid { grid-template-columns: minmax(0, 1fr); }
   .g-card { grid-template-columns: minmax(0, 1fr); } .g-ico { display: none; }
   .dlg-head .dlg-x span { display: none; }
-  #controlDesk .dlg-tabs .t-tab { min-width: 0; padding: 0 10px 10px; font-size: 12px; }
   .dlg-tt small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  dialog.t-dlg[open], dialog.t-dlg::backdrop, .g-card.swap .g-txt, .g-card.swap .g-ico svg, .bind-row.waiting, .dlg-ctl.listen .ctl-status::after { animation: none !important; }
+  dialog.t-dlg[open], dialog.t-dlg::backdrop, .g-card.swap .g-txt, .g-card.swap .g-ico svg { animation: none !important; }
 }
 
 /* ---------- first-launch difficulty (#diffPick, diffOpen in 10f-bridge.js) ---------- */

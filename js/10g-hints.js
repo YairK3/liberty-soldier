@@ -7,7 +7,7 @@
      min   first mission where it can matter: saves from before the tips know everything up to SAVE.hints.vet
      save  may show in a heavy fight · pr  higher goes first · life  seconds on screen (9) · tag  small label
    when() runs four times a second, only for tips not shown yet. Text goes through promptText, so <kbd> shows the
-   player's own keys or pad buttons. Switch and reset: Systems · Settings · Training (hintRowsHtml, hintBind).
+   player's own keys or pad buttons.
    Pointers: a small card beside a menu item on the first visit (COACH below), only for new players. */
 const HT = { w: null, list: null, cur: null, x: null, v: null, t: 0, ok: 0, gap: 0, tick: 0, bounce: 0, hm: 0, seen: null, pad: false, met: {} };
 const hB = s => '<b class="hy">' + s + '</b>';
@@ -139,17 +139,6 @@ function hintTick(dt) {
   if (h) hintHide(HT.t > 4);
   hintShow(best, bx);
 }
-/* ---------- the switch (Systems · Settings · Training) ---------- */
-function hintRowsHtml() {
-  return sysRow('Field tips', 'A short tip the first time you meet something new', '<input type="checkbox" id="hintChk" data-nav' + (SAVE.hints.on ? ' checked' : '') + '>', 'chk', 'label') +
-    sysRow('Show tips again', 'Every tip and menu pointer, from the start', TERM.btn('Reset tips', { kind: 'slate', id: 'hintReset' }));
-}
-function hintBind() {
-  const c = $('hintChk'), r = $('hintReset');
-  if (c) c.onchange = () => { SAVE.hints.on = c.checked; saveGame(); AU.init(); AU.play('beep', 3); };
-  if (r) r.onclick = () => { SAVE.hints = { on: true, vet: 0, seen: {} }; if (c) c.checked = true; saveGame(); AU.init(); AU.play('beep', 3); TERM.toast('Tips will show again'); };
-}
-
 /* ---------- first-visit pointers in the ship's terminals ----------
    { id, tab (old briefing tab id, G.briefTab), when(), at: selector, side: where the card goes, text(), go: [label, tab] }
    Shown one at a time beside `at`; closed by its buttons, or by leaving the screen once it has been up for 2 s. */

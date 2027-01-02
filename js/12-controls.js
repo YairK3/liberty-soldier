@@ -1,6 +1,6 @@
 /* Shared keyboard, pointer and pad actions. Physical inputs are tracked independently
    so releasing one equivalent button never drops a second, still-held input. */
-const BIND = { down: new Map(), physical: new Map(), waiting: null, swap: null, pad: false, layout: null };
+const BIND = { down: new Map(), physical: new Map(), waiting: null, pad: false, layout: null };
 const PHYSICAL_LABEL = {
   ShiftLeft:'Shift', AltLeft:'Alt', ControlLeft:'Ctrl', Mouse0:'LMB', Mouse1:'MMB', Mouse2:'RMB',
   Mouse3:'M4', Mouse4:'M5', Minus:'−', Equal:'=', Backquote:'`', BracketLeft:'[', BracketRight:']',
@@ -61,8 +61,7 @@ function useDevice(pad) {
   refreshControlsHelp();
 }
 function refreshControlsHelp() {
-  for (const ctl of document.querySelectorAll('#screen .ctrls')) ctl.outerHTML = controlsHtml();
-  for (const key of document.querySelectorAll('#screen [data-binding]')) key.textContent = controlLabel(key.dataset.binding);
+  for (const key of document.querySelectorAll('[data-binding]')) if (!key.closest('.waiting')) key.textContent = controlLabel(key.dataset.binding);
 }
 function quickCall(slot) {
   if (!SAVE.controls.quick || !CM.open) return false;
@@ -142,137 +141,6 @@ function installControls() {
   if (navigator.getGamepads) watchGraphicsPad();
 }
 
-/* A native modal keeps the keyboard inside the control editor. Changes save immediately. */
-const BIND_GROUPS = [
-  ['Movement', ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'AltLeft', 'KeyC', 'ControlLeft']],
-  ['Combat', ['Mouse0', 'Mouse2', 'KeyR', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'KeyV', 'Mouse1', 'KeyG', 'KeyF']],
-  ['Field', ['KeyE', 'KeyX', 'KeyZ', 'Space', 'Tab', 'KeyM']]
-];
-const CONTROL_PAGES = [['bindings', 'Bindings'], ['assist', 'HUD & input'], ['pad', 'Gamepad']];
-function openControls() {
-  if ($('controlDesk')?.open) return;
-  const dialog = document.createElement('dialog');
-  dialog.id = 'controlDesk'; dialog.className = 't-dlg t-brk dlg-ctl'; dialog.setAttribute('aria-labelledby','controlTitle');
-  dialog.innerHTML = DLG.head({ id: 'controlTitle', title: 'Controls & HUD', sub: 'Input configuration · saves automatically', glyph: DLG_GLYPH.controls, close: 'Done', closeId: 'controlsClose', closeAria: 'Done' })+
-    '<nav class="t-tabs dlg-tabs" aria-label="Pages">'+DLG.kc('Q',' data-dk="KeyQ" title="Previous page"')+CONTROL_PAGES.map(([id,name],i)=>'<button class="t-tab" data-page="'+id+'">'+name+'<i class="t-tabn">'+(i+1)+'</i></button>').join('')+DLG.kc('E',' data-dk="KeyE" title="Next page"')+'</nav>'+
-    '<div id="controlPage" class="dlg-body"></div><div class="ctl-status"><span role="status" id="controlNote"></span></div>'+
-    DLG.foot('', '<button id="controlSwap" class="t-btn amber" hidden>Swap</button><button id="controlReset" class="t-btn slate">Defaults</button>');
-  document.body.appendChild(dialog);
-  const pane = $('controlPage'), note = $('controlNote'), swap = $('controlSwap'), keysEl = dialog.querySelector('.dlg-keys');
-  let tab = 'bindings';
-  function hints() {
-    const listen = BIND.waiting || BIND.swap;
-    keysEl.innerHTML = listen ? DLG.hint('Escape', 'Cancel', 'Escape') + (BIND.swap ? DLG.hint('Enter', 'Swap', 'Enter') : '') :
-      DLG.hint(['Q', 'E'], 'Page', 'KeyE') + (tab === 'bindings' ? DLG.hint(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], 'Move', 'ArrowDown') + DLG.hint('Enter', 'Rebind', 'Enter') :
-        tab === 'assist' ? DLG.hint('Tab', 'Next setting') + DLG.hint(['ArrowUp', 'ArrowDown'], 'Change') : '');
-    dialog.classList.toggle('listen', !!BIND.waiting);
-  }
-  function cancel() {
-    BIND.waiting = BIND.swap = null; swap.hidden = true;
-    pane.querySelector('.waiting')?.classList.remove('waiting');
-    note.textContent = tab === 'bindings' ? 'Select a binding, then press a key or mouse button. Esc cancels.' : 'Changes save automatically.';
-    hints();
-  }
-  function row(key, name, opts) {
-    const selected = SAVE.controls[key];
-    return '<label class="ctl-row"><span>'+name+'</span><select data-pref="'+key+'">'+opts.map(([v,n])=>'<option value="'+v+'"'+(v===selected?' selected':'')+'>'+n+'</option>').join('')+'</select></label>';
-  }
-  const div = (name, right) => typeof TERM !== 'undefined' ? TERM.div(name, right) : '<h3>'+name+'</h3>';
-  const note2 = text => '<p class="ctl-tip">'+text+'</p>';
-  function render() {
-    cancel();
-    for (const button of dialog.querySelectorAll('[data-page]')) { const on = button.dataset.page === tab; button.setAttribute('aria-pressed', on); button.classList.toggle('on', on); }
-    $('controlReset').hidden = tab === 'pad';
-    const mode = [[false,'Hold'],[true,'Toggle']], yes = [[true,'Show'],[false,'Hide']], size = CONTROL_SCALES.map(v=>[v, v+'%']);
-    if (tab === 'bindings') {
-      const seen = new Set(BIND_GROUPS.flatMap(g => g[1])), groups = BIND_GROUPS.map(([g, l]) => [g, l.filter(a => CONTROL_ACTIONS.includes(a))]);
-      groups[groups.length - 1][1].push(...CONTROL_ACTIONS.filter(a => !seen.has(a)));
-      pane.innerHTML = '<div class="bind-grid">'+groups.map(([g, list]) => '<section>'+div(g, String(list.length).padStart(2, '0'))+
-        list.map(a=>'<button class="bind-row" data-action="'+a+'"><span>'+CONTROL_NAMES[a]+'</span><em>Press a key</em><kbd class="kc">'+physicalLabel(SAVE.controls.bind[a])+'</kbd></button>').join('')+'</section>').join('')+'</div>'+
-        note2('Arrow keys also move and enter codes. Esc cancels or pauses. Enter advances lessons. Shift + Tab opens the map with default bindings. Alt + Tab switches apps.');
-    } else if (tab === 'assist') {
-      pane.innerHTML = '<div class="bind-grid two"><section>'+div('Input & effects')+row('sprint','Sprint',mode)+row('sneak','Sneak',mode)+row('focus','Focus aim',mode)+row('assist','Gamepad aim assist',[[true,'On'],[false,'Off']])+
-        row('quick','Stratagem input',[[false,'Codes'],[true,'Codes + digits']])+row('blast','Explosion light',[[1,'Full'],[0.6,'Reduced'],[0.3,'Low']])+row('alerts','Threat captions',yes)+'</section>'+
-        '<section>'+div('HUD elements')+'<label class="ctl-row"><span>HUD size</span><select data-hudsel>'+HUD_SIZES.map(([v,n])=>'<option value="'+v+'"'+(v===hudSize()?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'+row('map','Minimap size',size)+row('near','Minimap view',[[false,'Whole planet'],[true,'Around you']])+row('compass','Compass',yes)+
-        row('icons','Idle stratagems',yes)+row('orders','Major order',yes)+row('barks','Dialogue',yes)+row('streak','Kill streak',yes)+'</section></div>'+
-        note2('Focus steadies your gun and looks further ahead, but you walk slower. In Codes + digits, open stratagems and press a numbered slot, then aim and throw as usual. Flash and shake settings are also available in Graphics.');
-    } else {
-      const pad = [
-        ['Move / steer','Left stick'],['Aim / throw range','Right stick'],['Interact / continue','A'],['Dive / cancel','B'],['Reload','X'],['Swap','Y'],
-        ['Fire / throw','RT'],['Focus / rockets','LT'],['Stratagems','LB + D-pad'],['Grenade','RB'],['Sprint / drift','Press LS'],['Melee','Press RS'],
-        ['Stim / sneak','D-pad ↑ / ↓'],['Sidearm / pack','D-pad ← / →'],['Map / ping','View / View + RB'],['Pause / resume','Menu']
-      ].map(([name,key])=>'<div class="bind-row ro"><span>'+name+'</span><kbd class="kc">'+key+'</kbd></div>');
-      pane.innerHTML = '<div class="bind-grid two pad-help"><section>'+div('Movement & combat')+pad.slice(0, 8).join('')+'</section><section>'+div('Kit & menus')+pad.slice(8).join('')+'</section></div>'+
-        note2('Standard gamepad layout. Use the D-pad for terminal codes. In menus, move with the D-pad, adjust with left/right and select with A. Hold A on Deploy. B goes back.');
-    }
-  }
-  function page(dir) {
-    const i = CONTROL_PAGES.findIndex(p => p[0] === tab);
-    tab = CONTROL_PAGES[(i + dir + CONTROL_PAGES.length) % CONTROL_PAGES.length][0]; render(); pane.scrollTop = 0;
-    dialog.querySelector('[data-page="'+tab+'"]').focus();
-    AU.init(); AU.play('beep', 1);
-  }
-  function commit(a, code, other) {
-    const bind = SAVE.controls.bind;
-    if (other) bind[other] = bind[a];
-    bind[a] = code;
-    applyControls(); saveGame(); render();
-    pane.querySelector('[data-action="'+a+'"]').focus();
-    note.textContent = CONTROL_NAMES[a]+' · '+physicalLabel(code)+(other?' · swapped with '+CONTROL_NAMES[other]:'');
-  }
-  function capture(code) {
-    const a = BIND.waiting;
-    code = physicalCode(code);
-    if (!VALID_BINDING.test(code)) { note.textContent = 'Reserved input. Choose a letter, number, modifier, punctuation or mouse button.'; return; }
-    const other = BIND.physical.get(code);
-    if (!other || other === a) return commit(a,code);
-    cancel(); BIND.swap = { a,code,other }; swap.hidden = false; hints();
-    note.textContent = physicalLabel(code)+' already controls '+CONTROL_NAMES[other]+'. Swap with '+CONTROL_NAMES[a]+'?';
-    swap.focus();
-  }
-  dialog.onkeydown = e => {
-    e.stopPropagation();
-    if (e.code === 'Escape' && (BIND.waiting || BIND.swap)) { e.preventDefault(); cancel(); return; }
-    if (BIND.waiting) { e.preventDefault(); if (!e.repeat) capture(e.code); return; }
-    if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) page(e.code === 'KeyE' ? 1 : -1); return; }
-    if (tab === 'bindings' && !(e.target?.tagName === 'SELECT') && DLG.grid(dialog, [...pane.querySelectorAll('[data-action]')], e)) e.preventDefault();
-  };
-  dialog.onpointerdown = e => {
-    if (BIND.waiting && e.pointerType === 'mouse' && !e.target.closest('[data-dk]')) { e.preventDefault(); e.stopPropagation(); capture('Mouse'+e.button); }
-  };
-  dialog.oncontextmenu = e => e.preventDefault();
-  dialog.onclick = e => {
-    const button = e.target.closest('button');
-    if (!button) return;
-    if (button.dataset.page) { tab = button.dataset.page; render(); pane.scrollTop = 0; }
-    if (button.dataset.action) {
-      cancel(); BIND.waiting = button.dataset.action; button.classList.add('waiting');
-      note.textContent = 'Listening for '+CONTROL_NAMES[BIND.waiting]+' …';
-      hints();
-    }
-  };
-  DLG.wire(dialog);
-  pane.onchange = e => {
-    if ('hudsel' in e.target.dataset) { hudSet(e.target.value); return; }
-    const key = e.target.dataset.pref;
-    if (!key) return;
-    SAVE.controls[key] = JSON.parse(e.target.value);
-    applyControls(); saveGame();
-  };
-  swap.onclick = () => { if (BIND.swap) { const {a,code,other} = BIND.swap; commit(a,code,other); } };
-  $('controlReset').onclick = () => {
-    if (tab === 'bindings') SAVE.controls.bind = readControls().bind;
-    else { SAVE.controls = { ...readControls(), bind: SAVE.controls.bind }; hudSet('auto'); }
-    applyControls(); saveGame(); render(); note.textContent = 'Defaults restored for this tab.';
-  };
-  $('controlsClose').onclick = () => dialog.close();
-  dialog.onclose = () => {
-    cancel(); dialog.remove(); clearKeys();
-    refreshControlsHelp();
-  };
-  render(); dialog.showModal(); $('controlsClose').focus();
-}
-
 /* Standard Gamepad API. The existing modal poll is also the sole owner of pad
    edges in play, so pressing B never both closes a dialog and dives. */
 const PAD_INPUT = { last: 0, deploy: null };
@@ -320,10 +188,11 @@ function controlPad(pad, held) {
   return true;
 }
 function menuPad(key) {
+  if (BIND.waiting) { if (key === 'Escape' || key === 'Start') bindCancel(); return; } // Settings is listening for a key
   const modal = document.querySelector('dialog[open]');
   if (!modal && G.state === 'menu' && typeof TERM !== 'undefined' && $('shipTerm') && TERM.pad(key)) return; // tabs, categories, terminals, compare, back, grid moves
   if (key === 'Escape' || key === 'Start') {
-    if (modal) { if (modal.id === 'controlDesk' && (BIND.waiting || BIND.swap)) modal.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'})); else modal.close(); }
+    if (modal) modal.close();
     else if (G.state === 'pause') resumeGame();
     else if (G.state === 'menu' && $('shipTerm')) TERM.back();
     else if (G.state === 'over' && showResult.skip) showResult.skip(); // B on the results: finish the count at once
@@ -342,7 +211,7 @@ function menuPad(key) {
   const cur = document.activeElement;
   const i = options.indexOf(cur);
   const direction = /Up|Left/.test(key) ? -1 : 1;
-  const first = G.state === 'pause' && !modal ? $('graphicsBtn') : !modal && $('playBtn') && !$('playBtn').disabled ? $('playBtn') : options[0];
+  const first = G.state === 'pause' && !modal ? $('resumeBtn') : !modal && $('playBtn') && !$('playBtn').disabled ? $('playBtn') : options[0];
   if (key === 'Enter') {
     if (i < 0 && !modal && G.state === 'menu' && $('shipTerm')) { // nothing focused in the ship terminal: focus the picked item first; only a focused deploy button deploys
       const items = TERM.navItems(), el = items.find(e => e.classList.contains('on')) || items[0] || options.find(o => o.closest('#tBody')) || first;

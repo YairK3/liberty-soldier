@@ -101,12 +101,7 @@
 .brief .ship-card .sc-cost { padding: 3px 4px; }
 
 /* Keep key combinations together in narrow tabs and the pause drawer. */
-.brief .ctrls, .pause .fold > .ctrls { grid-template-columns: repeat(auto-fit,minmax(min(235px,100%),1fr)); gap: 14px; font-size: 16px; }
-.ctl-g div { padding: 7px 0; }
-.ctl-g h4 { font-size: 14px; }
-.setcols { grid-template-columns: repeat(auto-fit,minmax(min(290px,100%),1fr)); }
-.setcols .pz-opt { padding: 8px 0; font-size: 17px; }
-.setcols .perks { columns: 1; font-size: 15px; padding: 0 10px 8px; color: #aab4c0; }
+
 .pz-opt { gap: 5px; flex-wrap: wrap; }
 .pz-opt .seg { white-space: nowrap; }
 .pause .pz-l h2 { font-size: 34px; letter-spacing: .1em; margin: 0; }

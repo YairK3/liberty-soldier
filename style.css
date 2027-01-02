@@ -123,7 +123,6 @@ button.big.alt { background: #3a424e; color: #e8ecf1; font-size: 16px; padding: 
 .codes .ib { width: 28px; height: 28px; border-width: 2px; } .codes .ib svg { width: 21px; height: 21px; }
 .code { display: inline-flex; gap: 2px; vertical-align: middle; }
 .codes span:nth-child(2) { flex: 1; }
-.ctrls { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin-top: 14px; text-align: left; font-size: 14px; color: #c8d0da; }
 .row { margin: 12px 0; font-size: 16px; }
 .panel.wide { width: min(940px, 100%); }
 button.big:disabled { opacity: .4; cursor: not-allowed; }
@@ -349,7 +348,7 @@ button.big, .ship-card { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px)
 .fold[open] > summary::before { transform: rotate(90deg); }
 .fold > summary:hover { color: #fff; background: rgba(255,255,255,.03); }
 .fold > summary b { color: var(--y); font-size: 13px; letter-spacing: 1px; }
-.fold > #ship, .fold > .ctrls { padding: 0 12px 12px; margin-top: 0; }
+.fold > #ship { padding: 0 12px 12px; margin-top: 0; }
 .fold #ship .lo-head h3 { display: none; }
 .brief-foot { position: sticky; bottom: -22px; z-index: 2; display: flex; align-items: center; gap: 14px; margin: 14px -26px -22px; padding: 12px 26px 14px; background: linear-gradient(rgba(16,19,25,.0), rgb(18,21,27) 26%); border-top: 1px solid rgba(255,210,60,.18); }
 .brief-foot .bf-slots { display: flex; gap: 6px; flex: 1; min-width: 0; }
@@ -652,21 +651,10 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 #mission em { gap: 10px; margin-top: 2px; font-size: 15px; }
 #mission em svg { width: 15px; height: 15px; margin: 0 2px 0 0; vertical-align: -2px; }
 /* controls: three key cards */
-.ctrls { grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 15px; align-items: start; }
-.ctl-g { padding: 10px 12px 8px; background: rgba(255,255,255,.035); border-top: 2px solid #ffd23c; }
-.ctl-g h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: #ffd23c; }
-.ctl-g div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
-.ctl-g div:last-child { border-bottom: 0; }
-.ctl-g span { white-space: nowrap; }
-.ctl-g em { font-style: normal; color: #c8d0da; text-align: right; }
-.ctl-g kbd { min-width: 22px; font-size: 13px; line-height: 20px; }
-.fold > .ctrls { grid-template-columns: repeat(3, 1fr); }
-@media (max-width: 900px) { .ctrls, .fold > .ctrls { grid-template-columns: 1fr; } }
+
 #mission em { display: flex; justify-content: flex-end; }
 .mo-h { display: flex; align-items: center; gap: 6px; }
 .mo-h svg { width: 14px; height: 14px; fill: #ffd23c; }
-.ctrls, .fold > .ctrls { grid-template-columns: 1fr 1fr 1.25fr; }
-@media (max-width: 900px) { .ctrls, .fold > .ctrls { grid-template-columns: 1fr; } }
 /* objective cards stay solid and readable over bright ground (lava, snow): darker plate, no faded rows */
 #objectives .oc { background: rgba(10,13,18,.86); }
 #objectives .oc.mo, #objectives .oc.hz { opacity: 1; }
@@ -682,21 +670,12 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .war-l .dbest { text-align: center; }
 .dbest { display: block; margin-top: 4px; color: #9aa4b2; font-size: 13px; }
 .dbest b { color: #ffd23c; }
-.setcols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.setcols .pz-opt { padding: 6px 0; }
-.savebtns { display: flex; gap: 8px; margin-bottom: 10px; }
-.savebtns .big { flex: 1; margin: 0; font-size: 16px; padding: 8px; }
 .foldin { padding: 4px 12px 10px; }
 #hud.noMap #mini, #hud.noMap #miniFrame { display: none; }
 .foldin .pz-opt { font-size: 14px; gap: 6px; } .foldin .seg { white-space: nowrap; } .foldin .seg button { padding: 3px 8px; margin-left: 3px; font-size: 13px; }
 .mod, .daily { color: #e8ecf1; } .set-col { align-self: start; }
 .vet { color: #ffd23c; }
-.vetbox { padding: 10px 12px; background: rgba(255,255,255,.03); border: 1px solid #2c333d; margin-bottom: 8px; }
-.vet-top { display: flex; justify-content: space-between; font-size: 15px; letter-spacing: 1px; margin-bottom: 6px; } .vet-top b { color: #ffd23c; } .vet-top span { color: #9aa4b2; }
-.perks { list-style: none; margin: 8px 0 4px; padding: 0; font-size: 13px; color: #6f7a88; columns: 2; }
-.perks li.on { color: #cfe3c8; } .perks em { font-style: normal; display: inline-block; min-width: 26px; color: #8a96a4; } .perks li.on em { color: #ffd23c; }
 .restart.off { opacity: .45; cursor: default; }
-.setcols .vetbox .restart { margin: 8px 0 0; width: 100%; font-size: 13px; }
 /* armour picker (Loadout tab) */
 .arm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .arm-grid .arm { position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 1px 6px; padding: 5px 8px 5px 11px; text-align: left; border: 1px solid #3a4452; background: #1c2128; color: #e8ecf1; font: 600 14px 'Barlow Condensed', sans-serif; cursor: pointer; min-width: 0; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); }
@@ -842,7 +821,7 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .brief .br-tabs button.on { background: linear-gradient(#ffe27a, #ffd23c 40%, #e0a91e); border-color: #fff0a8; color: #14171c; box-shadow: 0 0 0 1px #8a6a10, 0 0 16px rgba(255,210,60,.45); }
 .brief .br-tabs b { color: #ffd23c; background: none; } .brief .br-tabs button.on b { color: #14171c; }
 /* plates: every box on the table shares one gunmetal look */
-.brief .set, .brief .vetbox, .brief .ctl-g { background: linear-gradient(#1b2027, #14181d); border: 1px solid var(--gm3); box-shadow: inset 0 1px 0 var(--gmhi); }
+.brief .set { background: linear-gradient(#1b2027, #14181d); border: 1px solid var(--gm3); box-shadow: inset 0 1px 0 var(--gmhi); }
 .brief .br-obj { background: linear-gradient(#1c2128, #14181d); box-shadow: inset 0 0 0 1px var(--gm3), inset 0 1px 0 var(--gmhi); }
 .brief .chip { background: linear-gradient(#20252c, #171b21); border-color: var(--gm4); }
 .brief .br-h { display: flex; align-items: center; gap: 10px; } .brief .br-h::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gm3), transparent); }
@@ -854,8 +833,7 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 .brief .mo-card .mo-t { margin: 3px 0 8px; font-size: 18px; }
 .brief .mo-card .lib-bar { height: 6px; } .brief .mo-card .lib-bar i { background: linear-gradient(90deg, #e0a91e, #ffd23c); }
 /* SETTINGS tab: training toggle, campaign tools */
-.set-tut { margin: 2px 0 14px; font-size: 15px; }
-.savebtns.danger { margin-top: 4px; } .savebtns.danger .restart { flex: 1; margin: 0; }
+
 /* LOADOUT tab: tighter weapon and armour blocks */
 .brief .lo-setup { gap: 8px; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
 .brief .lo-setup .set { padding: 6px 10px 6px; }
@@ -917,7 +895,7 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 
 /* ---------- war-table artwork (Dec 2026, pass 2) ---------- */
 /* translucent plates so the frosted frame reads through */
-.brief .set, .brief .vetbox, .brief .ctl-g { background: linear-gradient(rgba(27,32,39,.82), rgba(20,24,29,.82)); }
+.brief .set { background: linear-gradient(rgba(27,32,39,.82), rgba(20,24,29,.82)); }
 .brief .ship-card { background: linear-gradient(rgba(29,34,41,.84), rgba(20,24,29,.84)); }
 /* HOLD TO DEPLOY: bold yellow/black hazard frame */
 .brief button.deploy { border-width: 7px; border-image: repeating-linear-gradient(-45deg, #ffd23c 0 11px, #0d0f12 11px 22px) 7; background: linear-gradient(#20252c, #12151a); padding: 10px 46px; box-shadow: 0 0 0 1px #000, 0 0 22px rgba(255,210,60,.28); }
@@ -969,8 +947,6 @@ button[data-tip], .lo-card[data-tip], input[data-tip] { cursor: pointer; }
 body.fx-low #hud #strat, body.fx-low #hud #wpn, body.fx-low #hud #objectives .oc, body.fx-low #hud #compass, body.fx-low #hud #mini { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 
-/* the graphics dialog (#graphics) is styled in dialogs.css */
-#graphicsBtn:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
 #fpsCounter { position: fixed; right: 8px; top: 6px; background: #000b; color: #fff; font: bold 12px monospace; padding: 3px 6px; pointer-events: none; z-index: 9999; }
 
 /* operations, Blitz and Eradication (06e-ops.js) */
