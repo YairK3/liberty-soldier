@@ -68,7 +68,7 @@ TERM.add('mission', {
   title: 'MISSION', order: 10,
   alias: { mission: null, war: null, prep: null },
   render: missionHtml, bind: bindMission,
-  leave() { cancelAnimationFrame(MS.raf); msWorld(true); },
+  leave() { cancelAnimationFrame(MS.raf); if (MS.world) msWorld(true); }, // only a pick still waiting: another mission may have been started behind the menu
   onKey(e) { // arrows and WASD go from world to world, Enter drops
     const a = document.activeElement; if ($('msNext') || a && a.closest('.t-head')) return false;
     const k = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' }[e.code] || e.code;
