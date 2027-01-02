@@ -1,33 +1,10 @@
 'use strict';
 /* Gear pack: throwables (menu entries, renders, stat rows). Rules and in-game art: js/05g-throwables.js. The previews are the armory stand of
    10d-menu-art, which shows any throwable's render. WPY_NADE holds what the grenades really do; tests/gear-throwables.mjs measures it in play. */
-WPY_GROUPS.throwable.find(g => g[0] === 'ex')[2].push('sinkhole');
-WPY_GROUPS.throwable.find(g => g[0] === 'fire')[2].push('thermite');
-WPY_GROUPS.throwable.find(g => g[0] === 'tac')[2].push('choir');
-WPY_GROUPS.throwable.push(['blade', 'KNIVES', ['knives']]);
-Object.assign(WPY_CLASS, { sinkhole: 'GRAVITY GRENADE', thermite: 'THERMITE CHARGE', choir: 'DECOY', knives: 'KNIVES' });
-Object.assign(WPY_BLURB, {
-  sinkhole: 'Drags small enemies into one spot for 2 s, then collapses on them. It tugs at you too, and big ones barely move.',
-  thermite: 'Clamps onto the first heavy or bug hole it touches and burns one spot for 4 s, armour or not. Wasted on a swarm.',
-  choir: 'Sings on its legs for 7 s. Enemies walk over and bite it, and the noise never gives you away. Pops with a stun.',
-  knives: 'Silent and straight, with triple damage on enemies that haven\'t noticed you. Walk over a thrown knife to get it back.',
-});
 Object.assign(WPY_NADE, {
   sinkhole: { dmg: THW.sink.dmg, r: THW.sink.r, fuse: 1.1, dur: THW.sink.t }, thermite: { dmg: THW.limp.dps * THW.limp.t, r: THW.limp.r, fuse: 0, dur: THW.limp.t },
   choir: { dmg: 0, r: THW.choir.sr, fuse: 1.1, dur: THW.choir.t }, knives: { dmg: THW.knife.dmg, r: 0, fuse: 0, dur: 0 },
 });
-const THW_TIP = { // k: tooltip per stat row
-  sinkhole: { dmg: THW.sink.dmg + ' from the collapse, within ' + (THW.sink.br / 10).toFixed(1) + ' m', rad: 'Pulls from ' + THW.sink.r / 10 + ' m', dur: 'Pulls for ' + THW.sink.t + ' s' },
-  thermite: { dmg: THW.limp.dps + ' a second through any armour', rad: 'Burns what lies within ' + THW.limp.r / 10 + ' m when it lands on the ground', dur: 'Burns for ' + THW.limp.t + ' s' },
-  choir: { rad: 'Stun when it pops: ' + THW.choir.sr / 10 + ' m. Heard from ' + THW.choir.r / 10 + ' m', dur: 'Sings for up to ' + THW.choir.t + ' s, less if it is bitten to pieces' },
-  knives: { dmg: THW.knife.dmg + ', or ' + THW.knife.dmg * 3 + ' on an unaware enemy', rad: 'No blast', fuse: 'Flies ' + THW.knife.range / 10 + ' m, no fuse' },
-};
-const THW_TRAITS = { sinkhole: ['PULLS ENEMIES IN', 'EXPLOSIVE'], thermite: ['IGNORES ARMOUR', 'STICKS TO HEAVIES', 'BURNS THROUGH BUILDINGS'], choir: ['LURES ENEMIES', 'SMALL STUN'], knives: [WPY_PEN[2], 'SILENT', 'TRIPLE DAMAGE UNSEEN', 'REUSABLE'] };
-{ // the shared stat rows and traits, with this pack's wording
-  const stats0 = wpyStats, traits0 = wpyTraits;
-  wpyStats = id => { const R = stats0(id), T = THW_TIP[id]; if (T) for (const q of R) { q.f = Math.min(1, q.f); if (T[q.k]) q.tip = T[q.k]; if (id === 'knives' && q.k === 'fuse') q.t = '---'; } return R; };
-  wpyTraits = id => { const X = THW_TRAITS[id]; if (!X) return traits0(id); const t = traits0(id).filter(v => v !== 'EXPLOSIVE' && !(id === 'knives' && v === 'IMPACT FUSE')); return X.concat(t); };
-}
 
 /* ---------- renders for the cards and the armory stand (10d-menu-art wpnKit) ---------- */
 {

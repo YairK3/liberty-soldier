@@ -15,7 +15,7 @@ async function view(query, on) {
   const r = await page.evaluate(async () => {
     const out = { on: V25.on, ky: V25.KY, kz: V25.KZ };
     SAVE.difficulty = 1; SAVE.diffSet = true; G.wantTut = false; SAVE.tutDone = true; window.__faction = 'bugs';
-    document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
+    document.getElementById('diffPick')?.remove(); hideScreen(); HUD.reset();
     startMission(5); await paintLoadAll(paintBiomeOf(G.world), null, 60000); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
     const p = G.player; p.dropT = p.climbT = p.reinforce = 0; p.hp = 1e9;
     G.zoom = 1.2; SCALE = BASE_SCALE * G.zoom; G.cam.x = p.x + 30; G.cam.y = p.y - 20;
@@ -220,9 +220,9 @@ await view('?webgl&view=25d', true);
   check(await load({ 'liberty.view': 'top' }), 'so does one who had switched the old preview off');
   check(!await load({ 'liberty.camera': 'top' }), 'top-down picked in Graphics stays');
   check(await load({ 'liberty.camera': 'top' }, '?view=25d'), 'the address wins over the setting');
-  await load({}); await page.evaluate(() => { document.getElementById('diffPick')?.remove(); openGraphics(); });
-  await Promise.all([page.waitForNavigation(), page.selectOption('#graphics-view', 'Top-down')]); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
-  check(await page.evaluate(() => !is25d() && localStorage.getItem('liberty.camera') === 'top'), 'Graphics, View, Top-down reloads the ship in the flat view');
+  await load({}); await page.evaluate(() => { document.getElementById('diffPick')?.remove(); setBriefTab('graphics'); });
+  await Promise.all([page.waitForNavigation(), page.click('[data-opt="view"] [data-v="1"]')]); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
+  check(await page.evaluate(() => !is25d() && localStorage.getItem('liberty.camera') === 'top'), 'Settings, Graphics, Camera, Top-down reloads the ship in the flat view');
   await fx.close();
 }
 console.log(failures.length ? `\n${failures.length} problem(s).` : '\nAll good.');

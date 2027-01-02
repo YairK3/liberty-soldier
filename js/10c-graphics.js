@@ -1,11 +1,12 @@
-/* Shared briefing / pause controls. Resolve settings once per change. */
+/* Applies the graphics settings (applyGraphics; the rows are in 10f-settings.js), the shared dialog frame DLG and the
+   gamepad poll. */
 const particlePool = PARTS.slice(), decalPool = DECALS.slice();
 function resizePool(active, pool, count, field) {
   while (active.length > count) active.pop()[field] = 0;
   while (active.length < count) active.push(pool[active.length]);
 }
 
-let nextFrame, fpsTimer, activeCap, countingFPS, rendererWant = RENDERER, viewWant = V25.on ? '25d' : 'top';
+let nextFrame, fpsTimer, activeCap, countingFPS;
 function configureFrames(cap, showFPS) {
   if (cap === activeCap && showFPS === countingFPS) return;
   activeCap = cap;
@@ -68,23 +69,7 @@ function applyGraphics() {
   configureFrames(g.cap, g.fps === 'On');
 }
 
-const GRAPHICS_ROWS = [
-  ['preset', 'Quality preset', [...Object.keys(GRAPHICS_PRESETS), 'Custom']],
-  ['lighting', 'Lighting', ['Off', 'Low', 'High']],
-  ['shadows', 'Shadows & glow', ['Off', 'On']],
-  ['particles', 'Particles & decals', ['Low', 'Medium', 'High']],
-  ['weather', 'Weather', ['Off', 'Reduced', 'Full']],
-  ['scale', 'Render scale', 50],
-  ['cap', 'Frame rate', ['30', '60', 'Unlimited']],
-  ['fps', 'Show FPS', ['Off', 'On']],
-  ['shake', 'Screen shake', 0],
-  ['flash', 'Bloom & flash', 0],
-  ['terrain', 'Terrain distance', ['Near', 'Normal', 'Far']],
-  ['view', 'View', ['2.5D', 'Top-down']], // kept per device (localStorage['liberty.camera']), applied on reload: see V25 in 01b-view25d.js
-  ['renderer', 'Renderer', ['GPU', 'Compatibility']] // kept per device (localStorage), not in the save: see RENDERER in 09-render.js
-];
-
-/* Dialog chrome shared by How to play, Operations, Graphics and Controls (dialogs.css):
+/* Dialog chrome shared by Operations and the first difficulty question (dialogs.css):
      DLG.head({ id, title, sub, glyph | emblem, right, close, closeId, closeCls, closeAria })   header strip with an [Esc] close button
      DLG.hint(keys, label, code)   footer key hint; with a code a click presses that key in the dialog (spans: pads and Tab skip them)
      DLG.foot(hints, actions)      footer strip: hints left, action buttons right
@@ -137,15 +122,7 @@ const DLG = {
     return true;
   }
 };
-const DLG_GLYPH = {
-  access: '<path d="M12 5c5 0 9 4 10.5 7-1.5 3-5.5 7-10.5 7S3 15 1.5 12C3 9 7 5 12 5zm0 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
-  graphics: '<path d="M2 4h20v13H2zm2 2v9h16V6zM9 19h6v2H9z"/><path d="M6 13l3.5-4 2.5 3 2-2 4 3z"/>',
-  controls: '<path d="M2 7h20v11H2zm2 2v7h16V9zm1 1h2v2H5zm3 0h2v2H8zm3 0h2v2h-2zm3 0h2v2h-2zm3 0h2v2h-2zM6 13h12v2H6z"/>',
-  ops: '<path d="M12 2l3 3h-2v4.1A5 5 0 0 1 16.9 13H21v-2l3 3-3 3v-2h-4.1A5 5 0 0 1 13 18.9V21h2l-3 3-3-3h2v-2.1A5 5 0 0 1 7.1 15H3v2l-3-3 3-3v2h4.1A5 5 0 0 1 11 9.1V5H9zm0 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/>'
-};
-const GFX_GROUPS = [['Image', 0, 6], ['Performance & comfort', 6, 13]];
-
-/* a ?view= / ?canvas2d / ?webgl in the address beats the stored setting: once the player picks one here, it goes */
+/* a ?view= / ?canvas2d / ?webgl in the address beats the stored setting: once the player picks one in Settings, it goes */
 function dropParams(...names) {
   const u = new URL(location.href), had = names.filter(n => u.searchParams.has(n));
   if (!had.length) return false;
@@ -153,129 +130,7 @@ function dropParams(...names) {
   try { history.replaceState(null, '', u); } catch (e) { return false; }
   return true;
 }
-function openGraphics() {
-  const old = $('graphics');
-  if (old?.open) return;
-  old?.remove();
-  const dialog = document.createElement('dialog');
-  dialog.id = 'graphics';
-  dialog.className = 't-dlg t-brk dlg-gfx';
-  dialog.setAttribute('aria-labelledby', 'graphicsTitle');
-  const row = ([key, label, options], i) => {
-    const control = Array.isArray(options)
-      ? '<select>' + options.map(v => '<option' + (v === 'Custom' ? ' disabled' : '') + '>' + v + '</option>').join('') + '</select>'
-      : '<span class="gfx-rng"><input type="range" min="' + options + '" max="100" step="5"><output></output></span>';
-    return '<label class="gfx-row" data-gfx="' + key + '"><i class="gfx-n">' + String(i + 1).padStart(2, '0') + '</i><span class="gfx-k">' + label + '</span>' + control + '</label>';
-  };
-  dialog.innerHTML = DLG.head({ id: 'graphicsTitle', title: 'Graphics', sub: 'Display · detail and frame rate', glyph: DLG_GLYPH.graphics, close: 'Back', closeAria: 'Back' }) +
-    '<div class="dlg-body"><div class="gfx-cols">' + GFX_GROUPS.map(([name, a, b]) =>
-      '<section>' + (typeof TERM !== 'undefined' ? TERM.div(name, String(a + 1).padStart(2, '0') + '–' + String(b).padStart(2, '0')) : '<h3>' + name + '</h3>') +
-      GRAPHICS_ROWS.slice(a, b).map((r, j) => row(r, a + j)).join('') + '</section>').join('') + '</div></div>' +
-    DLG.foot(DLG.hint(['ArrowUp', 'ArrowDown'], 'Select', 'ArrowDown') + DLG.hint(['ArrowLeft', 'ArrowRight'], 'Adjust', 'ArrowRight'),
-      '<button class="t-btn slate">Reset graphics</button><button class="t-btn amber">Done</button>');
-  document.body.append(dialog);
-  const controls = [...dialog.querySelectorAll('.gfx-row select, .gfx-row input')];
-  const [reset, back] = dialog.querySelectorAll('.dlg-acts button');
-  function refresh() {
-    GRAPHICS_ROWS.forEach(([key], i) => {
-      const el = controls[i];
-      el.id = 'graphics-' + key;
-      if (key === 'view') { // 2.5D camera (01b-view25d.js, docs/25d.md); a change needs a reload
-        el.value = viewWant === '25d' ? '2.5D' : 'Top-down';
-        el.closest('.gfx-row').querySelector('.gfx-k').textContent = viewWant !== (V25.on ? '25d' : 'top') ? 'View · after restart' : 'View';
-        el.closest('.gfx-row').title = '2.5D looks at the ground from an angle. Top-down is the classic camera, straight from above, and is lighter on slow computers.';
-        return;
-      }
-      if (key === 'renderer') { // GPU = WebGL (08z-gl.js); Compatibility = the browser's 2D canvas. A change needs a reload.
-        el.value = rendererWant === 'canvas' || (!GPU && rendererWant === RENDERER) ? 'Compatibility' : 'GPU';
-        const row = el.closest('.gfx-row'), none = !GPU && RENDERER !== 'canvas' && !/[?&]canvas2d\b/.test(location.search);
-        row.querySelector('.gfx-k').textContent = rendererWant !== RENDERER ? 'Renderer · after restart' : 'Renderer';
-        el.disabled = none; row.title = none ? 'This browser has no hardware WebGL2, so the game uses the Compatibility renderer.' : 'GPU draws the game with WebGL. Compatibility uses the browser\'s 2D canvas: slower, for graphics drivers that misbehave.';
-        return;
-      }
-      el.value = key in SAVE.acc ? Math.round(SAVE.acc[key] * 100) : SAVE.graphics[key];
-      if (el.type === 'range') {
-        el.nextElementSibling.textContent = String(el.value).padStart(3, ' ') + '%';
-        el.style.setProperty('--v', (el.value - el.min) / (el.max - el.min) * 100 + '%');
-      }
-    });
-    dialog.querySelector('[data-gfx="preset"]').classList.toggle('custom', SAVE.graphics.preset === 'Custom');
-    for (const b of document.querySelectorAll('[data-acc="shake"] button,[data-acc="flash"] button'))
-      b.classList.toggle('on', SAVE.acc[b.parentNode.dataset.acc] === +b.dataset.v);
-  }
-  function commit() { applyGraphics(); saveGame(); refresh(); }
-  function preset(name) {
-    SAVE.graphics = graphicsPreset(name);
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    SAVE.acc.shake = SAVE.acc.flash = reduced || name === 'Low' ? 0.5 : 1;
-    commit();
-  }
-  GRAPHICS_ROWS.forEach(([key], i) => {
-    const el = controls[i];
-    el.oninput = () => {
-      if (key === 'preset') return preset(el.value);
-      if (key === 'view') { // like the renderer: reload at once from the ship, at the next launch from a mission
-        viewWant = el.value === 'Top-down' ? 'top' : '25d';
-        try { localStorage.setItem('liberty.camera', viewWant); } catch (e) { /* private mode */ }
-        dropParams('view');
-        const mid = G.world && (G.state === 'play' || G.state === 'pause');
-        if (viewWant !== (V25.on ? '25d' : 'top') && !mid) { saveGame(); location.reload(); return; }
-        return refresh();
-      }
-      if (key === 'renderer') { // takes effect on a reload: at once from the ship, at the next launch from a mission
-        rendererWant = el.value === 'GPU' ? 'gpu' : 'canvas';
-        try { localStorage.setItem('liberty.renderer', rendererWant); } catch (e) { /* private mode: nothing to keep */ }
-        const forced = dropParams('canvas2d', 'webgl'), mid = G.world && (G.state === 'play' || G.state === 'pause');
-        if ((forced || rendererWant !== RENDERER) && !mid) { saveGame(); location.reload(); return; }
-        return refresh();
-      }
-      SAVE.graphics.preset = 'Custom';
-      if (key in SAVE.acc) SAVE.acc[key] = +el.value / 100;
-      else SAVE.graphics[key] = key === 'scale' ? +el.value : el.value;
-      commit();
-    };
-  });
-  reset.onclick = () => preset('Auto');
-  back.onclick = () => dialog.close();
-  dialog.querySelector('.dlg-x').onclick = () => dialog.close();
-  DLG.wire(dialog);
-  dialog.onclose = () => dialog.remove();
-  refresh();
-  dialog.showModal();
-  controls[0].focus();
-}
-
-/* A native modal keeps focus inside Graphics. D-pad and arrows share one path.
-   Poll only while a controller is connected, independently of the draw loop. */
-function graphicsKey(code) {
-  const dialog = $('graphics');
-  if (!dialog?.open) return false;
-  if (code === 'Escape') { dialog.close(); return true; }
-  const list = [...dialog.querySelectorAll('.gfx-row select, .gfx-row input, .dlg-acts button')];
-  const el = document.activeElement, i = list.indexOf(el);
-  const dir = code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : 1;
-  if (i < 0 && (code === 'ArrowLeft' || code === 'ArrowRight') && el?.tagName !== 'BUTTON') { list[0].focus(); return true; } // focus on the dialog itself
-  if (code === 'ArrowUp' || code === 'ArrowDown') {
-    list[(i + dir + list.length) % list.length].focus();
-  } else if (code === 'ArrowLeft' || code === 'ArrowRight') {
-    if (el.tagName === 'BUTTON') list.at(i === list.length - 1 ? -2 : -1).focus();
-    else {
-      if (el.tagName === 'SELECT') {
-        const count = el.options.length - Number(el.lastElementChild.disabled);
-        el.selectedIndex = (el.selectedIndex === count && dir > 0) ? 0 : (el.selectedIndex + dir + count) % count;
-      } else if (dir > 0) el.stepUp();
-      else el.stepDown();
-      el.dispatchEvent(new Event('input'));
-    }
-  } else return false;
-  return true;
-}
-addEventListener('keydown', e => {
-  if (!$('graphics')?.open) return;
-  e.stopImmediatePropagation();
-  if (graphicsKey(e.code) || /^Digit/.test(e.code)) e.preventDefault();
-}, true);
-
+/* One poll drives the pad in menus and in play, only while a controller is connected. */
 let controllerPoll;
 function watchGraphicsPad() {
   if (controllerPoll) return;
@@ -289,23 +144,12 @@ function watchGraphicsPad() {
     const key = held(9) ? 'Start' : held(1) ? 'Escape' : held(0) ? 'Enter'
       : held(12) || pad.axes[1] < -0.6 ? 'ArrowUp' : held(13) || pad.axes[1] > 0.6 ? 'ArrowDown'
       : held(14) || pad.axes[0] < -0.6 ? 'ArrowLeft' : held(15) || pad.axes[0] > 0.6 ? 'ArrowRight'
-      : held(4) ? 'LB' : held(5) ? 'RB' : held(6) ? 'LT' : held(7) ? 'RT' : held(3) ? 'Y' : held(2) ? 'X' : ''; // bumpers, triggers, Y and X drive the ship terminal (TERM.pad)
+      : held(4) ? 'LB' : held(5) ? 'RB' : held(6) ? 'LT' : held(7) ? 'RT' : held(2) ? 'X' : ''; // bumpers, triggers and X drive the menu frame (TERM.pad)
     const changed = previous !== key;
     previous = key;
     if (controlPad(pad, held)) return;
     if (!changed || !key) return;
-    if ($('guide')?.open) {
-      // Consume the same button edge once, even when closing over Pause.
-      if (key === 'Start') { $('guideSkip').click(); if (G.state === 'pause') $('graphicsBtn')?.focus(); }
-      else if (key === 'Escape' || key === 'ArrowLeft') $('guideBack').click();
-      else if (key === 'Enter' || key === 'ArrowRight') $('guideNext').click();
-    } else if ($('graphics')?.open) {
-      if (key === 'Enter') {
-        if (document.activeElement.tagName === 'BUTTON') document.activeElement.click();
-        else graphicsKey('ArrowRight');
-      } else graphicsKey(key === 'Start' ? 'Escape' : key);
-    } else menuPad(key);
+    menuPad(key);
   }, 16);
-
 }
 addEventListener('gamepadconnected', watchGraphicsPad);

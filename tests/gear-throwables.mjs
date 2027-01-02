@@ -3,7 +3,7 @@ import { game } from './harness.mjs';
 const fx = await game({ freeze: true, init: () => localStorage.setItem('liberty.guide.seen', '1') }); let fail = 0;
 const check = (ok, what) => { console.log((ok ? '  ok   ' : '  FAIL ') + what); if (!ok) fail++; };
 const prep = () => {
-  const ids = ['sinkhole', 'thermite', 'choir', 'knives']; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); SAVE.tutDone = true; SAVE.diffSet = true; SAVE.difficulty = 1; SAVE.ship = {}; SAVE.xp = 0; SAVE.armour = 'oathline'; G.wantTut = false; window.__colossus = 'off'; window.__faction = 'bugs';
+  const ids = ['sinkhole', 'thermite', 'choir', 'knives']; document.getElementById('diffPick')?.remove(); hideScreen(); SAVE.tutDone = true; SAVE.diffSet = true; SAVE.difficulty = 1; SAVE.ship = {}; SAVE.xp = 0; SAVE.armour = 'oathline'; G.wantTut = false; window.__colossus = 'off'; window.__faction = 'bugs';
   window.TICK = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) { G.t += dt; buildAlienGrid(); updatePlayer(dt); updateAliens(dt); buildAlienGrid(); updateBullets(dt); updateCallins(dt); updateEffects(dt); } };
   window.FRESH = k => { SAVE.unlocked = START_UNLOCKED.concat(ids); SAVE.nade = k; startMission(2); G.state = 'play'; G.intro = null; G.started = true; G.tut = null; G.hz = null; G.aliens.length = 0; G.patrols = []; G.world.nests.forEach(n => { n.spawnT = 1e9; });
     const p = G.player, w = G.world; w.rocks.length = 0; w.grid && Object.values(w.grid).forEach(c => { if (Array.isArray(c)) c.length = 0; }); w.props.length = 0; for (const b of BULLETS) b.on = false; input.active = false; clearKeys(); mouse.down = false; G.maxAliens = 200;
@@ -50,10 +50,10 @@ await fx.page.evaluate(prep); let o = await fx.page.evaluate(rules); report(o, '
 const m = await fx.page.evaluate(() => {
   const ids = ['sinkhole', 'thermite', 'choir', 'knives'], o = {}; replaceSave({ tutDone: true, samples: { c: 200, r: 20 }, loadout: DEFAULT_LOADOUT.slice(), nade: 'sinkhole' });
   o.locked = nadeId() === 'frag' && ids.every(id => !isUnlocked(id) && UNLOCK_COST[id].c >= 4); o.old = JSON.stringify(sanitizeSave({ nade: 'frag' }).nade) === '"frag"';
-  SAVE.diffSet = true; TERM.open(); TERM.go('weaponry', 'throwable'); const c0 = SAVE.samples.c; WPY.sel.throwable = 'knives'; weaponryRefresh(true); document.querySelector('#wpyEquip').click();  document.querySelector('#wpyEquip').click(); o.buy = isUnlocked('knives') && c0 - SAVE.samples.c === UNLOCK_COST.knives.c && SAVE.nade === 'knives';
-  o.menu = ids.every(id => WPY_CLASS[id] && WPY_BLURB[id] && wpyTraits(id).length > 3 && wpyStats(id).length === 5 && wpyRealArt(id)); return o;
+  SAVE.diffSet = true; TERM.open(); TERM.go('weaponry', 'throwable'); const c0 = SAVE.samples.c; WPY.sel.throwable = 'knives'; weaponryRefresh(); document.querySelector('#wpyEquip').click();  document.querySelector('#wpyEquip').click(); o.buy = isUnlocked('knives') && c0 - SAVE.samples.c === UNLOCK_COST.knives.c && SAVE.nade === 'knives';
+  o.menu = ids.every(id => wpyStats(id).length > 1 && MENU_ART.weaponIds().includes(id)); return o;
 });
-check(m.locked && m.old && m.buy, 'locked behind samples, bought and equipped on the Weaponry terminal'); check(m.menu, 'class, blurb, traits, stats and a render for each');
+check(m.locked && m.old && m.buy, 'locked behind samples, bought and equipped in the armory'); check(m.menu, 'stats and a render for each');
 await fx.page.close(); fx.page = await fx.open('?view=25d'); await fx.page.evaluate(prep); o = await fx.page.evaluate(rules); check(o.h25, 'the tilted view has heights'); report(o, '2.5D'); errs(o, '2.5D');
 if (fx.errors.length) { fail++; console.error(fx.errors.join('\n')); }
 await fx.browser.close(); console.log(fail ? fail + ' FAILED' : 'all good'); process.exit(fail ? 1 : 0);

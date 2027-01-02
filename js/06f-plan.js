@@ -23,7 +23,7 @@
      kill(w, a)                 an enemy died
      jam(w, p)                  why call-ins are down for the soldier now (a short sentence), or nothing
      busy(w)                    true during an active defence of yours: no surprise event starts or runs down its clock (06g-events)
-     cards(w, card, pips), short(w), stat(w), brief(w, objRow), icon(cls, text)   HUD cards, map header, pause tile [label, value], briefing tile, OBJ_ICON key
+     cards(w, card, pips), stat(w), icon(cls, text)   HUD cards, [label, value] for alerts, OBJ_ICON key
      points(w, out)             markers: out.push([x, y, colour, label, priority 1-3, tag])
      mini(w, c, k, pulse), tactical(w, c, ox, oy, k, label, pulse)   extra drawing on the two maps
      draw(w, vis), air(w, vis), marks(w), lights(w, L, E)   world under units (use v25Put for anything standing), over units, screen space, light and glow map; no words, rings or bars: 09a-clean
@@ -73,23 +73,23 @@ function mxRoom(w) { let n = 0; for (const m of MX.all) if (m.room && m.on(w)) n
 function mxIcon(cls, text) { for (const m of MX.all) if (m.icon && m.on(G.world)) { const k = m.icon(cls, text); if (k) return k; } return null; }
 
 /* ---------- the twelve missions ---------- */
-/* title = the name on the briefing; hook = one line on what makes it different; main / opt = objective ids; nests = how many must be
+/* title = the mission's name; main / opt = objective ids; nests = how many must be
    destroyed (99 = all, 0 = none, they are optional); exit = extraction id (MX kind 'exit'; 'heron' = the plain one);
    pace = pacing profile (06g-pacing); events = ids the event director may pick, in order of taste (06g-events).
    An id with no module yet falls back to the old rotation, so a plan line can land before its objective does. */
 const CAMP_PLAN = [
-  { title: 'First Signal', hook: 'Wake three uplinks and get out alive', main: 'uplink', opt: 'blackbox', nests: 99, exit: 'heron', pace: 'calm' },
-  { title: 'Night Lifters', hook: 'Walk twenty colonists out under meteor fire', main: 'evac', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'hunted' },
-  { title: 'Cold Heart', hook: 'Put a charge on the brood heart and run', main: 'demo', opt: 'choir', nests: 3, exit: 'burn', pace: 'swarm' },
-  { title: 'The Long Haul', hook: 'Bring a crawling hauler across the map', main: 'convoy', opt: 'triangle', nests: 2, exit: 'flak', pace: 'ambush' },
-  { title: 'The Cantor', hook: 'Track a giant by its song and kill it', main: 'alpha', opt: 'hoard', nests: 3, exit: 'wounded', pace: 'hunt' },
-  { title: 'Black Ledger', hook: 'Rob the Tithe, then outrun everything it owns', main: 'heist', opt: 'depot', nests: 0, exit: 'heron', pace: 'stealth' },
-  { title: 'Dead Circuit', hook: 'Cut the grid unseen, or hold the hub loud', main: 'sabotage', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'stealth' },
-  { title: 'The Old Voice', hook: 'Carry three Warden cores through a war', main: 'cells', opt: 'captives', nests: 2, exit: 'flak', pace: 'swarm' },
-  { title: 'Deep Bore', hook: 'Keep a drill alive all the way down', main: 'drill', opt: 'triangle', nests: 2, exit: 'laststand', pace: 'siege' },
-  { title: 'Sky Hammer', hook: 'Take a cannon and shoot a ship out of the sky', main: 'skygun', opt: 'depot', nests: 2, exit: 'wounded', pace: 'war' },
-  { title: 'Diapason', hook: 'Kill what sings under the ground', main: 'boss', opt: null, nests: 0, exit: 'burn', pace: 'boss' },
-  { title: 'Escheat', hook: 'Bring down the walking foundry', main: 'boss', opt: null, nests: 0, exit: 'heron', pace: 'boss' },
+  { title: 'First Signal', main: 'uplink', opt: 'blackbox', nests: 99, exit: 'heron', pace: 'calm' },
+  { title: 'Night Lifters', main: 'evac', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'hunted' },
+  { title: 'Cold Heart', main: 'demo', opt: 'choir', nests: 3, exit: 'burn', pace: 'swarm' },
+  { title: 'The Long Haul', main: 'convoy', opt: 'triangle', nests: 2, exit: 'flak', pace: 'ambush' },
+  { title: 'The Cantor', main: 'alpha', opt: 'hoard', nests: 3, exit: 'wounded', pace: 'hunt' },
+  { title: 'Black Ledger', main: 'heist', opt: 'depot', nests: 0, exit: 'heron', pace: 'stealth' },
+  { title: 'Dead Circuit', main: 'sabotage', opt: 'bounty', nests: 2, exit: 'waveoff', pace: 'stealth' },
+  { title: 'The Old Voice', main: 'cells', opt: 'captives', nests: 2, exit: 'flak', pace: 'swarm' },
+  { title: 'Deep Bore', main: 'drill', opt: 'triangle', nests: 2, exit: 'laststand', pace: 'siege' },
+  { title: 'Sky Hammer', main: 'skygun', opt: 'depot', nests: 2, exit: 'wounded', pace: 'war' },
+  { title: 'Diapason', main: 'boss', opt: null, nests: 0, exit: 'burn', pace: 'boss' },
+  { title: 'Escheat', main: 'boss', opt: null, nests: 0, exit: 'heron', pace: 'boss' },
 ];
 const NEW_MAINS = { bugs: ['drill', 'convoy'], tithe: ['convoy', 'heist', 'skygun'], coda: [] };
 /* the plan line of a level: sector 1 follows it exactly; later sectors keep the old rotation (with the newer objectives mixed in)
@@ -111,7 +111,6 @@ function planMain(level) {
 }
 /* the plan's own words for a mission, only in the first sector (later ones have no names) */
 function planName(level) { return !G.daily && !G.elite && !G.arcade && CAMP_PLAN[level - 1] || null; }
-function planTitleHtml() { const q = planName(G.level); return q ? '<div class="br-title"><b>' + q.title + '</b><span>' + q.hook + '</span></div>' : ''; }
 /* how many nests still have to go before extraction opens */
 function nestNeed(w) { return w.nestFree ? 0 : Math.min(w.nests.length, w.nestNeed == null ? 99 : w.nestNeed); }
 function nestsToGo() { const w = G.world; return Math.max(0, nestNeed(w) - (w.nests.length - nestsLeft())); }

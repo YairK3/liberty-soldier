@@ -18,15 +18,6 @@ drawPlayer = function (p) { // Ghost: drawn see-through
   ctx.save(); ctx.globalAlpha *= 0.3 + 0.7 * clamp(1 - ARMS.ghost / 0.5, 0, 1) + 0.06 * Math.sin(G.t * 9); armPlayer0(p); ctx.restore();
 };
 
-/* ---------- Weaponry terminal ---------- */
-Object.assign(WPY_BLURB, {
-  magpie: 'Light scavenger\'s kit, all hooks and bags. Your kills sometimes drop a magazine or a grenade, and supply caches hold more.',
-  whisper: 'A hooded shroud over light plates. After a silent takedown you are almost unseen for 3 s, until you shoot. Hunters give up sooner.',
-  sapper: 'A powered harness for heavy lifting. Grenades and beacons fly a third farther, and support weapons no longer slow you.',
-  oathlast: 'Sealed with an oath. The first hit that should kill you, each life, leaves you standing with 25 HP and 3 s of grace.',
-  rampart: 'A walking wall. Stand still to brace: steadier aim, less damage from the front and nothing knocks you down.',
-  cinder: 'Plates over a burning bed. A big hit sets it off, scorching and shoving whatever is close. Fire only does half damage.',
-});
 
 /* ---------- emblems (64x64, the style of AS_BODY in 10-hud) ---------- */
 Object.assign(AS_BADGE, {
@@ -72,17 +63,7 @@ Object.assign(AS_BODY, {
     '<path class="as-ins" filter="url(#as-gl)" d="M32.5 38c1 5 6.5 7 6.5 12.5a7 7 0 0 1-14 0c0-3 1.5-4.5 3-7 .8 2 1.5 2.7 2.7 3.2.3-3.5.3-6 1.8-8.7zm-.5 11c-2 2-2.5 3-2.5 4.2a2.5 2.5 0 0 0 5 0c0-1.2-.7-2.2-2.5-4.2z" fill="var(--sc)" fill-rule="evenodd"/>',
 });
 
-/* ---------- boosters: loadout cards and glyphs ---------- */
-Object.assign(LO_BOOST, {
-  opener: { tag: 'FAST FIRST CALL', fam: 'STRATAGEMS', fx: [['FIRST CALL-IN', '10 SEC'], ['FALCON', 'CHARGE KEPT'], ['RENEWS', 'EACH LIFE']], tr: ['Stratagems', 'Once a life'] },
-  hardland: { tag: 'PODS HIT HARD', fam: 'COMBAT', fx: [['SHOCK WAVE', '17 M'], ['STUN', '1.6 SEC'], ['WORKS ON', 'EVERY POD']], tr: ['Stratagems', 'Stun', 'Crowd control'] },
-  cornered: { tag: 'KILL TO RECOVER', fam: 'SURVIVAL', fx: [['BELOW', '35 HP'], ['EACH KILL', '+5 HP'], ['STAMINA', 'REFILLED']], tr: ['Survival', 'Your own kills'] },
-});
-Object.assign(LO_BOOST_ICON, {
-  opener: '<path d="M24 7a18 18 0 1 1-17.5 13.7l5 1.2A13 13 0 1 0 24 12z"/><path class="h" d="M26 2v15l-11-7.5z"/><path class="h" d="M19 20l8-3v17h-5V23l-3 1z"/>',
-  hardland: '<path d="M18 2h12l3 6v13l-9 8-9-8V8z"/><path class="h" d="M18 10h12v4H18z"/><path d="M4 32c5 6 12 8 20 8s15-2 20-8l-3-1.5C36 35 30 36.5 24 36.5S12 35 7 30.5z"/><path class="h" d="M1 38c6 6 14 9 23 9s17-3 23-9l-2.5-1.5C39 41.5 32 44 24 44S9 41.5 3.5 36.5z"/>',
-  cornered: '<path d="M4 4h8v32h32v8H4z"/><path class="h" d="M29 32c-7-5-11-9-11-14a5.7 5.7 0 0 1 11-2 5.7 5.7 0 0 1 11 2c0 5-4 9-11 14z"/><path d="M27 17h4v4h4v3.5h-4v4h-4v-4h-4V21h4z"/>',
-});
+/* ---------- booster glyphs ---------- */
 Object.assign(MENU_ART.BOOS, {
   opener: '<path d="M24 8A18 18 0 1 1 6.7 21L11.5 22.4A13 13 0 1 0 24 13Z" fill="B"/><path d="M27 2.5V18.5L14.5 10.5Z" fill="H"/><path d="M19 22L26.5 18.5V36H21.5V25L19 26Z" fill="H"/><path d="M12 41H36V44.5H12Z" fill="S"/>',
   hardland: '<path d="M18 2H30L33 8V20L24 29L15 20V8Z" fill="B"/><rect x="17" y="9" width="14" height="4" fill="H"/><rect x="22" y="13" width="4" height="9" fill="S"/><path d="M7 30C12 35 18 36.5 24 36.5S36 35 41 30L44 32C39 38 32 40.5 24 40.5S9 38 4 32Z" fill="S"/><path d="M3 37.5C9 42 16 43.5 24 43.5S39 42 45 37.5L47 40C41 45.5 33 47.5 24 47.5S7 45.5 1 40Z" fill="H"/><path d="M8 12L12 20M40 12L36 20" fill="none" stroke="H" stroke-width="2" stroke-linecap="round"/>',

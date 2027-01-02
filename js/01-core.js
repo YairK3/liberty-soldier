@@ -53,7 +53,8 @@ function graphicsPreset(preset) { return { preset, ...GRAPHICS_PRESETS[preset] }
 function readGraphics(s) {
   const g = s.graphics;
   if (!g) return graphicsPreset(s.gfx === 'low' ? 'Low' : 'Auto');
-  if (typeof g.preset === 'string' && Object.hasOwn(GRAPHICS_PRESETS, g.preset)) return graphicsPreset(g.preset);
+  const own = { cap: ['30', '60', 'Unlimited'].includes(g.cap) ? g.cap : undefined, fps: g.fps === 'On' ? 'On' : 'Off' }; // rows of their own beside the quality
+  if (typeof g.preset === 'string' && Object.hasOwn(GRAPHICS_PRESETS, g.preset)) { const q = graphicsPreset(g.preset); return { ...q, cap: own.cap || q.cap, fps: own.fps }; }
   const out = graphicsPreset('Auto');
   if (g.preset !== 'Custom') return out;
   out.preset = 'Custom';
@@ -68,10 +69,10 @@ function readGraphics(s) {
 // Map physical keys at the input boundary, so old saves and recorded sequences still work.
 const CONTROL_NAMES = {
   KeyW: 'Move up', KeyA: 'Move left', KeyS: 'Move down', KeyD: 'Move right',
-  ShiftLeft: 'Sprint / drift', AltLeft: 'Sneak', KeyC: 'Dive', KeyE: 'Use / board / exit',
-  Mouse0: 'Fire / throw', Mouse2: 'Focus / cancel / rockets', KeyR: 'Reload', KeyQ: 'Swap',
+  ShiftLeft: 'Sprint', AltLeft: 'Sneak', KeyC: 'Dive', KeyE: 'Use',
+  Mouse0: 'Fire', Mouse2: 'Focus aim', KeyR: 'Reload', KeyQ: 'Swap weapon',
   Digit1: 'Primary', Digit2: 'Support', Digit3: 'Sidearm', KeyV: 'Melee',
-  KeyG: 'Grenade', KeyF: 'Stim / rockets', KeyX: 'Backpack', KeyZ: 'Ping',
+  KeyG: 'Grenade', KeyF: 'Heal', KeyX: 'Backpack', KeyZ: 'Ping',
   Space: 'Stratagems', Tab: 'Map', KeyM: 'Mute', Mouse1: 'Melee shortcut', ControlLeft: 'Dive shortcut'
 };
 const CONTROL_ACTIONS = Object.keys(CONTROL_NAMES);

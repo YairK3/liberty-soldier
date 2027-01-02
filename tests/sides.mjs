@@ -15,7 +15,7 @@ try {
     // placement: every kind on every level of its enemy, the same map twice, reachable, clear of the pad and the landing zone
     const keepPlan = CAMP_PLAN.map(q => q.opt);
     for (const id of KINDS) for (let L = 2; L <= 12; L++) { const f = factionFor(L); if (fac(id) && !fac(id).includes(f)) continue; CAMP_PLAN[L - 1].opt = id; const w = genWorld(L), s = JSON.stringify(w[id]); if (w.optional !== id || s !== JSON.stringify(genWorld(L)[id])) o.gen.push([id, L]);
-      if (id === 'captives' && w.captives.poor) o.poor.push([id, L]); for (const q of mxKeepOf(id, w)) if (Math.hypot(q[0] - w.extract.x, q[1] - w.extract.y) < 260 + q[2] || Math.hypot(q[0] - w.start.x, q[1] - w.start.y) < 260 + q[2]) o.gen.push([id, L, 'too close']); if (!optName(w) || optName(w) === 'side') o.names.push(id); if (!/Optional/i.test(optBrief(objRow))) o.names.push(id + ' brief'); }
+      if (id === 'captives' && w.captives.poor) o.poor.push([id, L]); for (const q of mxKeepOf(id, w)) if (Math.hypot(q[0] - w.extract.x, q[1] - w.extract.y) < 260 + q[2] || Math.hypot(q[0] - w.start.x, q[1] - w.start.y) < 260 + q[2]) o.gen.push([id, L, 'too close']); if (!optName(w) || optName(w) === 'side') o.names.push(id); }
     function mxKeepOf(id, w) { return MX.by[id].keep ? MX.by[id].keep(w) : []; }
     CAMP_PLAN[2].opt = 'captives'; o.wrongFac = genWorld(3).optional !== 'captives';
     { // depot

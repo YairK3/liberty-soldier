@@ -1,4 +1,4 @@
-// First-time guidance, played with real key presses: first launch -> training -> mission 1, field tips, menu pointers.
+// First-time guidance, played with real key presses: first launch -> training -> mission 1, field tips.
 //   node tests/guide.mjs [pictures-dir]
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -72,19 +72,7 @@ try {
       assert.equal(r.start, 'start'); assert.ok(r.gone && r.quiet, 'doing it clears the tip and leaves a pause'); assert.equal(r.empty, 'empty'); assert.match(r.text, /3 draws your sidearm/); assert.ok(r.okEmpty);
       assert.ok(r.busy, 'a calm tip waits for the fight to end'); assert.equal(r.calm, 'samples'); assert.ok(r.off, 'the switch'); assert.equal(r.foe, 'e-hunter');
       await shot(page, 'tip');
-      // pointers in the ship's terminals: after the first win, once each, never for a veteran
-      const m = await page.evaluate(() => {
-        const o = {}; G.state = 'menu'; document.getElementById('hud').classList.add('hidden'); Object.assign(SAVE, { wins: 1, best: 3, level: 3, samples: { c: 9, r: 1 } }); warState().p[0] = 100; startMission(3); G.state = 'menu'; showStart(); setBriefTab('mission');
-        const id = () => CO.cur && CO.cur.id, inView = () => { const r = document.getElementById('coach').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; };
-        o.a = id(); o.av = inView(); document.querySelector('#coach [data-cok]').click(); o.b = id(); document.querySelector('#coach [data-cgo]').click(); o.tab = TERM.id; o.c = id(); o.cv = inView();
-        for (const t of ['loadout', 'weaponry', 'war']) { document.querySelector('#coach [data-cok]')?.click(); setBriefTab(t); o[t] = id(); o[t + 'v'] = !!CO.cur && inView(); }
-        document.querySelector('#coach [data-cok]')?.click(); setBriefTab('mission'); o.none = !CO.cur;
-        replaceSave({ level: 6, best: 6, wins: 5, tutDone: true, loadout: DEFAULT_LOADOUT.slice() }); setBriefTab('ship'); setBriefTab('war'); o.vet = !CO.cur && SAVE.hints.vet === 6;
-        return o;
-      });
-      assert.deepEqual([m.a, m.b, m.tab, m.c, m.loadout, m.weaponry, m.war], ['m-won', 'm-bank', 'ship', 'm-ship', 'm-squad', 'm-armory', 'm-war']);
-      assert.ok(m.av && m.cv && m.loadoutv && m.weaponryv && m.warv, 'pointers stay on screen ' + JSON.stringify(m)); assert.ok(m.none && m.vet, 'once each, and not for veterans');
-      console.log('Field tips and menu pointers');
+      console.log('Field tips');
     }
     else { // practice can't kill you, targets come back when you wander off, and a skip starts a clean mission
       const r = await page.evaluate(() => {

@@ -11,7 +11,7 @@ const fx = await game({ freeze: true, seed: 47, viewport: { width: W, height: H 
 await page.goto(fx.url + (opt('renderer', 'gl') === '2d' ? '?canvas2d' : '?webgl') + '&view=' + opt('view', '25d')); await page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 120000 });
 await page.evaluate(async ({ src, level, hour, faction }) => {
   window.CASES = (0, eval)('(' + src.trim().replace(/;$/, '') + ')'); Math.random = mulberry32(47); SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
-  SAVE.difficulty = 1; SAVE.tutDone = true; SAVE.diffSet = true; G.wantTut = false; window.__faction = faction; window.__colossus = 'off'; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); HUD.reset();
+  SAVE.difficulty = 1; SAVE.tutDone = true; SAVE.diffSet = true; G.wantTut = false; window.__faction = faction; window.__colossus = 'off'; document.getElementById('diffPick')?.remove(); hideScreen(); HUD.reset();
   startMission(level); G.started = true; G.state = 'play'; G.intro = null; G.tut = null; input.active = true; G.world.hour = hour; G.world.tod = todAt(hour); G.world.weather = null; G.hz = null; envStart(); WX.dens = 0; G.clock = 0;
   await paintLoadAll(paintBiomeOf(G.world), null, 110000); GT.w = null;
   if (typeof ART25 !== 'undefined') { clearTimeout(ART25.timer); ART25.w = G.world; } // nothing is let go while the sheet is made

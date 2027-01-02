@@ -6,7 +6,6 @@ const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(q => q
 const N = opt('n', '60,120').split(',').map(Number), LV = [+opt('level', 5), +opt('level2', 6)], sec = +opt('sec', 20), reps = +opt('reps', 3);
 const g = await game({ freeze: true }), { page } = g;
 try {
-  await page.evaluate(() => { GUIDE.end && GUIDE.end(); });
   const one = arg => page.evaluate(({ n, level, d25, sec }) => {
     window.__25d = d25; G.wantTut = false; deploy(); startMission(level); G.state = 'play'; G.intro = null; G.tut = null; G.hz = null;
     { let s = 1234 + n; Math.random = () => { let t = s += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }

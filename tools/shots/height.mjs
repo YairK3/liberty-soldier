@@ -21,7 +21,7 @@ for (const name of only) {
     Math.random = mulberry32(47); const S = 1 / 60;
     SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0;
     SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; document.getElementById('diffPick')?.remove();
-    GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+    hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
     startMission(level); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
     const p = G.player, w = G.world, hf = w.h25; p.dropT = p.climbT = 0; p.reinforce = 0; w.hour = 13; w.tod = todAt(13); w.weather = null; G.hz = null; envStart();
     await paintLoadAll(paintBiomeOf(w), null, 120000); GT.w = null; G.aliens.length = 0; G.patrols = []; G.maxAliens = 200;

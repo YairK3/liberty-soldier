@@ -11,7 +11,7 @@ for (const lv of opt('levels', '1,2,3').split(',').map(Number)) {
     await fx.page.close(); const page = await fx.open(opt('renderer', 'gl') === '2d' ? '?dev&canvas2d&view=25d' : '?dev&webgl&view=25d');
     for (const kase of opt('case', 'rocks,fire').split(',')) {
       const info = await page.evaluate(async ({ lv, hour, kase, zoom }) => {
-        SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; GUIDE.end(); hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
+        SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; hideScreen(); document.getElementById('diffPick')?.remove(); $('hud').classList.remove('hidden');
         startMission(lv); G.started = true; buildActive(); G.state = 'play'; G.tut = null; const w = G.world, p = G.player;
         const t0 = performance.now(); while (art25Waiting(w, 0.05) && performance.now() - t0 < 60000) await new Promise(r => setTimeout(r, 100));
         await paintLoadAll(paintBiomeOf(w), null, 60000); G.intro = null; p.dropT = 0; p.climbT = 0; $('hud').style.visibility = 'hidden'; drawMarkers = () => {}; drawStealth = () => {}; drawCrosshair = () => {}; w.weather = null; G.hz = null; w.hazard = null;

@@ -325,47 +325,6 @@ function extraOptCard(card) {
   if (w.post) { const po = w.post; return card('b opt' + (po.done ? ' ok' : ''), 'LISTENING POST', po.done ? '✔' : po.planting ? Math.floor(po.prog * 100) + '%' : '', po.planting ? '' : 'Plant it unseen · E', po.planting ? po.prog : null); }
   return '';
 }
-function mainShort() { // tactical map header
-  const w = G.world;
-  { const m = mxMain(w); if (m) return m.short(w); }
-  if (w.sabotage) return w.sabotage.done ? 'GRID OFFLINE' : w.sabotage.active ? 'OVERRIDE ' + Math.floor(w.sabotage.hub.progress * 100) + '%' : 'FUSES ' + w.sabotage.count + '/2';
-  if (w.main === 'evac' || w.main === 'demo') return m2Short();
-  if (w.main === 'blitz' || w.main === 'erad') return qmShort(); // 06e
-  if (w.main === 'cells') return 'CORES ' + w.gen.cells + '/3';
-  if (w.main === 'alpha') return 'CANTOR ' + (w.alphaDead ? '✓' : 'AT LARGE');
-  if (w.main === 'boss') return bossName(w).toUpperCase() + ' ' + (mainDone() ? '✓' : 'ALIVE');
-  return 'UPLINKS ' + doneCount() + '/3';
-}
-function mainStat() { // pause screen tile: [label, value]
-  const w = G.world;
-  { const m = mxMain(w); if (m) return m.stat(w); }
-  if (w.sabotage) return ['Sabotage', mainShort()];
-  if (w.main === 'evac' || w.main === 'demo') return m2Stat();
-  if (w.main === 'blitz' || w.main === 'erad') return qmStat(); // 06e
-  if (w.main === 'cells') return ['Cores', w.gen.cells + '/3'];
-  if (w.main === 'alpha') return ['Cantor', w.alphaDead ? 'DOWN' : 'ALIVE'];
-  if (w.main === 'boss') return [bossName(w), mainDone() ? 'DOWN' : 'ALIVE'];
-  return ['Uplinks', doneCount() + '/3'];
-}
-function mainBrief(objRow) {
-  const w = G.world;
-  { const m = mxMain(w); if (m) return m.brief(w, objRow); }
-  if (w.sabotage) return objRow('b', 'relay', 'Sabotage · Dead Circuit', 'Cut both fuses unseen or defend the override hub for 24 s');
-  if (w.main === 'evac' || w.main === 'demo') return m2Brief(objRow);
-  if (w.main === 'blitz' || w.main === 'erad') return qmBrief(objRow); // 06e
-  if (w.main === 'cells') return objRow('b', 'relay', 'Warden relay', 'Carry 3 cores with a sidearm, then defend the relay');
-  if (w.main === 'alpha') return objRow('o', 'cantor', 'The Cantor', 'Follow its song on the map and target its back');
-  if (w.main === 'boss') return bossBrief(objRow);
-  return objRow('b', 'uplink', '3 Uplinks', 'Enter each code and hold for 16 s');
-}
-function optBrief(objRow) {
-  const w = G.world;
-  { const m = MX.by[w.optional]; if (m && m.kind === 'opt') return m.brief ? m.brief(w, objRow) : ''; }
-  if (w.optional === 'tower') return objRow('o opt', 'tower', 'Spore tower', 'Destroy the jammer with explosives or heavy rounds', 'Optional');
-  if (w.optional === 'eggs') return objRow('g opt', 'eggs', 'Brood farm', 'Destroy the eggs before they hatch', 'Optional');
-  if (w.optional === 'post') return objRow('b opt', 'post', 'Listening post', 'Plant near a nest undetected to track enemies', 'Optional');
-  return objRow('y opt', 'blackbox', 'Black box', 'Carry to the landing pad', 'Optional');
-}
 
 /* ---------- markers: [x, y, colour, label, compass priority] for the minimap, tactical map, edge markers and compass ---------- */
 function objPoints() {
@@ -553,10 +512,6 @@ function damageRoost(dmg) {
 function roostCard(card) {
   const ro = G.world.roost; if (!ro) return '';
   return card('o opt' + (ro.dead ? ' ok' : ''), 'BELFRY', ro.dead ? '✔' : '', '', !ro.dead && ro.hp < ro.max ? ro.hp / ro.max : null);
-}
-function roostBrief(objRow) {
-  if (!G.world.roost) return '';
-  return objRow('o opt', 'roost', 'Belfry', 'Stop Descants with explosives or penetration 3+', 'Optional');
 }
 function drawRoost(ro) {
   if (V25.on && brood25Hook(brood25Roost, ro)) return; // 2.5D (07r-brood25)

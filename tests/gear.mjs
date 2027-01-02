@@ -13,16 +13,14 @@ const shot = async name => {
 };
 try {
   await page.evaluate(() => {
-    if ($('guide')?.open) $('guideSkip').click();
     $('diffPick')?.close(); // the first-launch question
     replaceSave({level: 1, best: 3, wins: 1, difficulty: 1, xp: 420, samples: {c: 4, r: 2}, tutDone: true,
       wpn: {rifle:{k:150,a:{optic:'scope',mag:'drum'}}}, loadout: DEFAULT_LOADOUT.slice()});
     startMission(1); showStart();
-    // The Weaponry terminal holds the gear tools; just looking at it must not touch the save.
-    const seen = JSON.stringify(SAVE);
-    for (const tab of ['secondary', 'throwable', 'armour', 'primary']) TERM.go('weaponry', tab, null, true);
-    TERM.setCompare(true); TERM.setCompare(false);
-    if (JSON.stringify(SAVE) !== seen || TERM.id !== 'weaponry' || TERM.tabId !== 'primary') throw Error('weaponry render keeps the save failed');
+    // Just looking at the armory must not touch the save.
+    const seen = JSON.stringify(SAVE); setBriefTab('armory');
+    for (const tab of ['secondary', 'throwable', 'armour', 'primary']) TERM.go(TERM.id, tab, true);
+    if (JSON.stringify(SAVE) !== seen || TERM.tabId !== 'primary') throw Error('the armory keeps the save failed');
     window.aim = (x,y) => { mouse.sx = VW/2 + (x-G.cam.x)*SCALE; mouse.sy = VH/2 + (y-G.cam.y)*SCALE; };
     window.step = (n=1) => {
       for(let k=0;k<n;k++) {
@@ -36,53 +34,23 @@ try {
     window.lane = id => { startRange(id); aim(2050,1800); look(); };
   });
   await shot('loadout');
-  await page.click('.wpy #compareKit'); await shot('compare');
-  await page.click('.kit-dialog summary');
-  await page.evaluate(() => { document.querySelector('.kit-dialog details').scrollIntoView(); });
-  await shot('specialists');
   await page.evaluate(() => {
-    must(document.querySelectorAll('.kit-dialog details tbody tr').length===9,'all specialist weapons');
-    must(document.querySelector('.kit-dialog tr.picked').textContent.includes('45'), 'drum mag in loadout');
-    must(document.querySelector('#wpyStage[data-wid="rifle"]') && document.querySelector('#wpyDetail [data-stat="cap"] b').textContent==='045', 'equipped preview');
     const d=makeWeapon('rifle').def;
-    must(d.mag===45 && d.range===875 && kitTime('rifle',d,'spitter')==='0.27 s','fitted numbers');
+    must(d.mag===45 && d.range===875,'fitted numbers');
     must(shotTicks(d.rate)===8 && d===attDef('rifle'), 'fitted tick timing');
-    must(primaryTip('rifle').includes('45 rounds') && primaryTip('rifle').includes('450/min'), 'fitted tooltip');
     for (const id of PRIMARIES) {
       const stock=WEAPONS[id];
       must(shotTicks(attApply(stock,['scope']).rate)>shotTicks(stock.rate), 'scope real interval cost for '+id);
     }
-    // Player-picked modifiers are gone: an old save's list must not stretch the cooldowns the menus show or the mission uses.
-    SAVE.mods=['slow']; must(briefCdMul()===1 && !playerMods().length,'old modifier picks ignored'); SAVE.mods=[];
-    document.querySelector('.kit-dialog').close();
-    const bad = {kits:[null, 7, {name:'Test',loadout:[null,'constructor','wrong']}]};
-    must(sanitizeSave(bad).kits.length===1 && sanitizeSave({}).kits.length===0,'damaged preset filtering');
     must(!cleanLoadout(['constructor','__proto__',null,{},'extract','sunder']).length,'foreign IDs');
-    const old=JSON.stringify(SAVE);
-    const k=currentKit('A');
-    for (const v of [{primary:'dmr'},{loadout:['walker']},{att:['hider']},{att:['hush','brake']},{loadout:[]},{loadout:['bad']}]) {
-      must(!applyKit({...k,...v}) && JSON.stringify(SAVE)===old, 'invalid kit atomicity');
-    }
+    must(sanitizeSave({kits:[null,7,{name:'Test',loadout:['strafe']}]}).level===1,'an old save with presets loads');
+    saveGame(); window.prior = JSON.stringify(SAVE); window.disk = localStorage.getItem(SAVE_KEY);
   });
-  await page.click('.wpy #presetKit'); await page.fill('#kitName','Alpha <ready>');
-  await page.click('#kitStore button');
+  console.log('G10/G11 · fitted stats, old saves and foreign stratagem ids');
   await page.evaluate(() => {
-    must(SAVE.kits.length===1 && document.querySelector('#wpyKits.open .kit-use b'), 'preset SAVE button stores the kit');
-    must(document.querySelector('.kit-use b').textContent==='Alpha <ready>', 'safe preset name');
-    const carry = sanitizeSave(JSON.parse(localStorage.getItem(SAVE_KEY)));
-    must(carry.kits[0].att.join(',')==='scope,drum','attachments saved');
-    SAVE.primary='shotgun'; SAVE.loadout=['sentry']; wpnRec('rifle').a={};
-    document.querySelector('.kit-use').click();
-    must(primaryId()==='rifle' && SAVE.loadout.length===5 && attDef('rifle').mag===45,'preset restored');
-    window.prior = JSON.stringify(SAVE); window.disk = localStorage.getItem(SAVE_KEY);
-  });
-  console.log('G10/G11 · equipped stats, preset restore, invalid and locked slots');
-  await page.click('.wpy #practiceKit');
-  await page.evaluate(() => {
+    startRange(0);
     step(12); look();
     must(G.range.lane===0 && curWeapon().id==='rifle' && curWeapon().ammo===45, 'range entry');
-    $('rangeFit').click(); must(curWeapon().ammo===30, 'stock toggle');
-    $('rangeFit').click(); must(curWeapon().ammo===45, 'fitted toggle');
     const shot = (x,y) => { aim(x,y); mouse.down = true; mouse.consumed=false; step(1); mouse.down=false; step(35); };
     must(!$('rangeCode').querySelector('[value="walker"]'),'locked vehicle ineligible');
     const [soft, front, rear] = G.range.targets;
@@ -111,10 +79,10 @@ try {
     SAVE.sound=oldSound; saveGame();
     pauseGame(); $('quitBtn').click();
     must(!G.range && G.state==='menu' && G.player.weapons[0].ammo===45 && !G.player.weapons[1] && G.clock===0, 'pause to briefing');
-    must(TERM.id==='weaponry' && document.querySelector('#tBody .wpy [data-stat="cap"] b').textContent==='045', 'back on the weaponry screen');
+    must($('shipTerm') && !$('resumeBtn'), 'back in the menus');
   });
   console.log('G27 · stock, fitted and support kit, armour, damage, reset, isolated quit and reward handling');
-  await page.evaluate(() => { openOperations(); $('ops-lessons').click(); step(4); look(); });
+  await page.evaluate(() => { startRange(1); step(4); look(); });
   await shot('patrol');
   await page.evaluate(() => {
     $('rangeNext').click();must(G.range.lane===2,'skip initial drill');
@@ -248,32 +216,4 @@ try {
 
   });
   console.log('G11 · preview, wall rotation, cancellation, departure, refund, charges and sentry safety');
-  await page.evaluate(() => {
-    // Isolate the comparison assumptions. Use real shot/reload cadence, apply
-    // the emitted direct hits to fresh aware targets with no travel or spread.
-    lane(0); aim(1430,1800);
-    for (const id of [...PRIMARIES,'mg',...SIDEARMS]) {
-      const d=attDef(id);
-      for (const type of ['spitter','spewer','brute']) {
-        const p=G.player, w=makeWeapon(id);
-        p.cur=PRIMARIES.includes(id)?0:d.side?2:1;p.weapons[p.cur]=w;
-        p.fireT=p.burstN=p.reloadT=0;p.trigLock=false;mouse.consumed=false;
-        const dummy={x:1300,y:1800,ang:0,d:ALIENS[type],type,aggro:true,
-          vx:0,vy:0,max:ALIENS[type].hp*DIFFS[1].hp,r:ALIENS[type].r};
-        dummy.hp=dummy.max;
-        let frame=0, darts=0;
-        for(;frame<1200;frame++){
-          mouse.down=!d.burst || !p.trigLock;const prev=G.shots;step();
-          for(let k=prev;k<G.shots;k++){ damageAlien(dummy,d.dmg,type==='brute'?1:-1,0,true,d.pen); if(d.boom&&++darts%d.boom[0]===0)damageAlien(dummy,gprBoom(d.boom[0]),type==='brute'?1:-1,0,true,3); }
-          if(dummy.hp<=0)break;
-        }
-        clearKeys();
-        const observed=frame===0?'1 hit':(frame/60).toFixed(2)+' s';
-        const shown=kitTime(id,d,type,type==='brute');
-        must(observed===shown, id+' '+type+' expected '+shown+' observed '+observed);
-      }
-    }
-    leaveRange();
-  });
-  console.log('G10 · 24 measured direct-hit timings against the comparison');
 } finally { await close(); }

@@ -13,15 +13,12 @@
    Hooks: damageAlien (coloHit), updateAliens (parts skip the AI), spawnAlien (parts don't count against the bug cap),
    drawAlien (parts aren't drawn there), genObjectives (genColossus), objStart (coloStart), updateObjectives (updateColossi),
    objPoints (coloPoints), objLights (coloLights), 09-render draw (drawColoGround, drawColoAir) and drawTelegraphs (coloMarks:
-   ground about to be hit, and the boss health bar), 10-hud (coloCard, coloBrief, ocIcon), 11-main musicMood (boss music via a.big).
+   ground about to be hit, and the boss health bar), 10-hud (coloCard, ocIcon), 11-main musicMood (boss music via a.big).
    Debug/tests: spawnColossus(kind, x, y); window.__colossus = 'worm' | 'foundry' | 'fermata' | 'off' forces or blocks it. */
 const COLO = {
-  worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 19000, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55,
-    tip: 'Optional. A huge burrowing worm. Watch the ground: move out of the red lane. Shoot its mouth and the glowing joints with heavy weapons and explosives.' },
-  foundry: { name: 'Escheat', fac: 'tithe', col: '#ff5a48', hp: 19000, r: 54, speed: 34, turn: 0.35, gunHp: 1600, gap: 21, dmg: 34,
-    tip: 'Optional. A walking factory that drops Bailiff squads. Shoot off its chin gun, hit the belly while it is open or the core at the back. Explosives at the legs.' },
-  fermata: { name: 'Fermata', fac: 'coda', col: '#d68cff', hp: 6000, r: 46, H: 70, speed: 60, dmg: 14, shieldR: 520,
-    tip: 'Optional. A hovering conductor that keeps nearby Coda shields full. Its shell opens after each volley: hit it then.' },
+  worm: { name: 'Diapason', fac: 'bugs', col: '#ff8a3a', hp: 19000, segs: 11, gap: 30, segR: 23, headR: 30, H: 140, lane: 820, arcSpd: 380, dig: 230, tell: 1.5, dmg: 55 },
+  foundry: { name: 'Escheat', fac: 'tithe', col: '#ff5a48', hp: 19000, r: 54, speed: 34, turn: 0.35, gunHp: 1600, gap: 21, dmg: 34 },
+  fermata: { name: 'Fermata', fac: 'coda', col: '#d68cff', hp: 6000, r: 46, H: 70, speed: 60, dmg: 14, shieldR: 520 },
 };
 const COLO_KIND = { bugs: 'worm', tithe: 'foundry', coda: 'fermata' };
 const BOSS_HP = 2.25; // hp multiplier when a colossus is a campaign path's final boss
@@ -290,7 +287,7 @@ function updateFermata(B, dt, p, alive) {
   B.shell.x = B.x; B.shell.y = B.y - B.h * 0.5; B.shell.ang = B.ang;
 }
 
-/* ---------- markers, card, briefing ---------- */
+/* ---------- markers, card ---------- */
 function coloEngaged() { // the colossus whose health bar shows: awake, alive and within 1600
   const p = G.player; let best = null, bd = 1600 * 1600;
   for (const B of G.colossi || []) { if (B.dead || !B.awake) continue; const dd = d2(p.x, p.y, B.x, B.y); if (dd < bd) { bd = dd; best = B; } }
@@ -319,29 +316,13 @@ function coloCard(card) {
   const B = (G.colossi || [])[0], d = COLO[c.kind];
   return card('o opt colo' + (c.dead ? ' ok' : B && B.awake ? ' act' : ''), d.name.toUpperCase(), c.dead ? '✔' : '', c.dead ? '' : B && B.awake ? 'Heavy weapons' : 'Optional giant', B && !c.dead && B.hp < B.max ? B.hp / B.max : null);
 }
-function coloBrief(objRow) {
-  const c = G.world.colo; if (!c || c.boss) return '';
-  coloIcons();
-  return objRow('o opt', c.kind, COLO[c.kind].name, COLO[c.kind].tip, 'Optional');
-}
 
-/* ---------- a campaign path's final boss (main objective 'boss', 06b) ---------- */
-const BOSS_TIP = {
-  worm: 'Final boss. The Diapason tunnels under you: leave marked ground and dive through its rings. Hit its mouth and glowing joints, crack its plates, and throw a grenade down its open jaws.',
-  foundry: 'Final boss. The Escheat walks and drops Bailiff squads: shoot off its chin gun, hit the open belly or the core at the back.',
-  fermata: 'Final boss. The Fermata keeps Coda shields full: hit its shell while it is open.',
-};
 function bossName(w) { return w.colo ? COLO[w.colo.kind].name : 'Colossus'; }
 function bossCard(card) {
   const w = G.world, c = w.colo; if (!c) return '';
   const B = (G.colossi || [])[0], name = 'KILL THE ' + bossName(w).toUpperCase();
   if (c.dead) return card('o ok colo', name, '✔');
   return card('o colo' + (B && B.awake ? ' act' : ''), name, '', arenaHint(B) || B && B.awake ? arenaHint(B) || 'Final boss · heavy weapons' : 'Final boss · its lair is marked', B && B.hp < B.max ? B.hp / B.max : null);
-}
-function bossBrief(objRow) {
-  const c = G.world.colo; if (!c) return '';
-  coloIcons();
-  return objRow('o', c.kind, 'Final boss · ' + COLO[c.kind].name, BOSS_TIP[c.kind] || COLO[c.kind].tip);
 }
 
 /* ---------- drawing ---------- */

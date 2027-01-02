@@ -223,14 +223,6 @@ function drawEnvOverlay(dt, hi) {
   }
 }
 
-/* text for the briefing, intro and HUD */
-function envChips(w) {
-  if (!w || w.hour == null) return '';
-  const T = TOD[w.tod], W = WEATHER[w.weather];
-  return '<span class="chip env" data-tip="' + T.desc + '">' + T.icon + ' ' + T.name.toUpperCase() + ' ' + fmtHour(w.hour) + '</span>' +
-    (W ? '<span class="chip hz" style="--hz:' + W.col + '" data-tip="' + W.desc + '">' + W.icon + ' ' + W.name.toUpperCase() + '</span>' : '');
-}
-function envTag(w) { if (!w || w.hour == null) return ''; const W = WEATHER[w.weather]; return ' · ' + TOD[w.tod].icon + ' ' + TOD[w.tod].name + (W ? ' · <b style="color:' + W.col + '">' + W.icon + ' ' + W.name + '</b>' : ''); }
 function envIntro() { const w = G.world; if (!w || w.hour == null) return ''; return ' · ' + TOD[w.tod].name.toUpperCase() + (w.weather ? ' · ' + WEATHER[w.weather].name.toUpperCase() : ''); }
 function envIconKey() { const t = todAt(envHour()); return t === 'night' ? 'moon' : t === 'day' ? 'sun' : 'dusk'; }
 function envCard(card) { // the time-of-day card under the objectives: phase, clock, weather state

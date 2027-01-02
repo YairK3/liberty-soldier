@@ -9,17 +9,16 @@
    `op` in MODIFIERS so they stay out of the briefing toggles and the Daily Op pool). SAVE.op = { lvl, name, steps, mods, i, res }.
    While SAVE.level is the operation's planet (and it isn't a Daily Op) the mission main comes from op.steps[op.i] (opMainFor).
    A loss still moves the operation on but lowers its grade; the last mission pays opPay() (samples, rare, XP, liberation).
-   Hooks: 06b (mainFor → quickFor, genObjectives → opMainFor/genQuick, objStart → qmStart, mainDone, mainCards, mainShort, mainStat,
-   mainBrief, objPoints, drawObjectives, objLights, objInteract, updateObjectives), 06-mission (startMission → opApplyMods, patrols ×
+   Hooks: 06b (mainFor → quickFor, genObjectives → opMainFor/genQuick, objStart → qmStart, mainDone, mainCards,
+   objPoints, drawObjectives, objLights, objInteract, updateObjectives), 06-mission (startMission → opApplyMods, patrols ×
    d.patrol, doneCount, checkObjectives nestFree, updateClock missionLimit, endMission → opAfterMission), 04-entities (damageAlien kill →
-   qmOnKill), 10-hud (op card, nest card, briefing card, results, ocIcon), 10b-warmap (info card,
+   qmOnKill), 10-hud (op card, nest card, results, ocIcon), 10b-warmap (info card,
    planet tag), 11-main (__g.win → qmWin), 01-core (SAVE.op), 02-data (MODIFIERS, missionLimit). */
 const QUICK = ['blitz', 'erad'];
 const BLITZ_LIMIT = 12 * 60, ERAD_LIMIT = 15 * 60, ERAD_TIME = 300;
 const ERAD_NEED = [40, 55, 70, 85]; // enemies to kill at the camp, by difficulty (Easy .. Extreme), plus a little per mission
 function eradNeed(di, level) { return ERAD_NEED[clamp(di | 0, 0, 3)] + Math.min(25, Math.round(lvlScale(level || 1) * 1.5)); }
 const QM_BLITZ_NESTS = 8; // at most this many on a Blitz map (others: 5)
-const OP_STEP_NAME = { uplink: 'Uplinks', cells: 'Warden relay', alpha: 'The Cantor', evac: 'Evacuation', demo: 'Brood heart', blitz: 'Blitz', erad: 'Eradication' };
 const OP_NAMES = ['Iron Psalm', 'Long Vigil', 'Hollow Bell', 'Red Ledger', 'Quiet Choir', 'Stone Hymn', 'Last Lantern', 'Cold Anvil', 'Ashen Oath', 'Glass Tide', 'Low Thunder', 'Pale Harvest', 'Bright Hammer', 'Deep Chord', 'Steady Hand', 'Night Tally'];
 const OP_MODS = ['slow', 'thin', 'patrol', 'frenzy', 'glass'];
 
@@ -186,7 +185,7 @@ function qmSpawn(cx, cy, n, minR, maxR) {
   return spawned;
 }
 
-/* ---------- HUD, briefing and markers ---------- */
+/* ---------- HUD and markers ---------- */
 function qmCards(card) {
   const w = G.world;
   if (w.main === 'blitz') { const left = Math.max(0, missionLimit() - (G.clock || 0)); return card('o' + (nestsLeft() === 0 ? ' ok' : ''), 'BLITZ', fmtTime(Math.ceil(left)), 'No main objective · clear them all'); }
@@ -197,15 +196,6 @@ function qmCards(card) {
   }
   return '';
 }
-function qmShort() { const w = G.world; return w.main === 'blitz' ? 'BLITZ' : w.main === 'erad' ? 'KILLS ' + w.camp.kills + '/' + w.camp.need : ''; }
-function qmStat() { const w = G.world; return w.main === 'blitz' ? ['Blitz', nestsLeft() + ' left'] : w.main === 'erad' ? ['Kills', w.camp.kills + '/' + w.camp.need] : null; }
-function qmBrief(objRow) {
-  const w = G.world; qmIcons();
-  if (w.main === 'blitz') return objRow('o', 'blitz', 'Blitz', 'No main objective. ' + w.nests.length + ' ' + nestWord(w, 2).toLowerCase() + ', close together: destroy them all within ' + Math.round(BLITZ_LIMIT / 60) + ' minutes, then extract.');
-  if (w.main === 'erad') { const n = eradNeed(SAVE.difficulty, w.level); return objRow('r', 'camp', 'Eradication: kill ' + n, 'Reach the field camp, then kill ' + n + ' enemies in ' + Math.round(ERAD_TIME / 60) + ' minutes while waves come from several sides. The camp has walls, a heavy gun and a resupply crate. Run out of time and the mission fails.'); }
-  return '';
-}
-function qmNestRow(objRow, w) { return objRow('o opt', w.faction === CODA_ID ? 'spire' : w.faction === MACH_ID ? 'fab' : 'nest', w.nests.length + ' ' + nestWord(w, w.nests.length), 'Optional on this mission. They still send out enemies.', 'Optional'); }
 function qmPoints(out) {
   const C = G.world.camp;
   if (C && !C.done && G.phase === 'obj') out.push([C.x, C.y, '#ff6a4a', C.st === 'on' ? 'CAMP ' + C.kills + '/' + C.need : 'FIELD CAMP', 2, 'camp']);
@@ -321,67 +311,10 @@ function opAfterMission(win) {
   }
   res.pay = pay; G.opRes = res; SAVE.op = null;
 }
-function opAgainText() { const r = G.opRes; return r && !r.done ? 'Operation mission ' + (r.at + 1) + ' of ' + r.steps.length : ''; }
-function opPips(steps, res, cur) {
-  return '<span class="op-steps">' + steps.map((s, i) => '<i class="' + (i < res.length ? (res[i] ? 'w' : 'l') : i === cur ? 'c' : '') + '" data-tip="' + OP_STEP_NAME[s] + '">' + (i < res.length ? (res[i] ? '✔' : '✖') : i + 1) + ' ' + OP_STEP_NAME[s] + '</i>').join('') + '</span>';
-}
-function opModsHtml(mods) { return mods.map(id => { const m = modById(id); return m ? '<span class="chip op-mod" data-tip="' + m.desc + '">' + m.name + '</span>' : ''; }).join(''); }
-/* Mission tab card: an offer, the running operation, or a paused one on another planet */
-function opBriefHtml() {
-  if (G.daily || typeof warState !== 'function' || (typeof isRookie === 'function' && isRookie())) return '';
-  qmIcons();
-  const o = SAVE.op;
-  if (o && o.lvl === SAVE.level) {
-    return '<div class="op-card on"><div class="op-h"><i>' + objIcon('op') + '</i><b>OPERATION ' + o.name.toUpperCase() + '</b><em>Mission ' + (o.i + 1) + ' of ' + o.steps.length + '</em></div>' + opPips(o.steps, o.res, o.i) +
-      '<div class="op-f">' + opModsHtml(o.mods) + '<small>A failed mission lowers the grade but the operation goes on.</small><button class="op-btn x" id="opQuit">Abandon</button></div></div>';
-  }
-  if (o) return '<div class="op-card"><div class="op-h"><i>' + objIcon('op') + '</i><b>OPERATION ' + o.name.toUpperCase() + '</b><em>' + warInfo(o.lvl).name + ' · mission ' + (o.i + 1) + ' of ' + o.steps.length + '</em></div><div class="op-f"><small>Paused while you fight elsewhere.</small><button class="op-btn" id="opResume">Resume</button><button class="op-btn x" id="opQuit">Abandon</button></div></div>';
-  if (!opCanOffer(SAVE.level)) return '';
-  const f = opOffer(SAVE.level, opSalt()), best = opPay(Object.assign({}, f, { res: f.steps.map(() => 1) }), SAVE.difficulty);
-  return '<div class="op-card offer"><div class="op-h"><i>' + objIcon('op') + '</i><b>OPERATION ' + f.name.toUpperCase() + '</b><em>' + f.steps.length + ' missions here, in a row</em></div>' + opPips(f.steps, [], -1) +
-    '<div class="op-f">' + opModsHtml(f.mods) + '<small>Bonus at the end: up to +' + best.c + ' samples, +' + best.r + ' rare, +' + best.xp + ' XP, +' + best.lib + '% liberation</small><button class="op-btn go" id="opStart">Start operation</button></div></div>';
-}
-function bindOp() {
-  let armed = 0;
-  const s = $('opStart'), r = $('opResume'), q = $('opQuit');
-  if (s) s.onclick = () => { AU.init(); if (!opBegin(SAVE.level)) { AU.play('err'); return; } AU.play('done'); startMission(SAVE.level); showStart(); };
-  if (r) r.onclick = () => { AU.init(); if (!SAVE.op || (typeof warPick === 'function' && !warPick(SAVE.op.lvl))) { AU.play('err'); return; } AU.play('beep', 1); startMission(SAVE.level); showStart(); };
-  if (q) q.onclick = () => {
-    AU.init();
-    if (!armed) { armed = setTimeout(() => { armed = 0; q.textContent = 'Abandon'; }, 4000); q.textContent = 'Click again: no bonus'; AU.play('err'); return; }
-    clearTimeout(armed); SAVE.op = null; saveGame(); AU.play('beep', 0); startMission(SAVE.level); showStart();
-  };
-}
-/* War tab: one line on the planet card, and a tag over the planet with a running operation */
-function opWarHtml(level) {
-  const o = SAVE.op;
-  if (o && o.lvl === level) return '<span class="wm-note op">Operation ' + o.name + ': mission ' + (o.i + 1) + ' of ' + o.steps.length + '</span>';
-  if (!opCanOffer(level)) return '';
-  const f = opOffer(level, opSalt());
-  return '<span class="wm-note op">Operation on offer: ' + f.steps.map(s => OP_STEP_NAME[s]).join(' → ') + '</span><button class="wm-go wm-op" data-lvl="' + level + '">Start operation</button>';
-}
-function opWarMark(g, pl, x, y, R, fs) {
-  const o = SAVE.op; if (!o || o.lvl !== pl.level) return;
-  const txt = 'OP ' + (o.i + 1) + '/' + o.steps.length;
-  g.font = '800 ' + (fs - 2) + 'px "Barlow Condensed", sans-serif'; g.textAlign = 'center';
-  const tw = g.measureText(txt).width + 10;
-  g.fillStyle = 'rgba(20,16,4,.85)'; g.fillRect(x - tw / 2, y - R - 30 - fs, tw, fs + 4);
-  g.strokeStyle = '#ffd23c'; g.lineWidth = 1; g.strokeRect(x - tw / 2, y - R - 30 - fs, tw, fs + 4);
-  g.fillStyle = '#ffd23c'; g.fillText(txt, x, y - R - 30);
-}
 /* HUD card at the top of the objectives while an operation mission runs */
 function opCard(card) {
   if (!opLive()) return '';
   const o = SAVE.op, w = o.res.filter(Boolean).length;
   let pips = '<span class="opips">'; for (let i = 0; i < o.steps.length; i++) pips += '<i class="' + (i < o.res.length ? (o.res[i] ? 'on' : 'off') : i === o.i ? 'cur' : '') + '"></i>'; pips += '</span>';
   return card('op', 'OPERATION ' + (o.i + 1) + '/' + o.steps.length, '', o.name.toUpperCase() + ' · ' + w + ' won · ' + o.mods.map(id => modById(id) ? modById(id).name : '').join(', ') + pips);
-}
-/* results: the operation's progress, or its summary when it ends (a terminal card; the class keeps "op-res end" for tests) */
-function opResHtml() {
-  const r = G.opRes; if (!r) return '';
-  const pips = opPips(r.steps, r.res, r.done ? -1 : r.at);
-  if (!r.done) return '<div class="t-panel rs-card op-res"><div class="rs-card-h"><span>Operation ' + r.name + '</span><b class="' + (r.win ? 'up' : 'down') + '">' + r.at + ' / ' + r.steps.length + '</b></div>' + pips + '<p>' + (r.win ? 'Mission won.' : 'Mission lost: the grade drops, the operation goes on.') + ' Next: ' + OP_STEP_NAME[r.steps[r.at]] + '</p></div>';
-  const p = r.pay;
-  return '<div class="t-panel rs-card op-res end"><div class="rs-card-h"><span>Operation ' + r.name + ' complete</span><b class="' + (p.wins ? 'up' : 'down') + '">Grade ' + p.grade.toUpperCase() + '</b></div>' + pips +
-    '<p class="' + (p.wins ? 'up' : 'down') + '">' + p.wins + ' of ' + p.n + ' won' + (p.wins ? ' · +' + p.c + ' samples' + (p.r ? ', +' + p.r + ' rare' : '') + ', +' + p.xp + ' XP' + (p.libGot ? ', +' + p.libGot + '% liberation' : '') : ' · no bonus') + '</p></div>';
 }

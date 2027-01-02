@@ -28,7 +28,7 @@ await page.evaluate(async (sc) => {
   SAVE.difficulty = 1; SAVE.mods = []; G.wantTut = false; SAVE.tutDone = true; SAVE.diffSet = true; document.getElementById('diffPick')?.remove();
   window.__faction = sc.faction; window.__colossus = 'off';
   if (WEAPONS[sc.weapon] && PRIMARIES.includes(sc.weapon)) SAVE.primary = sc.weapon;
-  GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+  hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
   startMission(sc.level); G.started = true; buildActive();
   G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
   const p = G.player, w = G.world;

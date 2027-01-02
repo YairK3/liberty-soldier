@@ -11,7 +11,7 @@ const kinds = !plain[1] || plain[1] === 'all' ? await page.evaluate(() => SITE_K
 for (const kind of kinds) {
   const info = await page.evaluate(async ([kind, state, z]) => {
     Math.random = mulberry32(47); const lv = SITE_PLAN.findIndex(q => q.sites.some(s => s[0] === kind)) + 1;
-    SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; document.getElementById('diffPick')?.remove(); GUIDE.end(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
+    SAVE.graphics = graphicsPreset('Ultra'); applyGraphics(); AQ.auto = false; AQ.level = 0; SAVE.difficulty = 1; SAVE.tutDone = SAVE.diffSet = true; G.wantTut = false; document.getElementById('diffPick')?.remove(); hideScreen(); $('hud').classList.remove('hidden'); HUD.reset();
     SAVE.level = lv; startMission(lv); G.started = true; buildActive(); G.state = 'play'; G.intro = null; G.tut = null; input.active = true;
     const p = G.player, w = G.world, s = w.sites.find(s => s.k === kind); p.dropT = p.climbT = 0; p.reinforce = 0; w.hour = 13; w.tod = todAt(13); w.weather = null; G.hz = null; envStart();
     await paintLoadAll(paintBiomeOf(w), null, 90000); GT.w = null; for (const a of G.aliens) if (!a.asleep && !(s.foes || []).includes(a)) a.hp = 0;

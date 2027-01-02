@@ -501,7 +501,6 @@ function sitePoints(w, out) { // edge markers only for what the soldier has take
     if (s.k === 'survivor' && s.c.down) out.push([s.c.x, s.c.y, '#ff8a6a', s.who.toUpperCase(), 2, 'site']);
   }
 }
-function siteBrief(w, objRow) { return w.sites.length ? objRow('g opt', 'site_survivor', 'Signs of life', 'Smoke, tracks and flares lead to ' + w.sites.length + ' unknown sites. Each has something for this mission.', 'Optional') : ''; }
 /* glyphs, as outlines in a box from -1 to 1 */
 const SITE_GLYPH = {
   outpost: [[-1, 0.9, -0.5, 0.1, 0.5, 0.1, 1, 0.9], [-0.5, 0, -0.5, -0.6, 0.2, -0.6, 0.2, -0.45, 1.1, -0.45, 1.1, -0.15, 0.2, -0.15, 0.2, 0]],
@@ -536,6 +535,6 @@ mxAdd({
   carried(w) { for (const s of w.sites) { if (s.cell && s.cell.carried) return s.cell; if (s.kit && s.kit.carried) return s.kit; } return null; },
   callin(w, b) { return b.c.kind === 'lure' && siteDecoy(b); },
   bullet: siteBullet, foeBullet: siteFoeBullet, blast: siteBlast,
-  cards: siteCards, points: sitePoints, brief: siteBrief, mini: siteMini, tactical: siteTactical,
+  cards: siteCards, points: sitePoints, mini: siteMini, tactical: siteTactical,
   draw: (w, vis) => drawSites(w, vis), air: (w, vis) => drawSitesAir(w, vis), marks: w => drawSitesMarks(w), lights: (w, L, E) => siteLights(w, L, E), sheets: (w, L) => siteSheets(w, L)
 });

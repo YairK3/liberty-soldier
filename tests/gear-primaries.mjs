@@ -45,7 +45,7 @@ try {
     o.fits = ['brake', 'hush', 'hider', 'quick', 'drum', 'scope', 'reflex', 'grip', 'lantern'].filter(x => attFits('boltgun', x)); o.emberFits = ['quick', 'drum', 'hush', 'brake'].filter(x => attFits('ember', x)); o.rifleFits = Object.keys(ATTACH).every(x => attFits('rifle', x));
     const sc = attApply(WEAPONS.boltgun, ['scope']); o.scope = [sc.mag, sc.mags, sc.reload > WEAPONS.boltgun.reload]; const rf = attApply(WEAPONS.rifle, ['quick']); o.rifleQuick = rf.mag;
     SAVE.unlocked = SAVE.unlocked.filter(x => x !== 'ember'); SAVE.primary = 'ember'; o.lockedId = primaryId(); SAVE.unlocked.push('ember'); o.openId = primaryId(); o.cost = ['needle', 'boltgun', 'ember'].map(x => UNLOCK_COST[x]); o.free0 = [UNLOCK_COST.rifle, UNLOCK_COST.shotgun];
-    o.groups = WPY_GROUPS.primary.flatMap(g => g[2]).sort().join() === PRIMARIES.slice().sort().join(); o.text = ['needle', 'boltgun', 'ember'].every(x => WPY_CLASS[x] && WPY_BLURB[x] && KIT_ROLE[x] && PRIMARY_DESC[x] && WSIL[x] && wpyTraits(x).length && wpyStats(x).length);
+    o.groups = wpyItems('primary').slice().sort().join() === PRIMARIES.slice().sort().join(); o.text = ['needle', 'boltgun', 'ember'].every(x => WSIL[x] && wpyStats(x).length);
     for (const id of ['needle', 'boltgun', 'ember']) { begin(id); foe('hunter', 120); mouse.down = true; run(0.5); draw(1 / 60); mouse.down = false; if (id === 'needle') GPR.pop = true; else startReload(); run(0.2); draw(1 / 60); }
     return o;
   });
