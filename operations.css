@@ -5,11 +5,6 @@
   background:linear-gradient(#303840,#1a2026);border:1px solid #515f6b;cursor:pointer;
 }
 .wing-bar button:hover {border-color:var(--y);background:#3b3527;outline:none}
-.ops-result small {color:var(--y);font-size:14px;letter-spacing:.21em;font-weight:700}
-.ops-result h2 {font-size:32px;letter-spacing:.04em;text-transform:uppercase;margin:1px 0 0}
-.ops-result {text-align:center;padding:16px}
-.ops-result strong {display:block;font-size:40px;color:#ffdc72}
-.ops-result p {font-size:18px;letter-spacing:.04em}
 .wing-bar {position:fixed;z-index:7;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:12px;
   padding:10px 15px;border-left:4px solid #82e3ff;background:rgba(8,14,20,.91);font-size:18px;font-weight:600;letter-spacing:.04em}
 .wing-bar b {color:#82e3ff}.wing-bar span{flex:auto}.wing-bar button{flex:none}
