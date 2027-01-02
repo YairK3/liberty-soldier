@@ -40,7 +40,7 @@
 
    For screens: TERM.go(id, tab, quiet), render(keepScroll), chrome(pop) (the sample bank after a purchase), spend(cost, el),
    afford(cost), toast(text, bad), flash(el, green), shake(el), focusItem(el), keepFocus(fn), navMove(dx, dy), reduced().
-   Html: btn, kc, cost, kv, stat, ticks, traits, titleBlock, div, ribbon, owned, stage, code, glyph, emblem, esc.
+   Html: btn, cost, div, glyph, emblem, kc, esc, CHECK.
    ================================================================================================== */
 const TERM = (() => {
   const defs = {};
@@ -66,14 +66,6 @@ const TERM = (() => {
   const glyph = name => '<i class="t-g">' + getUiGlyph(name) + '</i>'; // sample-c, sample-r, medal, lock…
   const emblem = () => getEmblem({ size: 40 });
   const div = (label, right) => '<div class="t-div"><span>' + label + '</span>' + (right ? '<em>' + right + '</em>' : '') + '</div>';
-  function ticks(frac, n = 10) {
-    const on = Math.round(clamp(frac, 0, 1) * n);
-    return '<span class="t-ticks" aria-hidden="true">' + Array.from({ length: n }, (_, i) => '<i' + (i < on ? ' class="on"' : '') + '></i>').join('') + '</span>';
-  }
-  const stat = (label, frac, value) => '<div class="t-stat"><span>' + label + '</span>' + ticks(frac) + '<b>' + value + '</b></div>';
-  const kv = (label, value, cls) => '<div class="t-kv"><span>' + label + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + value + '</b></div>';
-  const traits = list => '<ul class="t-traits">' + list.filter(Boolean).map(t => Array.isArray(t) ? '<li class="' + t[1] + '">' + t[0] + '</li>' : '<li>' + t + '</li>').join('') + '</ul>';
-  const titleBlock = (sub, title, desc) => '<div class="t-tb"><small>' + sub + '</small><h2>' + title + '</h2>' + (desc ? '<p>' + desc + '</p>' : '') + '</div>';
   /* c = { c: common, r: rare } (the shape of UNLOCK_COST and SHIP_TIER_COST); a part you can't pay is red */
   function cost(c, o = {}) {
     const have = SAVE.samples || { c: 0, r: 0 };
@@ -88,15 +80,9 @@ const TERM = (() => {
     SAVE.samples.c -= c.c || 0; SAVE.samples.r -= c.r || 0; saveGame(); chrome(true); return true;
   }
   const CHECK = '<svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>';
-  const LOCK = '<svg viewBox="0 0 16 16"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2H13v7.5H3V7zm2 0h3V5a1.5 1.5 0 0 0-3 0z"/></svg>';
-  const ribbon = locked => '<span class="t-ribbon' + (locked ? ' lock' : '') + '">' + (locked ? LOCK : CHECK) + '</span>';
-  const owned = text => '<div class="t-owned">' + CHECK + (text || 'OWNED') + '</div>';
   function btn(label, o = {}) {
     return '<button class="t-btn ' + (o.kind || '') + (o.wide ? ' wide' : '') + (o.big ? ' big' : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + (o.attrs || '') + (o.disabled ? ' disabled' : '') + ' data-nav>' + (o.key ? kc(o.key) : '') + '<b>' + label + '</b></button>';
   }
-  const stage = (inner, cls) => '<div class="t-stage ' + (cls || '') + '">' + (inner || '') + '</div>';
-  const ARROW_PATH = { U: 'M5 1 9.5 9H.5Z', D: 'M5 9 .5 1h9Z', L: 'M1 5 9 .5v9Z', R: 'M9 5 1 9.5v-9Z' };
-  const code = (c, typed) => '<span class="t-code">' + [...c].map((k, i) => '<svg viewBox="0 0 10 10"' + (typed != null && i < typed ? ' class="on"' : '') + '><path d="' + ARROW_PATH[k] + '"/></svg>').join('') + '</span>';
   function flash(el, green) { if (!el) return; el.classList.remove('t-flash', 'green'); void el.offsetWidth; el.classList.add('t-flash'); if (green) el.classList.add('green'); }
   function shake(el) { if (!el) return; el.classList.remove('t-shake'); void el.offsetWidth; el.classList.add('t-shake'); }
   function toast(text, bad) {
@@ -426,7 +412,7 @@ const TERM = (() => {
 
   return { add, go, open, close, render, chrome, back, tab, term, drop, pad, navMove, focusItem, ALIAS, defs, st, HOME, keepFocus, navItems, reduced,
     get id() { return st.id; }, get tabId() { return st.tab; },
-    kc, glyph, emblem, div, ticks, stat, kv, traits, titleBlock, cost, afford, spend, ribbon, owned, btn, stage, code, flash, shake, toast, esc, CHECK, LOCK };
+    kc, glyph, emblem, div, cost, afford, spend, btn, flash, shake, toast, esc, CHECK };
 })();
 /* the old briefing API: setBriefTab('loadout') etc. open the matching terminal */
 function setBriefTab(id) {

@@ -113,7 +113,7 @@ const Arcade = (() => {
     }
     a.final={score,win,high,time}; G.overT=-1; $('hud').classList.add('hidden');
     resScreen({win,title:win?'PAD HELD':'PAD LOST',
-      nums:[{k:'SCORE',v:score,best:stored&&score>0&&score===high},{k:'TIME',v:time,fmt:fmtTime},{k:'KILLS',v:G.kills},{k:'DEATHS',v:G.deaths}],
+      nums:[{k:'SCORE',v:score,best:score>0&&score===high},{k:'TIME',v:time,fmt:fmtTime},{k:'KILLS',v:G.kills},{k:'DEATHS',v:G.deaths}],
       btns:[{id:'padAgain',label:'RETRY',go:restart},{id:'padExit',label:'SHIP',go:exit}],esc:exit}); // 10g-results
     if (a.duo) Wing.publish();
   }

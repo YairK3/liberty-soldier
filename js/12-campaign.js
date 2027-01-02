@@ -75,7 +75,5 @@ function campaignElite() {
   try { deploy(); } finally { eliteNext = false; }
 }
 OPS_ACTIONS.push(
-  { id: 'elite', icon: 'elite', title: 'Last Light', disabled: () => !eliteAvailable(), run: campaignElite },
-  { id: 'cape', icon: 'cape', title: 'Armour trim', run: campaignPaint },
-  { id: 'war', icon: 'war', title: 'Joint front', run: campaignCommunity }
+  { id: 'elite', icon: 'elite', title: 'Last Light', disabled: () => !eliteAvailable(), run: campaignElite }
 );

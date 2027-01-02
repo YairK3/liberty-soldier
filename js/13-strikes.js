@@ -23,7 +23,6 @@ if (window.MENU_ART && MENU_ART.ICONS) (() => {
 })();
 
 /* ---- words in the menus ---- */
-Object.assign(LO_TRAIT, { singular: ['Pulls enemies in', 'Explosive', 'Danger close'], burrower: ['Anti-tank', 'Seals whole nests', 'Small area'], gunship: ['Automated', 'Picks off threats'], mirror: ['You steer it', 'Ignores armour', 'Danger close'] });
 
 /* ---- preview scenes (a 240-high stage, ground line at K.GY) ---- */
 if (window.MENU_ART && MENU_ART.sceneKit) (() => {
